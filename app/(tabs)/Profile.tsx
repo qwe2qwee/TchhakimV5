@@ -1,0 +1,56 @@
+import { useRouter } from "expo-router";
+import React from "react";
+import { Alert, Text, TouchableOpacity, View } from "react-native";
+import { GuestPrompt } from "../../components/Auth/GuestPrompt";
+import { signOut } from "../../lib/supabase";
+import { useAuthStore } from "../../stores/useAuthStore";
+
+const Profile = () => {
+  const user = useAuthStore((state) => state.user);
+  const isGuest = !user || user.isGuest;
+  const lang = useAuthStore((state) => state.lang);
+  const router = useRouter();
+  const zustandSignOut = useAuthStore((state) => state.signOut);
+
+  const handleLogout = async () => {
+    try {
+      await signOut();
+      zustandSignOut();
+      router.replace("/");
+    } catch (error) {
+      Alert.alert("Logout failed", "Please try again.");
+    }
+  };
+
+  if (isGuest) {
+    return (
+      <GuestPrompt
+        messageKey="viewProfile"
+        icon="person-circle-outline"
+        lang={lang}
+      />
+    );
+  }
+
+  return (
+    <View className="bg-bgcolor flex-1 justify-center items-center">
+      {/* Regular user profile content here */}
+      <TouchableOpacity
+        onPress={handleLogout}
+        style={{
+          backgroundColor: "#FF6E4E",
+          paddingVertical: 14,
+          paddingHorizontal: 32,
+          borderRadius: 12,
+          marginTop: 32,
+        }}
+      >
+        <Text style={{ color: "#fff", fontWeight: "bold", fontSize: 18 }}>
+          Log Out
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+};
+
+export default Profile;

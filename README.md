@@ -48,3 +48,17 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## TailwindCSS & NativeWind Setup
+
+This project uses [TailwindCSS v3.3.3](https://tailwindcss.com/) and [NativeWind](https://www.nativewind.dev/) for styling React Native components.
+
+### Configuration
+
+- Tailwind config: `tailwind.config.js` (content paths set for `app` and `components`)
+- Babel config: `babel.config.js` (includes `nativewind/babel` plugin)
+
+### Usage
+
+- Use `className` prop in your React Native components as you would in web TailwindCSS.
+- See [NativeWind documentation](https://www.nativewind.dev/) for more details and examples.
