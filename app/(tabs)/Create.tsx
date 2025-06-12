@@ -455,7 +455,6 @@ const Create = () => {
         visible={showCancelModal}
         onClose={() => setShowCancelModal(false)}
         onConfirm={handleConfirmCancel}
-        translations={translations}
         lang={lang}
         isDeleting={isDeletingImages}
       />

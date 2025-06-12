@@ -27,6 +27,14 @@ interface PhotoPickerProps {
   style?: object;
   mainPhotoStyle?: object;
   descriptionPhotoStyle?: object;
+  onPhotosChange?: (photoInfo: {
+    mainPhoto: string;
+    descriptionPhotos: string[];
+    totalPhotos: number;
+    hasMainPhoto: boolean;
+    allPhotos: string[];
+    isComplete: boolean;
+  }) => void;
   folderPrefix?: string;
   disabled?: boolean;
 }
@@ -35,6 +43,7 @@ const PhotoPicker = React.forwardRef<any, PhotoPickerProps>(
   (
     {
       language = "ar",
+
       maxDescriptionPhotos = 5,
       cameraIcon = require("../../assets/icons/camera1.png"),
       deleteIcon = require("../../assets/icons/bin1.png"),

@@ -129,6 +129,10 @@ export const deleteAllFromE2 = async (
     return { deleted, failed };
   } catch (error) {
     console.error("Batch delete error:", error);
-    throw new Error(`Failed to delete images: ${error.message}`);
+    if (error instanceof Error) {
+      throw new Error(`Failed to delete images: ${error.message}`);
+    } else {
+      throw new Error("Failed to delete images: Unknown error");
+    }
   }
 };
