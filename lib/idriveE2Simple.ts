@@ -54,12 +54,6 @@ export const uploadImageToCloud = async (
       ContentType: "image/jpeg",
     };
 
-    console.log("Attempting upload with config:", {
-      endpoint: EXPO_PUBLIC_IDRIVEe2_endpoint,
-      region: "us-east-1",
-      bucket: "thakim11",
-    });
-
     const uploadResult = await s3.upload(uploadParams).promise();
     return uploadResult.Location;
   } catch (error: any) {
@@ -93,4 +87,48 @@ export const deleteFromE2 = async (key: string): Promise<void> => {
 export const extractKeyFromUrl = (url: string): string => {
   const bucketUrl = `${EXPO_PUBLIC_IDRIVEe2_endpoint}/thakim11/`;
   return url.replace(bucketUrl, "");
+};
+
+// Delete multiple images at once using AWS S3 batch delete
+export const deleteAllFromE2 = async (
+  urls: string[]
+): Promise<{
+  deleted: string[];
+  failed: string[];
+}> => {
+  if (!urls || urls.length === 0) {
+    return { deleted: [], failed: [] };
+  }
+
+  try {
+    // Convert URLs to keys
+    const keys = urls.map((url) => extractKeyFromUrl(url));
+
+    // AWS S3 deleteObjects can handle up to 1000 objects at once
+    // If you have more than 1000, you'd need to batch them
+    const objectsToDelete = keys.map((key) => ({ Key: key }));
+
+    const deleteParams = {
+      Bucket: "thakim11",
+      Delete: {
+        Objects: objectsToDelete,
+        Quiet: false, // Set to false to get detailed response
+      },
+    };
+
+    const result = await s3.deleteObjects(deleteParams).promise();
+
+    const deleted = result.Deleted?.map((item) => item.Key || "") || [];
+    const failed = result.Errors?.map((error) => error.Key || "") || [];
+
+    console.log(`Successfully deleted ${deleted.length} images`);
+    if (failed.length > 0) {
+      console.warn(`Failed to delete ${failed.length} images:`, failed);
+    }
+
+    return { deleted, failed };
+  } catch (error) {
+    console.error("Batch delete error:", error);
+    throw new Error(`Failed to delete images: ${error.message}`);
+  }
 };
