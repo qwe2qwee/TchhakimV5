@@ -61,7 +61,7 @@ export interface CreateProductData {
   description: string;
   price: number;
   is_negotiable?: boolean;
-  condition: "new" | "like_new" | "good" | "fair" | "poor";
+  condition: string;
   main_category_id: string;
   sub_category_id?: string;
   sub_sub_category_id?: string;

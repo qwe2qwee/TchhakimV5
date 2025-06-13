@@ -1,0 +1,299 @@
+import { translationSidebar } from "@/constants/langs/HomeLang";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { SidebarProps } from "@/types/home";
+import { router } from "expo-router";
+import React from "react";
+import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import IsSideGuest from "./IsSideGuest";
+
+export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
+  if (!open) return null;
+
+  const lang = useAuthStore((state) => state.lang);
+
+  const t = translationSidebar[lang];
+
+  // If user is a guest, show login prompt instead of messages
+  if (isGuest) {
+    return <IsSideGuest isGuest={isGuest} onClose={onClose} />;
+  }
+
+  // Dummy messages data (only shown for logged-in users)
+  const messages = [
+    {
+      id: 1,
+      senderName: "Sarah Johnson",
+      senderPhoto:
+        "https://images.unsplash.com/photo-1494790108755-2616b332c633?w=150&h=150&fit=crop&crop=face",
+      message:
+        "Hey! I just finished reading your latest story and I absolutely loved it. The character development was amazing...",
+      time: "2 min ago",
+      unread: true,
+    },
+    {
+      id: 2,
+      senderName: "Mike Chen",
+      senderPhoto:
+        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
+      message:
+        "Thanks for the recommendation! I started reading 'The Midnight Chronicles' and I'm already hooked...",
+      time: "15 min ago",
+      unread: false,
+    },
+    {
+      id: 3,
+      senderName: "Emma Wilson",
+      senderPhoto:
+        "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop&crop=face",
+      message:
+        "Would you like to collaborate on a new fantasy series? I have some ideas that might interest you...",
+      time: "1 hour ago",
+      unread: false,
+    },
+    {
+      id: 4,
+      senderName: "David Rodriguez",
+      senderPhoto:
+        "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=face",
+      message:
+        "Your writing style reminds me of my favorite author. Have you considered publishing professionally?",
+      time: "3 hours ago",
+      unread: false,
+    },
+    {
+      id: 5,
+      senderName: "Lisa Parker",
+      senderPhoto:
+        "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop&crop=face",
+      message:
+        "I noticed you're working on a mystery novel. I'd love to beta read it if you need feedback...",
+      time: "1 day ago",
+      unread: false,
+    },
+  ];
+
+  const handleMessagePress = (messageId) => {
+    router.push(`/(tabs)/Chats`);
+    onClose();
+  };
+
+  const unreadCount = messages.filter((msg) => msg.unread).length;
+
+  return (
+    <>
+      {/* Overlay */}
+      <TouchableOpacity
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.5)",
+          zIndex: 99,
+        }}
+        onPress={onClose}
+        activeOpacity={1}
+      />
+
+      {/* Sidebar */}
+      <View
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 320,
+          backgroundColor: "#FFFFFF",
+          elevation: 12,
+          shadowColor: "#000",
+          shadowOffset: { width: 2, height: 0 },
+          shadowOpacity: 0.25,
+          shadowRadius: 8,
+          paddingBottom: 95,
+          zIndex: 100,
+        }}
+      >
+        {/* Header */}
+        <View
+          style={{
+            backgroundColor: "#FF6E4E",
+            paddingTop: 50,
+            paddingBottom: 20,
+            paddingHorizontal: 20,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: 8,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Text
+                style={{
+                  fontSize: 22,
+                  fontWeight: "700",
+                  color: "#ffffff",
+                  marginRight: 8,
+                }}
+              >
+                {t.messages}
+              </Text>
+              {unreadCount > 0 && (
+                <View
+                  style={{
+                    backgroundColor: "#FF6E4E",
+                    borderRadius: 12,
+                    paddingHorizontal: 8,
+                    paddingVertical: 2,
+                    minWidth: 24,
+                    alignItems: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: "#FFFFFF",
+                      fontSize: 12,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {unreadCount}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <TouchableOpacity
+              onPress={onClose}
+              style={{
+                padding: 10,
+                borderRadius: 80,
+                backgroundColor: "rgba(255, 255, 255, 0.2)",
+              }}
+            >
+              <Text
+                style={{ color: "#ffffff", fontSize: 16, fontWeight: "600" }}
+              >
+                ✕
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <Text
+            style={{
+              fontSize: 14,
+              color: "rgba(255, 255, 255, 0.8)",
+              fontWeight: "400",
+            }}
+          >
+            {t.stay_connected}
+          </Text>
+        </View>
+
+        {/* Messages List */}
+        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+          <Text
+            style={{
+              fontSize: 16,
+              fontWeight: "600",
+              color: "#010035",
+              paddingHorizontal: 20,
+              paddingTop: 16,
+              paddingBottom: 8,
+            }}
+          >
+            {t.recent_messages}
+          </Text>
+
+          {messages.map((message) => (
+            <TouchableOpacity
+              key={message.id}
+              onPress={() => handleMessagePress(message.id)}
+              style={{
+                flexDirection: "row",
+                paddingHorizontal: 20,
+                paddingVertical: 12,
+                backgroundColor: message.unread ? "#fff5f3" : "transparent",
+                borderLeftWidth: message.unread ? 4 : 0,
+                borderLeftColor: "#FF6E4E",
+              }}
+              activeOpacity={0.7}
+            >
+              {/* Profile Photo */}
+              <View style={{ marginRight: 12 }}>
+                <Image
+                  source={{ uri: message.senderPhoto }}
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 24,
+                    backgroundColor: "#e5e7eb",
+                  }}
+                />
+                {message.unread && (
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: -2,
+                      right: -2,
+                      width: 16,
+                      height: 16,
+                      borderRadius: 8,
+                      backgroundColor: "#FF6E4E",
+                      borderWidth: 2,
+                      borderColor: "#FFFFFF",
+                    }}
+                  />
+                )}
+              </View>
+
+              {/* Message Content */}
+              <View style={{ flex: 1 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 4,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 16,
+                      fontWeight: message.unread ? "600" : "500",
+                      color: "#010035",
+                      flex: 1,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {message.senderName}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: "#707070",
+                      fontWeight: "400",
+                    }}
+                  >
+                    {message.time}
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    color: message.unread ? "#010035" : "#707070",
+                    lineHeight: 20,
+                  }}
+                  numberOfLines={2}
+                >
+                  {message.message}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+    </>
+  );
+}

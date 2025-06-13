@@ -147,6 +147,12 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="home"
+        options={{
+          href: null, // This hides it from the tab bar
+        }}
+      />
     </Tabs>
   );
 }

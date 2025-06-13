@@ -47,6 +47,7 @@ const Create = () => {
     mainPhoto,
     descriptionPhotos,
     city,
+    isUploadingImage,
     category1,
     category2,
     category3,
@@ -236,10 +237,14 @@ const Create = () => {
         price: completeProductData.price,
         is_negotiable: false, // Add this field to your form if not present
         condition: "new", // Use one of: "new" | "like_new" | "good" | "fair" | "poor"
-        main_category_id: completeProductData.category1, // Make sure this is a valid UUID
-        sub_category_id: completeProductData.category2 || undefined,
-        sub_sub_category_id: completeProductData.category3 || undefined,
-        location: completeProductData.city,
+        main_category_id: completeProductData.category1 as string, // Ensure it's a string
+        sub_category_id: completeProductData.category2
+          ? (completeProductData.category2 as string)
+          : undefined,
+        sub_sub_category_id: completeProductData.category3
+          ? (completeProductData.category3 as string)
+          : undefined,
+        location: completeProductData.city as string,
         images: completeProductData.allPhotos.filter(
           (photo) => photo && photo.trim() !== ""
         ), // Filter out empty photos
@@ -530,7 +535,7 @@ const Create = () => {
             isLoading ? "bg-gray-300" : "bg-emerald-500 shadow-lg"
           }`}
           onPress={() => handleSaveProduct()}
-          disabled={isLoading || isDeletingImages}
+          disabled={isLoading || isDeletingImages || isUploadingImage}
           activeOpacity={0.8}
         >
           {isLoading ? (
@@ -555,7 +560,7 @@ const Create = () => {
               : "bg-gray-100 border border-gray-300"
           }`}
           onPress={handleCancel}
-          disabled={isLoading || isDeletingImages}
+          disabled={isLoading || isDeletingImages || isUploadingImage}
           activeOpacity={0.8}
         >
           {isDeletingImages ? (

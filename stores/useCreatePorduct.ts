@@ -10,10 +10,21 @@ interface CreateProductState {
   category1: string | null;
   category2: string | null;
   category3: string | null;
-  setField: <K extends keyof Omit<CreateProductState, "setField" | "reset">>(
+
+  isUploadingImage: boolean;
+
+  setField: <
+    K extends keyof Omit<
+      CreateProductState,
+      "setField" | "reset" | "setUploading"
+    >
+  >(
     field: K,
     value: CreateProductState[K]
   ) => void;
+
+  setUploading: (isUploading: boolean) => void;
+
   reset: () => void;
 }
 
@@ -27,7 +38,13 @@ export const useCreateProductStore = create<CreateProductState>((set) => ({
   category1: null,
   category2: null,
   category3: null,
+
+  isUploadingImage: false,
+
   setField: (field, value) => set({ [field]: value }),
+
+  setUploading: (isUploading) => set({ isUploadingImage: isUploading }),
+
   reset: () =>
     set({
       name: "",
@@ -39,5 +56,6 @@ export const useCreateProductStore = create<CreateProductState>((set) => ({
       category1: null,
       category2: null,
       category3: null,
+      isUploadingImage: false,
     }),
 }));

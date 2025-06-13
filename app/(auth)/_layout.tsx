@@ -1,8 +1,11 @@
+import { useAuthStore } from "@/stores/useAuthStore";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React from "react";
 
 const AuthLayout = () => {
+  const user = useAuthStore((state) => state.user);
+
   return (
     <Stack>
       <Stack.Screen
@@ -15,6 +18,4 @@ const AuthLayout = () => {
 };
 
 // Set displayName before export
-AuthLayout.displayName = "AuthLayout";
-
 export default AuthLayout;

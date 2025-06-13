@@ -1,3 +1,4 @@
+import LanguageSwitcher from "@/components/Auth/LanguageSwitcher";
 import { useRouter } from "expo-router";
 import React from "react";
 import { Alert, Text, TouchableOpacity, View } from "react-native";
@@ -49,6 +50,8 @@ const Profile = () => {
           Log Out
         </Text>
       </TouchableOpacity>
+      {/* Language Switcher */}
+      <LanguageSwitcher />
     </View>
   );
 };

@@ -55,8 +55,13 @@ const PhotoPicker = React.forwardRef<any, PhotoPickerProps>(
     },
     ref
   ) => {
-    const { mainPhoto, descriptionPhotos, setField } = useCreateProductStore();
-    const [isUploading, setIsUploading] = useState<boolean>(false);
+    const {
+      mainPhoto,
+      descriptionPhotos,
+      setField,
+      setUploading,
+      isUploadingImage,
+    } = useCreateProductStore();
     const [isDeleting, setIsDeleting] = useState<boolean>(false);
     const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
     const [sessionUploadedImages, setSessionUploadedImages] = useState<
@@ -117,7 +122,7 @@ const PhotoPicker = React.forwardRef<any, PhotoPickerProps>(
       isMainPhoto: boolean,
       replaceIndex?: number
     ) => {
-      setIsUploading(true);
+      setUploading(true);
       if (typeof replaceIndex === "number") setUploadingIndex(replaceIndex);
 
       try {
@@ -137,7 +142,7 @@ const PhotoPicker = React.forwardRef<any, PhotoPickerProps>(
         console.error("Upload error:", error);
         Alert.alert("Upload Failed", "Failed to upload image");
       } finally {
-        setIsUploading(false);
+        setUploading(false);
         setUploadingIndex(null);
       }
     };
@@ -276,7 +281,7 @@ const PhotoPicker = React.forwardRef<any, PhotoPickerProps>(
           </Text>
           <TouchableOpacity
             onPress={showMainPhotoActions}
-            disabled={disabled || isUploading || isDeleting}
+            disabled={disabled || isUploadingImage || isDeleting}
             className="relative overflow-hidden rounded-2xl shadow-lg"
             style={[{ width: 160, height: 160 }, mainPhotoStyle]}
           >
@@ -336,7 +341,7 @@ const PhotoPicker = React.forwardRef<any, PhotoPickerProps>(
                 </View>
               </LinearGradient>
             )}
-            {(isUploading || isDeleting) && (
+            {(isUploadingImage || isDeleting) && (
               <View className="absolute inset-0 bg-black/50 justify-center items-center">
                 <ActivityIndicator size="large" color="white" />
                 <Text className="text-white text-xs mt-2">
@@ -368,7 +373,7 @@ const PhotoPicker = React.forwardRef<any, PhotoPickerProps>(
               <View key={index} className={`relative ${getItemMargin()}`}>
                 <TouchableOpacity
                   onPress={() => showDescriptionPhotoActions(index)}
-                  disabled={disabled || isUploading || isDeleting}
+                  disabled={disabled || isUploadingImage || isDeleting}
                   className="relative rounded-xl overflow-hidden shadow-md"
                   style={[{ width: 80, height: 80 }, descriptionPhotoStyle]}
                 >
@@ -412,7 +417,7 @@ const PhotoPicker = React.forwardRef<any, PhotoPickerProps>(
             {!disabled && descriptionPhotos.length < maxDescriptionPhotos && (
               <TouchableOpacity
                 onPress={() => pickImage(false)}
-                disabled={isUploading || isDeleting}
+                disabled={isUploadingImage || isDeleting}
                 className={`${getItemMargin()} rounded-xl overflow-hidden shadow-sm border-2 border-dashed border-gray-300`}
                 style={[{ width: 80, height: 80 }, descriptionPhotoStyle]}
               >
@@ -439,7 +444,7 @@ const PhotoPicker = React.forwardRef<any, PhotoPickerProps>(
           </ScrollView>
         </View>
 
-        {(isUploading || isDeleting) && (
+        {(isUploadingImage || isDeleting) && (
           <View
             className="mt-4 p-3 bg-blue-50 rounded-lg items-center justify-center"
             style={{ flexDirection: getFlexDirection() }}

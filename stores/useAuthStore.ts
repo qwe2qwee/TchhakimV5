@@ -1,3 +1,4 @@
+import { UserProfile } from "@/types/product";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -16,7 +17,6 @@ import {
   signOut as supabaseSignOut,
   updateUserProfile,
   verifyOtp,
-  type UserProfile,
 } from "../lib/supabase";
 
 interface User {
