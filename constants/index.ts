@@ -1,68 +1,10 @@
+import { Language } from "@/types";
+import { Translations } from "@/types/product";
 import icons from "./icons";
 
 export { icons };
 
 // Language-specific error messages
-
-export const errorMessagesAPI = {
-  ar: {
-    userNotFound: "المستخدم غير موجود",
-    phoneInUse: "يبدو أن الرقم مستخدم بالفعل",
-    emailInUse: "يبدو أن البريد الإلكتروني مستخدم بالفعل",
-    chatNotFound: "لم يتم العثور على محادثات للمستخدم",
-    failedToCreateUser: "فشل في إنشاء المستخدم",
-    failedToRetrieveUser: "فشل في استرجاع تفاصيل المستخدم",
-    failedToSendOTP: "فشل في إرسال رمز التحقق",
-    failedToResetPassword: "فشل في إعادة تعيين كلمة المرور",
-    uniqueUsernameFailed: "فشل في توليد اسم مستخدم فريد",
-    failedToCreateChat: "فشل في إنشاء المحادثة",
-    failedToCheckEmail: "فشل في التحقق من البريد الإلكتروني",
-    failedToUpdatePhone: "فشل في تحديث رقم الهاتف",
-    failedToSignIn: "فشل في تسجيل الدخول",
-    failedToGetCurrentUser: "فشل في استرجاع المستخدم الحالي",
-    failedToSendOtpToPhone: "فشل في إرسال رمز التحقق إلى الهاتف",
-    failedToUpdateUserDetails: "فشل في تحديث تفاصيل المستخدم",
-  },
-  en: {
-    userNotFound: "User not found",
-    phoneInUse: "The phone number is already in use",
-    emailInUse: "The email is already in use",
-    chatNotFound: "No chats found for this user",
-    failedToCreateUser: "Failed to create user",
-    failedToRetrieveUser: "Failed to retrieve user details",
-    failedToSendOTP: "Failed to send OTP",
-    failedToResetPassword: "Failed to reset password",
-    uniqueUsernameFailed: "Failed to generate a unique username",
-    failedToCreateChat: "Failed to create chat",
-    failedToCheckEmail: "Failed to check email",
-    failedToUpdatePhone: "Failed to update phone number",
-    failedToSignIn: "Failed to sign in",
-    failedToGetCurrentUser: "Failed to retrieve current user",
-    failedToSendOtpToPhone: "Failed to send OTP to phone",
-    failedToUpdateUserDetails: "Failed to update user details",
-  },
-  fr: {
-    userNotFound: "Utilisateur non trouvé",
-    phoneInUse: "Le numéro de téléphone est déjà utilisé",
-    emailInUse: "L'email est déjà utilisé",
-    chatNotFound: "Aucune discussion trouvée pour cet utilisateur",
-    failedToCreateUser: "Échec de la création de l'utilisateur",
-    failedToRetrieveUser:
-      "Échec de la récupération des détails de l'utilisateur",
-    failedToSendOTP: "Échec de l'envoi du code OTP",
-    failedToResetPassword: "Échec de la réinitialisation du mot de passe",
-    uniqueUsernameFailed:
-      "Échec de la génération d'un nom d'utilisateur unique",
-    failedToCreateChat: "Échec de la création du chat",
-    failedToCheckEmail: "Échec de la vérification de l'email",
-    failedToUpdatePhone: "Échec de la mise à jour du numéro de téléphone",
-    failedToSignIn: "Échec de la connexion",
-    failedToGetCurrentUser: "Échec de la récupération de l'utilisateur actuel",
-    failedToSendOtpToPhone: "Échec de l'envoi du code OTP au téléphone",
-    failedToUpdateUserDetails:
-      "Échec de la mise à jour des détails de l'utilisateur",
-  },
-} as any;
 
 // Options for the category dropdowns
 export const categoryOptions = {
@@ -842,6 +784,219 @@ export const categoryOptions = {
   },
 } as any;
 
+export const uuidMap = {
+  // Category 1 (Main Categories)
+  devices: "1b2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+  real_estate: "2a3c4d5e-6f7a-8b9c-0d1e-2f3a4b5c6d7e",
+  cars: "3a4d5e6f-7a8b-9c0d-1e2f-3a4b5c6d7e8f",
+  home_appliance: "4a5e6f7a-8b9c-0d1e-2f3a-4b5c6d7e8f9a",
+  jobs: "5f6f7a8b-9c0d-1e2f-3a4b-5c6d7e8f9a0b",
+  personal_items: "6f7a8b9c-0d1e-2f3a-4b5c-6d7e8f9a0b1d",
+
+  // Category 2 - Devices
+  iphone: "7a8b9c0d-1e2f-3a4b-5c6d-7e8f9a0b1c2d",
+  android: "8b9c0d1e-2f3a-4b5c-6d7e-8f9a0b1c2d3e",
+  laptop: "9c0d1e2f-3a4b-5c6d-7e8f-9a0b1c2d3e4f",
+  tablet: "0d1e2f3a-4b5c-6d7e-8f9a-0b1c2d3e4f5a",
+  smartwatch: "1e2f3a4b-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+
+  // Category 2 - Real Estate
+  apartment: "2f3a4b5c-6d7e-8f9a-0b1c-2d3e4f5a6b7c",
+  villa: "3a4b5c6d-7e8f-9a0b-1c2d-3e4f5a6b7c8d",
+  office: "4b5c6d7e-8f9a-0b1c-2d3e-4f5a6b7c8d9e",
+  land: "5c6d7e8f-9a0b-1c2d-3e4f-5a6b7c8d9e0f",
+  shop: "6d7e8f9a-0b1c-2d3e-4f5a-6b7c8d9e0f1a",
+
+  // Category 2 - Cars
+  small_car: "7e8f9a0b-1c2d-3e4f-5a6b-7c8d9e0f1a2b",
+  big_car: "8f9a0b1c-2d3e-4f5a-6b7c-8d9e0f1a2b3c",
+  truck: "9a0b1c2d-3e4f-5a6b-7c8d-9e0f1a2b3c4d",
+  motorcycle: "0b1c2d3e-4f5a-6b7c-8d9e-0f1a2b3c4d5e",
+  suv: "1c2d3e4f-5a6b-7c8d-9e0f-1a2b3c4d5e6f",
+
+  // Category 2 - Home Appliances
+  fridge: "2d3e4f5a-6b7c-8d9e-0f1a-2b3c4d5e6f7a",
+  washing_machine: "3e4f5a6b-7c8d-9e0f-1a2b-3c4d5e6f7a8b",
+  air_conditioner: "4f5a6b7c-8d9e-0f1a-2b3c-4d5e6f7a8b9c",
+  oven: "5a6b7c8d-9e0f-1a2b-3c4d-5e6f7a8b9c0d",
+  microwave: "6b7c8d9e-0f1a-2b3c-4d5e-6f7a8b9c0d1e",
+
+  // Category 2 - Jobs
+  engineer: "7c8d9e0f-1a2b-3c4d-5e6f-7a8b9c0d1e2f",
+  accountant: "8d9e0f1a-2b3c-4d5e-6f7a-8b9c0d1e2f3a",
+  software_developer: "9e0f1a2b-3c4d-5e6f-7a8b-9c0d1e2f3a4b",
+  manager: "0f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c",
+  teacher: "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+
+  // Category 2 - Personal Items
+  clothes: "2b3c4d5e-6f7a-8b9c-0d1e-2f3a4b5c6d7e",
+  shoes: "3c4d5e6f-7a8b-9c0d-1e2f-3a4b5c6d7e8f",
+  accessories: "4d5e6f7a-8b9c-0d1e-2f3a-4b5c6d7e8f9a",
+  bags: "5e6f7a8b-9c0d-1e2f-3a4b-5c6d7e8f9a0b",
+  cosmetics: "6f7a8b9c-0d1e-2f3a-4b5c-6d7e8f9a0b1c",
+
+  // Category 3 - iPhone Models
+  iphone_x: "00000000-0000-0000-0000-000000000001",
+  iphone_11: "00000000-0000-0000-0000-000000000002",
+  iphone_12: "00000000-0000-0000-0000-000000000003",
+  iphone_13: "00000000-0000-0000-0000-000000000004",
+
+  // Category 3 - Android Brands
+  galaxy: "00000000-0000-0000-0000-000000000005",
+  pixel: "00000000-0000-0000-0000-000000000006",
+  oneplus: "00000000-0000-0000-0000-000000000007",
+  xiaomi: "00000000-0000-0000-0000-000000000008",
+
+  // Category 3 - Laptop Brands
+  macbook: "00000000-0000-0000-0000-000000000009",
+  xps: "00000000-0000-0000-0000-000000000010",
+  spectre: "00000000-0000-0000-0000-000000000011",
+  thinkpad: "00000000-0000-0000-0000-000000000012",
+
+  // Category 3 - Tablet Brands
+  ipad: "00000000-0000-0000-0000-000000000013",
+  samsung_tab: "00000000-0000-0000-0000-000000000014",
+  surface: "00000000-0000-0000-0000-000000000015",
+  lenovo_tab: "00000000-0000-0000-0000-000000000016",
+
+  // Category 3 - Smartwatch Brands
+  apple_watch: "00000000-0000-0000-0000-000000000017",
+  galaxy_watch: "00000000-0000-0000-0000-000000000018",
+  fitbit: "00000000-0000-0000-0000-000000000019",
+  garmin: "00000000-0000-0000-0000-000000000020",
+
+  // Category 3 - Apartment Types
+  "1_bedroom": "00000000-0000-0000-0000-000000000021",
+  "2_bedroom": "00000000-0000-0000-0000-000000000022",
+  "3_bedroom": "00000000-0000-0000-0000-000000000023",
+
+  // Category 3 - Villa Types
+  small_villa: "00000000-0000-0000-0000-000000000024",
+  big_villa: "00000000-0000-0000-0000-000000000025",
+  luxury_villa: "00000000-0000-0000-0000-000000000026",
+
+  // Category 3 - Office Types
+  small_office: "00000000-0000-0000-0000-000000000027",
+  big_office: "00000000-0000-0000-0000-000000000028",
+  shared_office: "00000000-0000-0000-0000-000000000029",
+
+  // Category 3 - Land Types
+  residential_land: "00000000-0000-0000-0000-000000000030",
+  commercial_land: "00000000-0000-0000-0000-000000000031",
+  agricultural_land: "00000000-0000-0000-0000-000000000032",
+  industrial_land: "00000000-0000-0000-0000-000000000033",
+
+  // Category 3 - Shop Types
+  commercial_shop: "00000000-0000-0000-0000-000000000034",
+  small_shop: "00000000-0000-0000-0000-000000000035",
+  large_shop: "00000000-0000-0000-0000-000000000036",
+  department_store: "00000000-0000-0000-0000-000000000037",
+
+  // Category 3 - Small Car Models
+  yaris: "00000000-0000-0000-0000-000000000038",
+  fit: "00000000-0000-0000-0000-000000000039",
+  i10: "00000000-0000-0000-0000-000000000040",
+
+  // Category 3 - Big Car Models
+  land_cruiser: "00000000-0000-0000-0000-000000000041",
+  tahoe: "00000000-0000-0000-0000-000000000042",
+  armada: "00000000-0000-0000-0000-000000000043",
+
+  // Category 3 - Truck Models
+  f150: "00000000-0000-0000-0000-000000000044",
+  ram_1500: "00000000-0000-0000-0000-000000000045",
+  silverado: "00000000-0000-0000-0000-000000000046",
+
+  // Category 3 - Engineer Types
+  electrical_engineer: "00000000-0000-0000-0000-000000000047",
+  civil_engineer: "00000000-0000-0000-0000-000000000048",
+  mechanical_engineer: "00000000-0000-0000-0000-000000000049",
+  architect: "00000000-0000-0000-0000-000000000050",
+
+  // Category 3 - Accountant Types
+  cost_accountant: "00000000-0000-0000-0000-000000000051",
+  management_accountant: "00000000-0000-0000-0000-000000000052",
+  financial_accountant: "00000000-0000-0000-0000-000000000053",
+
+  // Category 3 - Software Developer Types
+  app_developer: "00000000-0000-0000-0000-000000000054",
+  web_developer: "00000000-0000-0000-0000-000000000055",
+  frontend_developer: "00000000-0000-0000-0000-000000000056",
+  backend_developer: "00000000-0000-0000-0000-000000000057",
+
+  // Category 3 - Manager Types
+  project_manager: "00000000-0000-0000-0000-000000000058",
+  sales_manager: "00000000-0000-0000-0000-000000000059",
+  marketing_manager: "00000000-0000-0000-0000-000000000060",
+  hr_manager: "00000000-0000-0000-0000-000000000061",
+
+  // Category 3 - Teacher Types
+  math_teacher: "00000000-0000-0000-0000-000000000062",
+  science_teacher: "00000000-0000-0000-0000-000000000063",
+  arabic_teacher: "00000000-0000-0000-0000-000000000064",
+  english_teacher: "00000000-0000-0000-0000-000000000065",
+
+  // Category 3 - Clothes Types
+  tshirt: "00000000-0000-0000-0000-000000000066",
+  trousers: "00000000-0000-0000-0000-000000000067",
+  shirt: "00000000-0000-0000-0000-000000000068",
+  dress: "00000000-0000-0000-0000-000000000069",
+
+  // Category 3 - Shoe Types
+  sports_shoes: "00000000-0000-0000-0000-000000000070",
+  formal_shoes: "00000000-0000-0000-0000-000000000071",
+  sandals: "00000000-0000-0000-0000-000000000072",
+  winter_shoes: "00000000-0000-0000-0000-000000000073",
+
+  // Category 3 - Accessory Types
+  watch: "00000000-0000-0000-0000-000000000074",
+  sunglasses: "00000000-0000-0000-0000-000000000075",
+  bracelet: "00000000-0000-0000-0000-000000000076",
+  ring: "00000000-0000-0000-0000-000000000077",
+
+  // Category 3 - Bag Types
+  handbag: "00000000-0000-0000-0000-000000000078",
+  backpack: "00000000-0000-0000-0000-000000000079",
+  travel_bag: "00000000-0000-0000-0000-000000000080",
+  gym_bag: "00000000-0000-0000-0000-000000000081",
+
+  // Category 3 - Cosmetic Types
+  foundation: "00000000-0000-0000-0000-000000000082",
+  lipstick: "00000000-0000-0000-0000-000000000083",
+  mascara: "00000000-0000-0000-0000-000000000084",
+  face_powder: "00000000-0000-0000-0000-000000000085",
+
+  // Category 3 - Home Appliance Brands - Fridge
+  samsung_fridge: "00000000-0000-0000-0000-000000000086",
+  lg_fridge: "00000000-0000-0000-0000-000000000087",
+  hitachi_fridge: "00000000-0000-0000-0000-000000000088",
+  panasonic_fridge: "00000000-0000-0000-0000-000000000089",
+
+  // Category 3 - Home Appliance Brands - Washing Machine
+  samsung_washing_machine: "00000000-0000-0000-0000-000000000090",
+  lg_washing_machine: "00000000-0000-0000-0000-000000000091",
+  hitachi_washing_machine: "00000000-0000-0000-0000-000000000092",
+  panasonic_washing_machine: "00000000-0000-0000-0000-000000000093",
+
+  // Category 3 - Home Appliance Brands - Air Conditioner
+  samsung_ac: "00000000-0000-0000-0000-000000000094",
+  lg_ac: "00000000-0000-0000-0000-000000000095",
+  hitachi_ac: "00000000-0000-0000-0000-000000000096",
+  panasonic_ac: "00000000-0000-0000-0000-000000000097",
+
+  // Category 3 - Home Appliance Brands - Oven
+  samsung_oven: "00000000-0000-0000-0000-000000000098",
+  lg_oven: "00000000-0000-0000-0000-000000000099",
+  hitachi_oven: "00000000-0000-0000-0000-000000000100",
+  panasonic_oven: "00000000-0000-0000-0000-000000000101",
+
+  // Category 3 - Home Appliance Brands - Microwave
+  samsung_microwave: "00000000-0000-0000-0000-000000000102",
+  lg_microwave: "00000000-0000-0000-0000-000000000103",
+  hitachi_microwave: "00000000-0000-0000-0000-000000000104",
+  panasonic_microwave: "00000000-0000-0000-0000-000000000105",
+} as any;
+
 export const chadCities = [
   {
     label: { ar: "انجمينا", en: "N'Djamena", fr: "N'Djamena" },
@@ -883,26 +1038,6 @@ export const chadCities = [
   { label: { ar: "ماو", en: "Mao", fr: "Mao" }, value: "mao" },
   { label: { ar: "بباوا", en: "Baboua", fr: "Baboua" }, value: "baboua" },
 ];
-
-// Define the supported languages
-type Language = "en" | "ar" | "fr";
-
-// Translation structure
-interface Translations {
-  seconds: string;
-  minute: string;
-  minutes: string;
-  hour: string;
-  hours: string;
-  day: string;
-  days: string;
-  week: string;
-  weeks: string;
-  month: string;
-  months: string;
-  year: string;
-  years: string;
-}
 
 // Function to format time difference as localized text
 export const formatTimeAgoLocalized = (
@@ -1007,18 +1142,3 @@ export const formatViews = (views: number, lang: Language = "en"): string => {
 
   return views?.toString(); // Return raw number if below 1k
 };
-
-export const languages = [
-  {
-    label: { ar: "العربية", en: "Arabic", fr: "Arabe" },
-    value: "ar",
-  },
-  {
-    label: { ar: "الإنجليزية", en: "English", fr: "Anglais" },
-    value: "en",
-  },
-  {
-    label: { ar: "الفرنسية", en: "French", fr: "Français" },
-    value: "fr",
-  },
-];

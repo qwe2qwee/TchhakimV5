@@ -1,3 +1,11 @@
+import { uuidMap } from "@/constants";
+import {
+  CreateProductData,
+  Product,
+  ProductImage,
+  UpdateProductData,
+  UserProfile,
+} from "@/types/product";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import * as Crypto from "expo-crypto";
@@ -16,25 +24,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 });
 
-// Types
-export interface UserProfile {
-  user_id: string;
-  full_name: string;
-  email: string;
-  phone: string;
-  password_hash: string;
-  user_type: "normal" | "premium"; // Assuming these are the main types for your app
-  profile_image?: string;
-  city?: string;
-  bio?: string;
-  verified: boolean;
-  rating_avg: number;
-  followers_count: number;
-  views_count: number;
-  created_at: string;
-  updated_at: string;
-}
-
 // Helper to standardize Supabase responses
 function wrap<T>(
   promise: Promise<{ data: T; error: any }>
@@ -52,14 +41,14 @@ const hashPassword = async (password: string): Promise<string> => {
   return digest;
 };
 
-// Auth functions
+// Auth functions (existing code)
 export const signUpWithEmail = async (email: string, password: string) => {
   return wrap(
     supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: undefined, // We're handling verification via OTP
+        emailRedirectTo: undefined,
       },
     })
   );
@@ -78,6 +67,36 @@ export const signOut = async () => {
   return { error };
 };
 
+function slugify(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+}
+
+async function getCategoryIdByName(name: string) {
+  // Try exact name match first
+  let { data, error } = await supabase
+    .from("categories")
+    .select("category_id")
+    .eq("name", name)
+    .single();
+
+  if (!error && data) return data.category_id;
+
+  // Fallback: try matching by slug value
+  const fallbackValue = slugify(name);
+  const { data: fallbackData, error: fallbackError } = await supabase
+    .from("categories")
+    .select("category_id")
+    .eq("name", fallbackValue)
+    .single();
+
+  if (fallbackError || !fallbackData) {
+    console.error("Category fetch failed:", fallbackError?.message);
+    return null;
+  }
+
+  return fallbackData.category_id;
+}
+
 export const getCurrentUser = async () => {
   const {
     data: { user },
@@ -89,17 +108,15 @@ export const getCurrentUser = async () => {
 // Send OTP for new user signup
 export const sendOtpToEmail = async (email: string) => {
   try {
-    // First try to sign up the user (this will send OTP)
     const { data, error } = await supabase.auth.signUp({
       email,
-      password: Math.random().toString(36).slice(-12), // Temporary password
+      password: Math.random().toString(36).slice(-12),
       options: {
-        emailRedirectTo: undefined, // We're handling verification via OTP
+        emailRedirectTo: undefined,
       },
     });
 
     if (error) {
-      // If user already exists, try to resend OTP
       if (error.message?.includes("already registered")) {
         const { data: resendData, error: resendError } =
           await supabase.auth.resend({
@@ -118,7 +135,6 @@ export const sendOtpToEmail = async (email: string) => {
   }
 };
 
-// Verify OTP function with better error handling
 export const verifyOtp = async (email: string, token: string) => {
   try {
     const { data, error } = await supabase.auth.verifyOtp({
@@ -147,9 +163,7 @@ export const verifyOtp = async (email: string, token: string) => {
   }
 };
 
-// User Profile Management Functions
-
-// Get user profile from database
+// User Profile Management Functions (existing code)
 export const getUserProfile = async (
   userId: string
 ): Promise<{ profile: UserProfile | null; error: any | null }> => {
@@ -172,7 +186,6 @@ export const getUserProfile = async (
   }
 };
 
-// Create user profile after successful OTP verification
 export const createUserProfile = async (
   user: any,
   userData: { name: string; phone: string }
@@ -185,7 +198,6 @@ export const createUserProfile = async (
   console.log("Starting user profile creation for:", user.id);
 
   try {
-    // First check if user already exists in our custom users table
     const { data: existingUser, error: fetchError } = await supabase
       .from("users")
       .select("user_id")
@@ -193,22 +205,18 @@ export const createUserProfile = async (
       .maybeSingle();
 
     if (fetchError && fetchError.code !== "PGRST116") {
-      // PGRST116 = no rows returned
       console.error("Error checking existing user:", fetchError);
       return { profile: null, error: fetchError };
     }
 
     if (existingUser) {
       console.log("User already exists in database");
-      // Return existing user profile
       return await getUserProfile(user.id);
     }
 
-    // Generate temporary password hash for users table
     const tempPassword = Math.random().toString(36).slice(-12);
     const hashedPassword = await hashPassword(tempPassword);
 
-    // Insert new user into custom users table
     console.log("Inserting new user into database:", {
       user_id: user.id,
       email: user.email,
@@ -220,14 +228,14 @@ export const createUserProfile = async (
       .from("users")
       .insert({
         user_id: user.id,
-        email: user.email || "", // Use email from auth user
+        email: user.email || "",
         full_name: userData.name,
         phone: userData.phone,
         password_hash: hashedPassword,
-        user_type: "normal", // Default user type for app users
+        user_type: "normal",
         profile_image:
           "https://wwiardpxzlahglfmknmc.supabase.co/storage/v1/object/public/profileimage//freepik__adjust__15308.png",
-        verified: true, // Since they verified via OTP
+        verified: true,
         rating_avg: 0.0,
         followers_count: 0,
         views_count: 0,
@@ -251,7 +259,6 @@ export const createUserProfile = async (
   }
 };
 
-// Update user profile
 export const updateUserProfile = async (
   userId: string,
   updates: Partial<
@@ -259,12 +266,10 @@ export const updateUserProfile = async (
   >
 ): Promise<{ profile: UserProfile | null; error: any | null }> => {
   try {
-    // Remove any undefined values and password_hash for security
     const cleanUpdates = Object.fromEntries(
       Object.entries(updates).filter(([_, value]) => value !== undefined)
     );
 
-    // Remove sensitive fields that shouldn't be updated directly
     delete cleanUpdates.password_hash;
     delete cleanUpdates.user_id;
     delete cleanUpdates.created_at;
@@ -289,7 +294,6 @@ export const updateUserProfile = async (
   }
 };
 
-// Check if user exists in our database
 export const checkUserExists = async (
   userId: string
 ): Promise<{ exists: boolean; error: any | null }> => {
@@ -301,7 +305,6 @@ export const checkUserExists = async (
       .single();
 
     if (error && error.code !== "PGRST116") {
-      // PGRST116 = no rows returned, which means user doesn't exist
       return { exists: false, error };
     }
 
@@ -312,7 +315,6 @@ export const checkUserExists = async (
   }
 };
 
-// Get user stats (followers, views, etc.)
 export const getUserStats = async (userId: string) => {
   try {
     const { data, error } = await supabase
@@ -333,7 +335,6 @@ export const getUserStats = async (userId: string) => {
   }
 };
 
-// Update user stats
 export const updateUserStats = async (
   userId: string,
   stats: {
@@ -362,13 +363,438 @@ export const updateUserStats = async (
   }
 };
 
-// Helper function to check if user profile exists (legacy support)
+// PRODUCT MANAGEMENT FUNCTIONS
+
+// Create a new product
+export const createProduct = async (
+  userId: string,
+  productData: CreateProductData
+): Promise<{ product: Product | null; error: any | null }> => {
+  try {
+    console.log("Creating product for user:", userId);
+
+    // Insert the main product
+    const { data: productInsertData, error: productError } = await supabase
+
+      .from("products")
+      .insert({
+        user_id: userId,
+        title: productData.title,
+        description: productData.description,
+        price: productData.price,
+        is_negotiable: productData.is_negotiable || false,
+        condition: productData.condition,
+        main_category_id: uuidMap[productData.main_category_id] || null,
+        sub_category_id:
+          productData.sub_category_id !== undefined
+            ? uuidMap[productData.sub_category_id]
+            : null,
+        sub_sub_category_id:
+          productData.sub_sub_category_id !== undefined
+            ? uuidMap[productData.sub_sub_category_id]
+            : null,
+        location: productData.location,
+      })
+      .select("*")
+      .single();
+
+    if (productError) {
+      console.error("Error creating product:", productError);
+      return { product: null, error: productError };
+    }
+
+    console.log("Product created successfully:", productInsertData);
+
+    // Add images if provided
+    if (productData.images && productData.images.length > 0) {
+      const imageInserts = productData.images.map((imageUrl) => ({
+        product_id: productInsertData.product_id,
+        image_url: imageUrl,
+      }));
+
+      const { error: imagesError } = await supabase
+        .from("product_images")
+        .insert(imageInserts);
+
+      if (imagesError) {
+        console.error("Error adding product images:", imagesError);
+        // Don't fail the entire operation, just log the error
+      }
+    }
+
+    // Add tags if provided
+    if (productData.tag_ids && productData.tag_ids.length > 0) {
+      const tagInserts = productData.tag_ids.map((tagId) => ({
+        product_id: productInsertData.product_id,
+        tag_id: tagId,
+      }));
+
+      const { error: tagsError } = await supabase
+        .from("product_tags")
+        .insert(tagInserts);
+
+      if (tagsError) {
+        console.error("Error adding product tags:", tagsError);
+        // Don't fail the entire operation, just log the error
+      }
+    }
+
+    return { product: productInsertData as Product, error: null };
+  } catch (error) {
+    console.error("Exception creating product:", error);
+    return { product: null, error };
+  }
+};
+
+// Get a single product by ID with related data
+export const getProduct = async (
+  productId: string
+): Promise<{
+  product: Product | null;
+  images: ProductImage[];
+  error: any | null;
+}> => {
+  try {
+    // Get product details
+    const { data: productData, error: productError } = await supabase
+      .from("products")
+      .select("*")
+      .eq("product_id", productId)
+      .single();
+
+    if (productError) {
+      console.error("Error fetching product:", productError);
+      return { product: null, images: [], error: productError };
+    }
+
+    // Get product images
+    const { data: imagesData, error: imagesError } = await supabase
+      .from("product_images")
+      .select("*")
+      .eq("product_id", productId);
+
+    if (imagesError) {
+      console.error("Error fetching product images:", imagesError);
+      return {
+        product: productData as Product,
+        images: [],
+        error: imagesError,
+      };
+    }
+
+    return {
+      product: productData as Product,
+      images: imagesData as ProductImage[],
+      error: null,
+    };
+  } catch (error) {
+    console.error("Exception fetching product:", error);
+    return { product: null, images: [], error };
+  }
+};
+
+// Get products by user
+export const getUserProducts = async (
+  userId: string,
+  limit: number = 20,
+  offset: number = 0
+): Promise<{ products: Product[]; error: any | null }> => {
+  try {
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (error) {
+      console.error("Error fetching user products:", error);
+      return { products: [], error };
+    }
+
+    return { products: data as Product[], error: null };
+  } catch (error) {
+    console.error("Exception fetching user products:", error);
+    return { products: [], error };
+  }
+};
+
+// Search products with filters
+export const searchProducts = async (filters: {
+  query?: string;
+  category_id?: string;
+  min_price?: number;
+  max_price?: number;
+  condition?: string;
+  location?: string;
+  is_negotiable?: boolean;
+  limit?: number;
+  offset?: number;
+}): Promise<{ products: Product[]; error: any | null }> => {
+  try {
+    let query = supabase.from("products").select("*").eq("status", "active");
+
+    // Apply filters
+    if (filters.query) {
+      query = query.or(
+        `title.ilike.%${filters.query}%,description.ilike.%${filters.query}%`
+      );
+    }
+
+    if (filters.category_id) {
+      query = query.or(
+        `main_category_id.eq.${filters.category_id},sub_category_id.eq.${filters.category_id},sub_sub_category_id.eq.${filters.category_id}`
+      );
+    }
+
+    if (filters.min_price !== undefined) {
+      query = query.gte("price", filters.min_price);
+    }
+
+    if (filters.max_price !== undefined) {
+      query = query.lte("price", filters.max_price);
+    }
+
+    if (filters.condition) {
+      query = query.eq("condition", filters.condition);
+    }
+
+    if (filters.location) {
+      query = query.ilike("location", `%${filters.location}%`);
+    }
+
+    if (filters.is_negotiable !== undefined) {
+      query = query.eq("is_negotiable", filters.is_negotiable);
+    }
+
+    // Apply pagination and sorting
+    const limit = filters.limit || 20;
+    const offset = filters.offset || 0;
+
+    query = query
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    const { data, error } = await query;
+
+    if (error) {
+      console.error("Error searching products:", error);
+      return { products: [], error };
+    }
+
+    return { products: data as Product[], error: null };
+  } catch (error) {
+    console.error("Exception searching products:", error);
+    return { products: [], error };
+  }
+};
+
+// Update product
+export const updateProduct = async (
+  productId: string,
+  userId: string,
+  updates: UpdateProductData
+): Promise<{ product: Product | null; error: any | null }> => {
+  try {
+    // Clean updates object
+    const cleanUpdates = Object.fromEntries(
+      Object.entries(updates).filter(([_, value]) => value !== undefined)
+    );
+
+    const { data, error } = await supabase
+      .from("products")
+      .update(cleanUpdates)
+      .eq("product_id", productId)
+      .eq("user_id", userId) // Ensure user owns the product
+      .select("*")
+      .single();
+
+    if (error) {
+      console.error("Error updating product:", error);
+      return { product: null, error };
+    }
+
+    return { product: data as Product, error: null };
+  } catch (error) {
+    console.error("Exception updating product:", error);
+    return { product: null, error };
+  }
+};
+
+// Delete product
+export const deleteProduct = async (
+  productId: string,
+  userId: string
+): Promise<{ success: boolean; error: any | null }> => {
+  try {
+    const { error } = await supabase
+      .from("products")
+      .delete()
+      .eq("product_id", productId)
+      .eq("user_id", userId); // Ensure user owns the product
+
+    if (error) {
+      console.error("Error deleting product:", error);
+      return { success: false, error };
+    }
+
+    return { success: true, error: null };
+  } catch (error) {
+    console.error("Exception deleting product:", error);
+    return { success: false, error };
+  }
+};
+
+// Record product view
+export const recordProductView = async (
+  productId: string,
+  viewerId?: string,
+  ipAddress: string = "0.0.0.0"
+): Promise<{ success: boolean; error: any | null }> => {
+  try {
+    // Insert view record
+    const { error: viewError } = await supabase.from("product_views").insert({
+      product_id: productId,
+      viewer_id: viewerId || null,
+      ip_address: ipAddress,
+    });
+
+    if (viewError) {
+      console.error("Error recording product view:", viewError);
+      return { success: false, error: viewError };
+    }
+
+    // Increment view count in products table
+    const { error: updateError } = await supabase.rpc(
+      "increment_product_views",
+      {
+        product_id: productId,
+      }
+    );
+
+    if (updateError) {
+      console.error("Error incrementing view count:", updateError);
+      // Don't fail the operation, just log the error
+    }
+
+    return { success: true, error: null };
+  } catch (error) {
+    console.error("Exception recording product view:", error);
+    return { success: false, error };
+  }
+};
+
+// Add product images
+export const addProductImages = async (
+  productId: string,
+  imageUrls: string[]
+): Promise<{ images: ProductImage[]; error: any | null }> => {
+  try {
+    const imageInserts = imageUrls.map((imageUrl) => ({
+      product_id: productId,
+      image_url: imageUrl,
+    }));
+
+    const { data, error } = await supabase
+      .from("product_images")
+      .insert(imageInserts)
+      .select("*");
+
+    if (error) {
+      console.error("Error adding product images:", error);
+      return { images: [], error };
+    }
+
+    return { images: data as ProductImage[], error: null };
+  } catch (error) {
+    console.error("Exception adding product images:", error);
+    return { images: [], error };
+  }
+};
+
+// Remove product image
+export const removeProductImage = async (
+  imageId: string,
+  userId: string
+): Promise<{ success: boolean; error: any | null }> => {
+  try {
+    // First verify the user owns the product
+    const { data: imageData, error: fetchError } = await supabase
+      .from("product_images")
+      .select(
+        `
+        image_id,
+        products!inner(user_id)
+      `
+      )
+      .eq("image_id", imageId)
+      .single();
+
+    if (fetchError) {
+      console.error("Error fetching image data:", fetchError);
+      return { success: false, error: fetchError };
+    }
+
+    if (
+      !imageData ||
+      !Array.isArray(imageData.products) ||
+      imageData.products.length === 0 ||
+      imageData.products[0].user_id !== userId
+    ) {
+      return {
+        success: false,
+        error: { message: "Unauthorized to delete this image" },
+      };
+    }
+
+    const { error } = await supabase
+      .from("product_images")
+      .delete()
+      .eq("image_id", imageId);
+
+    if (error) {
+      console.error("Error removing product image:", error);
+      return { success: false, error };
+    }
+
+    return { success: true, error: null };
+  } catch (error) {
+    console.error("Exception removing product image:", error);
+    return { success: false, error };
+  }
+};
+
+// Get featured products
+export const getFeaturedProducts = async (
+  limit: number = 10
+): Promise<{ products: Product[]; error: any | null }> => {
+  try {
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .eq("is_featured", true)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      console.error("Error fetching featured products:", error);
+      return { products: [], error };
+    }
+
+    return { products: data as Product[], error: null };
+  } catch (error) {
+    console.error("Exception fetching featured products:", error);
+    return { products: [], error };
+  }
+};
+
+// Legacy support functions
 export const handleUserProfile = async (user: any) => {
   const { exists, error } = await checkUserExists(user.id);
   return { exists, error };
 };
 
-// Resend OTP functionality
 export const resendOtp = async (email: string) => {
   return supabase.auth.resend({
     type: "signup",
@@ -376,7 +802,6 @@ export const resendOtp = async (email: string) => {
   });
 };
 
-// Insert user after OTP verification (legacy support - use createUserProfile instead)
 export const insertUserAfterOtpVerification = async (user: any, form: any) => {
   return createUserProfile(user, { name: form.name, phone: form.phone });
 };

@@ -106,6 +106,14 @@ export const translationsProdut = {
       serverError: "خطأ في الخادم. يرجى المحاولة لاحقاً",
     },
 
+    pleaseLoginFirst: "يرجى تسجيل الدخول أولاً لإنشاء منتج",
+    validationError: "خطأ في التحقق",
+    pleaseSelectCategory: "يرجى اختيار فئة رئيسية",
+    invalidCategorySelected: "فئة غير صالحة مختارة. يرجى اختيار فئة صالحة.",
+    invalidProductData: "بيانات المنتج غير صالحة. يرجى التحقق من المدخلات.",
+    productCreatedWithId: "تم إنشاء المنتج بالرقم التعريفي:",
+    networkError: "خطأ في الشبكة. يرجى التحقق من الاتصال والمحاولة مرة أخرى.",
+
     // Help texts
     help: {
       productName: "اختر اسماً وصفياً وواضحاً لمنتجك",
@@ -184,6 +192,15 @@ export const translationsProdut = {
     selectCategory: "Select category",
     selectMainCategory: "Select main category",
     selectSubCategory: "Select sub category",
+
+    pleaseLoginFirst: "Please login first to create a product",
+    validationError: "Validation Error",
+    pleaseSelectCategory: "Please select a main category",
+    invalidCategorySelected:
+      "Invalid category selected. Please choose a valid category.",
+    invalidProductData: "Invalid product data. Please check your inputs.",
+    productCreatedWithId: "Product created with ID:",
+    networkError: "Network error. Please check your connection and try again.",
 
     // Validation errors
     errors: {
@@ -301,6 +318,17 @@ export const translationsProdut = {
     selectCategory: "Sélectionnez la catégorie",
     selectMainCategory: "Sélectionnez la catégorie principale",
     selectSubCategory: "Sélectionnez la sous-catégorie",
+
+    pleaseLoginFirst: "Veuillez d'abord vous connecter pour créer un produit",
+    validationError: "Erreur de validation",
+    pleaseSelectCategory: "Veuillez sélectionner une catégorie principale",
+    invalidCategorySelected:
+      "Catégorie invalide sélectionnée. Veuillez choisir une catégorie valide.",
+    invalidProductData:
+      "Données du produit invalides. Veuillez vérifier vos saisies.",
+    productCreatedWithId: "Produit créé avec l'ID :",
+    networkError:
+      "Erreur réseau. Veuillez vérifier votre connexion et réessayer.",
 
     // Validation errors
     errors: {

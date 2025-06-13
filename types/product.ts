@@ -1,0 +1,102 @@
+// Types
+export interface UserProfile {
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  password_hash: string;
+  user_type: "normal" | "premium";
+  profile_image?: string;
+  city?: string;
+  bio?: string;
+  verified: boolean;
+  rating_avg: number;
+  followers_count: number;
+  views_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Product {
+  product_id: string;
+  user_id: string;
+  title: string;
+  description: string;
+  price: number;
+  is_negotiable: boolean;
+  condition: "new" | "like_new" | "good" | "fair" | "poor";
+  status: "active" | "sold" | "inactive" | "pending";
+  main_category_id: string;
+  sub_category_id?: string;
+  sub_sub_category_id?: string;
+  location: string;
+  views_count: number;
+  likes_count: number;
+  is_featured: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductImage {
+  image_id: string;
+  product_id: string;
+  image_url: string;
+}
+
+export interface ProductView {
+  view_id: string;
+  product_id: string;
+  viewer_id?: string;
+  ip_address: string;
+  viewed_at: string;
+}
+
+export interface ProductTag {
+  product_id: string;
+  tag_id: string;
+}
+
+export interface CreateProductData {
+  title: string;
+  description: string;
+  price: number;
+  is_negotiable?: boolean;
+  condition: "new" | "like_new" | "good" | "fair" | "poor";
+  main_category_id: string;
+  sub_category_id?: string;
+  sub_sub_category_id?: string;
+  location: string;
+  images?: string[]; // Array of image URLs
+  tag_ids?: string[]; // Array of tag IDs
+}
+
+export interface UpdateProductData {
+  title?: string;
+  description?: string;
+  price?: number;
+  is_negotiable?: boolean;
+  condition?: "new" | "like_new" | "good" | "fair" | "poor";
+  status?: "active" | "sold" | "inactive" | "pending";
+  main_category_id?: string;
+  sub_category_id?: string;
+  sub_sub_category_id?: string;
+  location?: string;
+  is_featured?: boolean;
+}
+
+// Translation structure
+export interface Translations {
+  seconds: string;
+  minute: string;
+  minutes: string;
+  hour: string;
+  hours: string;
+  day: string;
+  days: string;
+  week: string;
+  weeks: string;
+  month: string;
+  months: string;
+  year: string;
+  years: string;
+}
