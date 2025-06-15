@@ -33,7 +33,9 @@ interface AuthState {
   user: User | null;
   isLoading: boolean;
   isInitialized: boolean;
-  isAppFirstLoad: boolean;
+  isAppFirstLoad: boolean; // <--- NEW
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
   authError: string | null;
 
   // Actions
@@ -91,6 +93,8 @@ export const useAuthStore = create<AuthState>()(
       isInitialized: false,
       isAppFirstLoad: false, // <--- NEW
       authError: null,
+      sidebarOpen: false,
+      setSidebarOpen: (open) => set({ sidebarOpen: open }),
       lang: "en",
 
       setLang: (lang) => set({ lang }),

@@ -1,61 +1,85 @@
-import Sidebar from "@/components/Home/Sidebar";
+import CardHome from "@/components/Home/CardHome";
+import NavTopH from "@/components/Home/NavTopH";
+import ParallaxScrollView from "@/components/Home/ParallaxScrollView";
+import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
+import { getAllProducts } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
-import { useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ProductList } from "@/types/product";
+import { useEffect, useState } from "react";
 import "../../global.css";
 
 export default function HomeScreen() {
-  const signUp = useAuthStore((state) => state.user);
+  const setSidebarOpen = useAuthStore((state) => state.setSidebarOpen);
+  const { user } = useAuthStore();
+  const { lang } = useAuthStore();
 
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [products, setProducts] = useState<ProductList[]>([]);
+  const [offset, setOffset] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [hasMoreData, setHasMoreData] = useState(true);
+  const [phone, setPhone] = useState<string>("");
+  const [isModalVisible, setModalVisible] = useState(false);
 
-  const user = useAuthStore((state) => state.user);
-  const isGuest = !user || user.isGuest;
+  const limit = 20;
+
+  useEffect(() => {
+    loadInitial();
+  }, []);
+
+  const loadInitial = async () => {
+    setRefreshing(true);
+    const { products: initial } = await getAllProducts(limit, 0);
+    setProducts(initial);
+    setOffset(initial.length);
+    setHasMoreData(initial.length === limit);
+    setTimeout(() => setRefreshing(false), 1000); // simulate slight delay
+  };
+
+  const loadMore = async () => {
+    if (loadingMore || !hasMoreData) return;
+
+    setLoadingMore(true);
+    const { products: more } = await getAllProducts(limit, offset);
+
+    setProducts((prev) => [...prev, ...more]);
+    setOffset((prev) => prev + more.length);
+    setHasMoreData(more.length === limit);
+    setTimeout(() => setLoadingMore(false), 1000); // delay for UX
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await loadInitial();
+  };
 
   return (
-    <View className="bg-red-600 w-screen h-screen justify-center items-center">
-      <Sidebar
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        isGuest={isGuest}
+    <ParallaxScrollView
+      headerBackgroundColor={{ light: "#f3f4f6", dark: "#f3f4f6" }}
+      headerImage={
+        <NavTopH toggleSidebar={() => setSidebarOpen(true)} title="home" />
+      }
+      refreshing={refreshing}
+      onRefresh={handleRefresh}
+      onEndReached={loadMore}
+      loadingMore={loadingMore}
+    >
+      {products.map((item) => (
+        <CardHome
+          key={item.product_id}
+          item={item}
+          currentUserId={user?.id}
+          setModalVisible={() => setModalVisible(true)}
+          setPhone={setPhone}
+          isOwnerProduct={item.user_id === user?.id}
+        />
+      ))}
+      <PhoneNumberModal
+        phoneNumber={phone}
+        isVisible={isModalVisible}
+        onClose={() => setModalVisible(false)}
+        lang={lang}
       />
-      {/* Header with menu button */}
-      <View
-        style={{
-          height: 56,
-          flexDirection: "row",
-          alignItems: "center",
-          backgroundColor: "#f5f5f5",
-        }}
-      >
-        <TouchableOpacity
-          onPress={() => setSidebarOpen(true)}
-          style={{ padding: 16 }}
-        >
-          <Text style={{ fontSize: 24 }}>☰</Text>
-        </TouchableOpacity>
-        <Text style={{ fontSize: 20, fontWeight: "bold" }}>My App</Text>
-      </View>
-      <Text className="text-white text-2xl font-bold">{signUp?.name}</Text>
-    </View>
+    </ParallaxScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: "absolute",
-  },
-});

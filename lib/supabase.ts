@@ -24,6 +24,12 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 });
 
+export interface UserImageInfo {
+  fullName: string;
+  imageFilename: string | null;
+  phone: string | null;
+}
+
 // Helper to standardize Supabase responses
 function wrap<T>(
   promise: Promise<{ data: T; error: any }>
@@ -69,32 +75,6 @@ export const signOut = async () => {
 
 function slugify(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-}
-
-async function getCategoryIdByName(name: string) {
-  // Try exact name match first
-  let { data, error } = await supabase
-    .from("categories")
-    .select("category_id")
-    .eq("name", name)
-    .single();
-
-  if (!error && data) return data.category_id;
-
-  // Fallback: try matching by slug value
-  const fallbackValue = slugify(name);
-  const { data: fallbackData, error: fallbackError } = await supabase
-    .from("categories")
-    .select("category_id")
-    .eq("name", fallbackValue)
-    .single();
-
-  if (fallbackError || !fallbackData) {
-    console.error("Category fetch failed:", fallbackError?.message);
-    return null;
-  }
-
-  return fallbackData.category_id;
 }
 
 export const getCurrentUser = async () => {
@@ -363,6 +343,32 @@ export const updateUserStats = async (
   }
 };
 
+// get user name and image by userId
+export async function getUserNameAndImageFilenameById(
+  userId: string
+): Promise<UserImageInfo | null> {
+  const { data, error } = await supabase
+    .from("users")
+    .select("full_name, profile_image ,phone")
+    .eq("user_id", userId)
+    .single();
+
+  if (error) {
+    console.error("Failed to fetch user:", error.message);
+    return null;
+  }
+
+  const fullName = data.full_name;
+  const imageFilename = data.profile_image;
+  const phone = data.phone;
+
+  return {
+    fullName,
+    imageFilename,
+    phone,
+  };
+}
+
 // PRODUCT MANAGEMENT FUNCTIONS
 
 // Create a new product
@@ -443,6 +449,49 @@ export const createProduct = async (
   } catch (error) {
     console.error("Exception creating product:", error);
     return { product: null, error };
+  }
+};
+
+// get all products
+export const getAllProducts = async (
+  limit: number = 20,
+  offset: number = 0
+): Promise<{
+  products: (Product & { images: string[] })[];
+  error: any | null;
+}> => {
+  try {
+    const { data, error } = await supabase
+      .from("products")
+      .select(
+        `
+    *,
+    product_images (
+      image_url
+    )
+  `
+      )
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (error) {
+      console.error("Error fetching products with images:", error);
+      return { products: [], error };
+    }
+
+    // Group image URLs
+    const formatted = data.map((product) => {
+      const images = ((product.product_images as any[]) ?? []).map(
+        (img) => img.image_url
+      );
+      const { product_images, ...rest } = product;
+      return { ...rest, images };
+    });
+
+    return { products: formatted, error: null };
+  } catch (error) {
+    console.error("Exception fetching products with images:", error);
+    return { products: [], error };
   }
 };
 
@@ -789,6 +838,29 @@ export const getFeaturedProducts = async (
   }
 };
 
+// get images for a product
+export const getProductImages = async (
+  productId: string
+): Promise<{ images: string[]; error: any | null }> => {
+  try {
+    const { data, error } = await supabase
+      .from("product_images")
+      .select("image_url")
+      .eq("product_id", productId);
+
+    if (error) {
+      console.error("Error fetching product images:", error);
+      return { images: [], error };
+    }
+
+    const imageUrls = data.map((item) => item.image_url);
+    return { images: imageUrls, error: null };
+  } catch (error) {
+    console.error("Exception fetching product images:", error);
+    return { images: [], error };
+  }
+};
+
 // Legacy support functions
 export const handleUserProfile = async (user: any) => {
   const { exists, error } = await checkUserExists(user.id);
@@ -805,3 +877,76 @@ export const resendOtp = async (email: string) => {
 export const insertUserAfterOtpVerification = async (user: any, form: any) => {
   return createUserProfile(user, { name: form.name, phone: form.phone });
 };
+
+// like toggle
+export async function toggleLike(userId: string, productId: string) {
+  // Check if user already liked the product
+  const { data, error } = await supabase
+    .from("wishlists")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("product_id", productId)
+    .single();
+
+  if (data) {
+    // If exists, remove the like (unlike)
+    const { error: deleteError } = await supabase
+      .from("wishlists")
+      .delete()
+      .eq("user_id", userId)
+      .eq("product_id", productId);
+
+    if (deleteError) {
+      console.error("Error unliking product:", deleteError.message);
+      return { liked: true, error: deleteError };
+    }
+
+    return { liked: false };
+  } else {
+    // If not liked yet, insert new like
+    const { error: insertError } = await supabase.from("wishlists").insert({
+      user_id: userId,
+      product_id: productId,
+    });
+
+    if (insertError) {
+      console.error("Error liking product:", insertError.message);
+      return { liked: false, error: insertError };
+    }
+
+    return { liked: true };
+  }
+}
+
+// is product liked by user
+
+export async function isProductLikedByUser(userId: string, productId: string) {
+  const { data, error } = await supabase
+    .from("wishlists")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("product_id", productId)
+    .single();
+
+  if (error && error.code !== "PGRST116") {
+    console.error("Error checking wishlist:", error.message);
+    return false;
+  }
+
+  return !!data;
+}
+
+// Get product likes count
+export async function getProductLikesCount(productId: string) {
+  const { count, error } = await supabase
+    .from("wishlists")
+    .select("*", { count: "exact", head: true })
+    .eq("product_id", productId);
+
+  if (error) {
+    console.error("Error getting likes count:", error.message);
+    return 0;
+  }
+
+  return count || 0;
+}

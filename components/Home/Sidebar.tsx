@@ -2,21 +2,46 @@ import { translationSidebar } from "@/constants/langs/HomeLang";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { SidebarProps } from "@/types/home";
 import { router } from "expo-router";
-import React from "react";
-import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import React, { useEffect } from "react";
+import {
+  Animated,
+  Image,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import IsSideGuest from "./IsSideGuest";
 
 export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
-  if (!open) return null;
-
   const lang = useAuthStore((state) => state.lang);
-
   const t = translationSidebar[lang];
 
-  // If user is a guest, show login prompt instead of messages
-  if (isGuest) {
-    return <IsSideGuest isGuest={isGuest} onClose={onClose} />;
-  }
+  // Get the actual sidebar state from store (this is what controls the sidebar)
+  const issidebarOpen = useAuthStore((state) => state.sidebarOpen);
+  const setSidebarOpen = useAuthStore((state) => state.setSidebarOpen);
+
+  // Animation value for sliding
+  const slideAnim = React.useRef(new Animated.Value(-320)).current;
+
+  console.log("Sidebar issidebarOpen:", issidebarOpen);
+
+  // Animate sidebar when store state changes
+  useEffect(() => {
+    if (issidebarOpen) {
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: false,
+      }).start();
+    } else {
+      Animated.timing(slideAnim, {
+        toValue: -320,
+        duration: 300,
+        useNativeDriver: false,
+      }).start();
+    }
+  }, [issidebarOpen, slideAnim]);
 
   // Dummy messages data (only shown for logged-in users)
   const messages = [
@@ -32,13 +57,12 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
     },
     {
       id: 2,
-      senderName: "Mike Chen",
+      senderName: "حسين رمضان",
       senderPhoto:
         "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
-      message:
-        "Thanks for the recommendation! I started reading 'The Midnight Chronicles' and I'm already hooked...",
+      message: "شكرا على المنتج مرا عجبني  متى نقدر نتقابل",
       time: "15 min ago",
-      unread: false,
+      unread: true,
     },
     {
       id: 3,
@@ -72,12 +96,26 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
     },
   ];
 
-  const handleMessagePress = (messageId) => {
+  const handleMessagePress = (messageId: number) => {
     router.push(`/(tabs)/Chats`);
-    onClose();
+    setSidebarOpen(false); // Use store setter
+  };
+
+  const handleClose = () => {
+    setSidebarOpen(false); // Use store setter
   };
 
   const unreadCount = messages.filter((msg) => msg.unread).length;
+
+  // If user is a guest, show login prompt instead of messages
+  if (isGuest) {
+    return <IsSideGuest isGuest={isGuest} onClose={handleClose} />;
+  }
+
+  // Don't render anything if not open
+  if (!issidebarOpen) {
+    return null;
+  }
 
   return (
     <>
@@ -90,17 +128,17 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
           right: 0,
           bottom: 0,
           backgroundColor: "rgba(0, 0, 0, 0.5)",
-          zIndex: 99,
+          zIndex: 9901,
         }}
-        onPress={onClose}
+        onPress={handleClose}
         activeOpacity={1}
       />
 
-      {/* Sidebar */}
-      <View
+      {/* Animated Sidebar */}
+      <Animated.View
         style={{
           position: "absolute",
-          left: 0,
+          left: slideAnim,
           top: 0,
           bottom: 0,
           width: 320,
@@ -111,7 +149,7 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
           shadowOpacity: 0.25,
           shadowRadius: 8,
           paddingBottom: 95,
-          zIndex: 100,
+          zIndex: 90000,
         }}
       >
         {/* Header */}
@@ -166,7 +204,7 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
               )}
             </View>
             <TouchableOpacity
-              onPress={onClose}
+              onPress={handleClose}
               style={{
                 padding: 10,
                 borderRadius: 80,
@@ -293,7 +331,7 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
             </TouchableOpacity>
           ))}
         </ScrollView>
-      </View>
+      </Animated.View>
     </>
   );
 }

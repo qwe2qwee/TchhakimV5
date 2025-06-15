@@ -36,9 +36,6 @@ function RootLayoutInner() {
       ) : (
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       )}
-      <Stack.Screen name="home/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="home/filter" options={{ headerShown: false }} />
-      <Stack.Screen name="home/search" options={{ headerShown: false }} />
     </Stack>
   );
 }

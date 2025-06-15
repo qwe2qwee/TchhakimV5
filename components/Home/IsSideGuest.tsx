@@ -2,13 +2,45 @@ import { translationIsSideGuest } from "@/constants/langs/HomeLang";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { SidebarProps } from "@/types/home";
 import { router } from "expo-router";
-import React from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import React, { useEffect } from "react";
+import { Animated, Text, TouchableOpacity, View } from "react-native";
 
 const IsSideGuest = ({ onClose, open }: SidebarProps) => {
   const lang = useAuthStore((state) => state.lang);
-
   const t = translationIsSideGuest[lang];
+
+  // Get the actual sidebar state from store (this is what controls the sidebar)
+  const issidebarOpen = useAuthStore((state) => state.sidebarOpen);
+  const setSidebarOpen = useAuthStore((state) => state.setSidebarOpen);
+
+  // Animation value for sliding
+  const slideAnim = React.useRef(new Animated.Value(-320)).current;
+
+  // Animate sidebar when store state changes
+  useEffect(() => {
+    if (issidebarOpen) {
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: false,
+      }).start();
+    } else {
+      Animated.timing(slideAnim, {
+        toValue: -320,
+        duration: 300,
+        useNativeDriver: false,
+      }).start();
+    }
+  }, [issidebarOpen, slideAnim]);
+
+  const handleClose = () => {
+    setSidebarOpen(false); // Use store setter
+  };
+
+  // Don't render anything if not open
+  if (!issidebarOpen) {
+    return null;
+  }
 
   return (
     <>
@@ -21,17 +53,17 @@ const IsSideGuest = ({ onClose, open }: SidebarProps) => {
           right: 0,
           bottom: 0,
           backgroundColor: "rgba(0, 0, 0, 0.5)",
-          zIndex: 99,
+          zIndex: 9901,
         }}
-        onPress={onClose}
+        onPress={handleClose}
         activeOpacity={1}
       />
 
-      {/* Sidebar */}
-      <View
+      {/* Animated Sidebar */}
+      <Animated.View
         style={{
           position: "absolute",
-          left: 0,
+          left: slideAnim,
           top: 0,
           bottom: 0,
           width: 320,
@@ -42,7 +74,7 @@ const IsSideGuest = ({ onClose, open }: SidebarProps) => {
           shadowOpacity: 0.25,
           shadowRadius: 8,
           paddingBottom: 95,
-          zIndex: 100,
+          zIndex: 90000,
         }}
       >
         {/* Header */}
@@ -72,7 +104,7 @@ const IsSideGuest = ({ onClose, open }: SidebarProps) => {
               {t.messages}
             </Text>
             <TouchableOpacity
-              onPress={onClose}
+              onPress={handleClose}
               style={{
                 padding: 10,
                 borderRadius: 80,
@@ -156,7 +188,7 @@ const IsSideGuest = ({ onClose, open }: SidebarProps) => {
               onPress={() => {
                 // Navigate to login screen - adjust the route as needed
                 router.push("/(auth)");
-                onClose();
+                handleClose();
               }}
             >
               <Text
@@ -172,7 +204,7 @@ const IsSideGuest = ({ onClose, open }: SidebarProps) => {
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </Animated.View>
     </>
   );
 };

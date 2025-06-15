@@ -100,3 +100,32 @@ export interface Translations {
   year: string;
   years: string;
 }
+
+export interface ProductList {
+  product_id: string;
+  title: string;
+  description: string;
+  price: number;
+  condition: "new" | "used";
+  location: string;
+  status: "active" | "sold" | "inactive";
+  is_featured: boolean;
+  is_negotiable: boolean;
+  likes_count: number;
+  views_count: number;
+  main_category_id: string;
+  sub_category_id: string;
+  sub_sub_category_id?: string;
+  user_id: string;
+  created_at: string;
+  updated_at: string;
+  // Additional fields that might be needed
+  images?: string[];
+  main_image?: string;
+  user?: {
+    id: string;
+    name: string;
+    phone?: string;
+    avatar?: string;
+  };
+}
