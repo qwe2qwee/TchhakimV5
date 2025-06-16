@@ -257,7 +257,7 @@ export default function SignInForm() {
             </View>
           ) : (
             <Text className="text-[#666] font-sans-arabic-semibold text-lg tracking-wide">
-              {translationLogin[lang].login}
+              {translationLogin[lang].guestLogin}
             </Text>
           )}
         </TouchableOpacity>

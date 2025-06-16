@@ -130,7 +130,8 @@ export default function SignUpForm({ onSubmit }: SignUpFormProps) {
     } else {
       // Last field, submit form
       Keyboard.dismiss();
-      handleSubmit();
+      // if you want to handle form submission here, uncomment the next line
+      // handleSubmit();
     }
   };
 

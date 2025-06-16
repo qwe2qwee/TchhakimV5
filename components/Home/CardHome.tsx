@@ -19,13 +19,14 @@ import {
   trackProductViewOnce,
 } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { useProductViewStore } from "@/stores/useProductViewStore";
 import { ProductList } from "@/types/product";
 import Toast from "react-native-toast-message";
 import { ImageAt } from "../ui/ImageAt";
 import UserTopHome from "./UserTopHome";
 
-interface CardHomeProps {
+export interface CardHomeProps {
   item: ProductList;
   setPhone: (phone: string) => void;
   setModalVisible: (visible: boolean) => void;
@@ -33,8 +34,8 @@ interface CardHomeProps {
   isGuest: boolean;
   currentUserId?: string;
 }
-
-interface UserData {
+// for the owner Porduct
+export interface ownerUserData {
   fullName: string;
   imageFilename: string;
   phone: string;
@@ -54,8 +55,10 @@ const CardHome: React.FC<CardHomeProps> = ({
 
   const [likeCount, setLikeCount] = useState(0);
   const [viewsCount, setViewsCount] = useState(0);
-  const [userData, setUserData] = useState<UserData | null>(null);
+  const [userData, setUserData] = useState<ownerUserData | null>(null);
   const [loadingUserData, setLoadingUserData] = useState(false);
+  const { clearCurrentProduct, setOwnerUser, setCurrentProduct } =
+    useProductDetailsStore();
 
   useEffect(() => {
     const checkAndTrackView = async () => {
@@ -178,10 +181,19 @@ const CardHome: React.FC<CardHomeProps> = ({
       Toast.show({ type: "error", text1: t.productDetailsError });
       return;
     }
+    clearCurrentProduct();
+
+    setCurrentProduct(item);
+
+    setOwnerUser({
+      fullName: userDisplayData.fullName,
+      imageFilename: userDisplayData.profileImage || "",
+      phone: userDisplayData.phone || "",
+    });
 
     setLoadingDetails(true);
     try {
-      router.push(`/screens/Home/details/${item.product_id}`);
+      router.push(`/screens/ProductDetailsPage`);
     } catch (error) {
       console.error("Error navigating to details:", error);
       Toast.show({ type: "error", text1: t.productDetailsError });
