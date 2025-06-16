@@ -1,5 +1,6 @@
 import { translationProducts } from "@/constants/lang";
 import * as Clipboard from "expo-clipboard";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
 import { Animated, Text, TouchableOpacity, View } from "react-native";
 import Modal from "react-native-modal";
@@ -77,6 +78,7 @@ const PhoneNumberModal: React.FC<PhoneNumberModalProps> = ({
       animationIn="slideInUp"
       animationOut="slideOutDown"
       useNativeDriver={true}
+      animationOutTiming={300}
       backdropOpacity={0.6}
       style={{ margin: 20 }}
     >
@@ -100,23 +102,40 @@ const PhoneNumberModal: React.FC<PhoneNumberModalProps> = ({
             </View>
 
             {/* Copy Button */}
+
             <Animated.View
               style={{ transform: [{ scale: scaleAnim }], width: "100%" }}
             >
-              <TouchableOpacity
-                className={`rounded-xl py-4 px-6 mb-4 w-full ${
+              <LinearGradient
+                colors={
                   copied
-                    ? "bg-gradient-to-r from-green-400 to-green-500"
-                    : "bg-gradient-to-r from-blue-500 to-blue-600"
-                }`}
-                onPress={copyToClipboard}
-                activeOpacity={0.8}
-                disabled={copied}
+                    ? ["#4ade80", "#22c55e"] // green gradient
+                    : ["#3b82f6", "#2563eb"] // blue gradient
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  borderRadius: 16,
+                  marginBottom: 16,
+                  width: "100%",
+                }}
               >
-                <Text className="text-white text-center font-bold text-lg">
-                  {copied ? "✓ " + (t.copied || "Copied!") : t.copyButton}
-                </Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={copyToClipboard}
+                  activeOpacity={0.8}
+                  disabled={copied}
+                  style={{
+                    paddingVertical: 16,
+                    paddingHorizontal: 24,
+                    width: "100%",
+                    alignItems: "center",
+                  }}
+                >
+                  <Text className="text-white text-center font-bold text-lg">
+                    {copied ? "✓ " + (t.copied || "Copied!") : t.copyButton}
+                  </Text>
+                </TouchableOpacity>
+              </LinearGradient>
             </Animated.View>
           </View>
         ) : (

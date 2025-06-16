@@ -11,12 +11,15 @@ import { icons } from "../../constants";
 
 import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
-import { translationCardHome } from "@/constants/lang";
+import { translationCardHome } from "@/constants/langs/HomeLang";
 import {
   getProductLikesCount,
+  getProductViewCount,
   getUserNameAndImageFilenameById,
+  trackProductViewOnce,
 } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { useProductViewStore } from "@/stores/useProductViewStore";
 import { ProductList } from "@/types/product";
 import Toast from "react-native-toast-message";
 import { ImageAt } from "../ui/ImageAt";
@@ -27,6 +30,7 @@ interface CardHomeProps {
   setPhone: (phone: string) => void;
   setModalVisible: (visible: boolean) => void;
   isOwnerProduct: boolean;
+  isGuest: boolean;
   currentUserId?: string;
 }
 
@@ -41,6 +45,7 @@ const CardHome: React.FC<CardHomeProps> = ({
   isOwnerProduct,
   setPhone,
   setModalVisible,
+  isGuest,
   currentUserId,
 }) => {
   const router = useRouter();
@@ -48,12 +53,34 @@ const CardHome: React.FC<CardHomeProps> = ({
   const { user, lang: language } = useAuthStore();
 
   const [likeCount, setLikeCount] = useState(0);
+  const [viewsCount, setViewsCount] = useState(0);
   const [userData, setUserData] = useState<UserData | null>(null);
   const [loadingUserData, setLoadingUserData] = useState(false);
 
   useEffect(() => {
-    getProductLikesCount(item.product_id).then(setLikeCount);
-  }, [item.product_id]);
+    const checkAndTrackView = async () => {
+      if (!item || !item.product_id) return;
+      if (!user?.id || isGuest) return;
+
+      await useProductViewStore.getState().loadViews();
+
+      const hasViewed = useProductViewStore
+        .getState()
+        .hasViewedRecently(user.id, item.product_id);
+
+      if (!hasViewed) {
+        await trackProductViewOnce(item.product_id, user.id, isGuest);
+        await useProductViewStore
+          .getState()
+          .trackView(user.id, item.product_id);
+      }
+
+      getProductLikesCount(item.product_id).then(setLikeCount);
+      getProductViewCount(item.product_id).then(setViewsCount);
+    };
+
+    checkAndTrackView();
+  }, [item.product_id, user?.id]);
 
   // Fetch user data when user is not the owner
   useEffect(() => {
@@ -62,7 +89,11 @@ const CardHome: React.FC<CardHomeProps> = ({
       getUserNameAndImageFilenameById(item.user_id)
         .then((data) => {
           if (data) {
-            setUserData(data);
+            setUserData({
+              fullName: data.fullName,
+              imageFilename: data.imageFilename ?? "",
+              phone: data.phone ?? "",
+            });
           }
         })
         .catch((error) => {
@@ -74,20 +105,7 @@ const CardHome: React.FC<CardHomeProps> = ({
     }
   }, [item.user_id, isOwnerProduct]);
 
-  const t = translationCardHome[language] || {
-    share: language === "ar" ? "مشاركة" : "Share",
-    chat: language === "ar" ? "محادثة" : "Chat",
-    call: language === "ar" ? "اتصال" : "Call",
-    morePhotos: language === "ar" ? "المزيد" : "more",
-    new: language === "ar" ? "جديد" : "New",
-    used: language === "ar" ? "مستعمل" : "Used",
-    negotiable: language === "ar" ? "قابل للتفاوض" : "Negotiable",
-    chatError: language === "ar" ? "لا يمكن بدء المحادثة" : "Cannot start chat",
-    callError:
-      language === "ar" ? "رقم الهاتف غير متوفر" : "Phone number not available",
-    productDetailsError:
-      language === "ar" ? "خطأ في تحميل التفاصيل" : "Error loading details",
-  };
+  const t = translationCardHome[language];
 
   const formatPrice = (price: number): string => {
     if (price >= 1_000_000) {
@@ -107,7 +125,7 @@ const CardHome: React.FC<CardHomeProps> = ({
       // For owner's products, use the data from item.user or current user
       return {
         fullName: user?.name || "Unknown User",
-        profileImage: user?.profile?.profile_image || null,
+        profileImage: user?.profile?.profile_image ?? undefined,
         phone: user?.phone || null,
         isLoading: false,
       };
@@ -115,7 +133,7 @@ const CardHome: React.FC<CardHomeProps> = ({
       // For other users' products, use fetched userData
       return {
         fullName: userData?.fullName || "Unknown User",
-        profileImage: userData?.imageFilename || null,
+        profileImage: userData?.imageFilename ?? undefined,
         phone: userData?.phone || null,
         isLoading: loadingUserData,
       };
@@ -126,28 +144,25 @@ const CardHome: React.FC<CardHomeProps> = ({
     Toast.show({
       type: "info",
       text1: t.share,
-      text2: "Share functionality coming soon!",
     });
   };
 
   const handleChatPress = () => {
     if (!item.user_id || item.user_id === currentUserId) {
-      Toast.show({ type: "error", text1: t.chatError });
+      Toast.show({ type: "error", text1: t.chatError, text2: t.loginRequired });
       return;
     }
 
     Toast.show({
       type: "info",
       text1: t.chat,
-      text2: "Chat functionality coming soon!",
+      text2: "contacting user...",
     });
   };
 
   const handleCallPress = () => {
     // Use userDisplayData phone number
     const phoneNumber = userDisplayData.phone;
-
-    console.log("Calling user:", phoneNumber);
 
     if (!phoneNumber) {
       Toast.show({ type: "error", text1: t.callError });
@@ -175,6 +190,14 @@ const CardHome: React.FC<CardHomeProps> = ({
     }
   };
 
+  const handleLikeToggle = () => {
+    setLikeCount((prev) => {
+      // If already liked, decrement; if not, increment
+      const isCurrentlyLiked = prev > (likeCount || 0); // Optional: you can store `isLiked` in state
+      return isCurrentlyLiked ? prev - 1 : prev + 1;
+    });
+  };
+
   const additionalPhotosCount = Math.max(0, (item.images?.length || 1) - 1);
   const mainImage = item.main_image || item.images?.[0];
   const secondaryImage = item.images?.[1];
@@ -185,8 +208,14 @@ const CardHome: React.FC<CardHomeProps> = ({
       <UserTopHome
         timeAgo={timeAgo}
         city={city}
+        lang={language}
+        isOwner={isOwnerProduct}
         item={item}
         userId={user?.id || ""}
+        onLikeToggle={(liked) =>
+          setLikeCount((prev) => (liked ? prev + 1 : Math.max(prev - 1, 0)))
+        }
+        isGuest={isGuest}
         userDisplayData={userDisplayData}
       />
       {/* Image Section */}
@@ -199,7 +228,7 @@ const CardHome: React.FC<CardHomeProps> = ({
           {loadingDetails ? (
             <View className="h-44 justify-center items-center bg-gradient-to-br from-gray-50 to-gray-100">
               <ActivityIndicator size="large" color="#FF6E4E" />
-              <Text className="text-gray-400 text-sm mt-2">Loading...</Text>
+              <Text className="text-gray-400 text-sm mt-2">{t.loading}</Text>
             </View>
           ) : (
             <View className="flex-row gap-1.5">
@@ -208,7 +237,7 @@ const CardHome: React.FC<CardHomeProps> = ({
                 {mainImage ? (
                   <ImageAt
                     source={{
-                      uri: item.images.length > 0 ? item.images[0] : mainImage,
+                      uri: mainImage,
                     }}
                     style={{
                       width: "100%",
@@ -225,7 +254,7 @@ const CardHome: React.FC<CardHomeProps> = ({
                       <Text className="text-gray-500 text-xl">📷</Text>
                     </View>
                     <Text className="text-gray-400 text-sm font-medium">
-                      No Image
+                      {t.noImage}
                     </Text>
                   </View>
                 )}
@@ -295,7 +324,7 @@ const CardHome: React.FC<CardHomeProps> = ({
                   resizeMode="contain"
                 />
                 <Text className="text-gray-600 text-xs font-medium">
-                  {item.views_count || 0}
+                  {viewsCount || 0}
                 </Text>
               </View>
 
@@ -313,31 +342,30 @@ const CardHome: React.FC<CardHomeProps> = ({
           <View className="flex-row items-center justify-center sm:justify-end gap-2 sm:gap-5">
             {!isOwnerProduct && (
               <TouchableOpacity
-                onPress={handleSharePress}
-                className="flex-1 sm:flex-none flex-row items-center justify-center bg-blue-50 px-2 sm:px-3 py-2 rounded-lg border border-blue-100 active:bg-blue-100"
+                onPress={handleChatPress}
+                className="flex-1 sm:flex-none flex-row items-center justify-center bg-green-50 px-2 sm:px-3 py-2 rounded-lg border border-green-100 active:bg-green-100"
               >
                 <Image
-                  source={icons.shareH}
+                  source={icons.chatH}
                   className="w-3.5 sm:w-4 h-3.5 sm:h-4 mr-1 sm:mr-1.5"
                   resizeMode="contain"
                 />
-                <Text className="text-blue-600 text-xs sm:text-sm font-semibold">
-                  {t.share}
+                <Text className="text-green-600 text-xs sm:text-sm font-semibold">
+                  {t.chat}
                 </Text>
               </TouchableOpacity>
             )}
-
             <TouchableOpacity
-              onPress={handleChatPress}
-              className="flex-1 sm:flex-none flex-row items-center justify-center bg-green-50 px-2 sm:px-3 py-2 rounded-lg border border-green-100 active:bg-green-100"
+              onPress={handleSharePress}
+              className="flex-1 sm:flex-none flex-row items-center justify-center bg-blue-50 px-2 sm:px-3 py-2 rounded-lg border border-blue-100 active:bg-blue-100"
             >
               <Image
-                source={icons.chatH}
+                source={icons.shareH}
                 className="w-3.5 sm:w-4 h-3.5 sm:h-4 mr-1 sm:mr-1.5"
                 resizeMode="contain"
               />
-              <Text className="text-green-600 text-xs sm:text-sm font-semibold">
-                {t.chat}
+              <Text className="text-blue-600 text-xs sm:text-sm font-semibold">
+                {t.share}
               </Text>
             </TouchableOpacity>
 

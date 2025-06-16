@@ -3,6 +3,7 @@ import {
   CreateProductData,
   Product,
   ProductImage,
+  ProductList,
   UpdateProductData,
   UserProfile,
 } from "@/types/product";
@@ -457,44 +458,48 @@ export const getAllProducts = async (
   limit: number = 20,
   offset: number = 0
 ): Promise<{
-  products: (Product & { images: string[] })[];
+  products: (ProductList & { images: string[] })[];
+  total: number;
+  nextOffset: number | null;
   error: any | null;
 }> => {
   try {
-    const { data, error } = await supabase
+    const {
+      data: rows,
+      count,
+      error,
+    } = await supabase
       .from("products")
-      .select(
-        `
-    *,
-    product_images (
-      image_url
-    )
-  `
-      )
+      .select("*, product_images(image_url)", { count: "exact" })
       .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);
 
     if (error) {
       console.error("Error fetching products with images:", error);
-      return { products: [], error };
+      return { products: [], total: count ?? 0, nextOffset: null, error };
     }
 
-    // Group image URLs
-    const formatted = data.map((product) => {
-      const images = ((product.product_images as any[]) ?? []).map(
-        (img) => img.image_url
-      );
-      const { product_images, ...rest } = product;
-      return { ...rest, images };
+    const formatted = (rows ?? []).map((row) => {
+      const { product_images, ...rest } = row as any;
+      return {
+        ...rest,
+        images: product_images.map((img: any) => img.image_url),
+      };
     });
 
-    return { products: formatted, error: null };
-  } catch (error) {
-    console.error("Exception fetching products with images:", error);
-    return { products: [], error };
+    const nextOffset = formatted.length === limit ? offset + limit : null;
+
+    return {
+      products: formatted,
+      total: count ?? 0,
+      nextOffset,
+      error: null,
+    };
+  } catch (err) {
+    console.error("Exception fetching products with images:", err);
+    return { products: [], total: 0, nextOffset: null, error: err };
   }
 };
-
 // Get a single product by ID with related data
 export const getProduct = async (
   productId: string
@@ -921,6 +926,9 @@ export async function toggleLike(userId: string, productId: string) {
 // is product liked by user
 
 export async function isProductLikedByUser(userId: string, productId: string) {
+  if (!userId) {
+    return false;
+  }
   const { data, error } = await supabase
     .from("wishlists")
     .select("*")
@@ -949,4 +957,78 @@ export async function getProductLikesCount(productId: string) {
   }
 
   return count || 0;
+}
+
+// Add product view tracking
+// This function tracks product views by inserting a record into the product_views table
+
+export async function trackProductViewOnce(
+  productId: string,
+  userId: any,
+  isGuest: boolean
+) {
+  if (isGuest) return; // Don't track guests
+
+  // Try insert directly and ignore duplicate errors
+  const { error } = await supabase.from("product_views").insert({
+    product_id: productId,
+    viewer_id: userId,
+    ip_address: "0.0.0.0", // optional, placeholder
+  });
+
+  // If already inserted, ignore the duplicate key violation
+  if (error && !error.message.includes("duplicate key")) {
+    console.error("View tracking error:", error.message);
+  }
+}
+
+// Get product views count
+export async function getProductViewCount(productId: string) {
+  const { count, error } = await supabase
+    .from("product_views")
+    .select("*", { count: "exact", head: true })
+    .eq("product_id", productId);
+
+  if (error) {
+    console.error("Count view error:", error.message);
+    return 0;
+  }
+
+  return count ?? 0;
+}
+
+// Get the toatal views of the user
+export async function getTotalViewsByUser(userId: string, isGuest: boolean) {
+  // Step 1: Get product IDs created by this user
+  if (isGuest) {
+    return 0;
+  }
+  const { data: products, error: productError } = await supabase
+    .from("products")
+    .select("product_id")
+    .eq("user_id", userId);
+
+  if (productError || !products) {
+    console.error("Failed to get user's products:", productError?.message);
+    return 0;
+  }
+
+  const productIds = products.map((p) => p.product_id);
+
+  if (productIds.length === 0) {
+    return 0;
+  }
+
+  // Step 2: Count all views for those product IDs
+  const { count, error: viewError } = await supabase
+    .from("product_views")
+    .select("view_id", { count: "exact", head: true })
+    .in("product_id", productIds);
+
+  if (viewError) {
+    console.error("Failed to count views:", viewError.message);
+    return 0;
+  }
+
+  return count ?? 0;
 }

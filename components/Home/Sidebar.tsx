@@ -24,8 +24,6 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
   // Animation value for sliding
   const slideAnim = React.useRef(new Animated.Value(-320)).current;
 
-  console.log("Sidebar issidebarOpen:", issidebarOpen);
-
   // Animate sidebar when store state changes
   useEffect(() => {
     if (issidebarOpen) {

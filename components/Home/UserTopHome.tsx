@@ -1,33 +1,32 @@
+import { translationUserTop } from "@/constants/langs/HomeLang";
 import { ProductList } from "@/types/product";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   Image,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import Toast from "react-native-toast-message";
 import { icons } from "../../constants";
-import {
-  isProductLikedByUser,
-  toggleLike,
-  UserImageInfo,
-} from "../../lib/supabase";
+import { isProductLikedByUser, toggleLike } from "../../lib/supabase";
 
 interface UserTopHomeProps {
+  lang: "ar" | "en" | "fr";
   timeAgo: string;
   city: string;
   item: ProductList;
   userId: string;
-  isOwner: boolean; // Now passed from parent
+  isGuest: boolean;
+  isOwner: boolean;
   userDisplayData: {
     fullName: string;
     profileImage?: string;
     isLoading: boolean;
-  }; // Now passed from parent
-  onLikeToggle?: () => void;
+  };
+  onLikeToggle?: (liked: boolean) => void;
   onShare?: () => void;
   onUserPress?: () => void;
   isLiked?: boolean;
@@ -36,25 +35,25 @@ interface UserTopHomeProps {
 }
 
 const UserTopHome: React.FC<UserTopHomeProps> = ({
+  lang,
   timeAgo,
   city,
   item,
   userId,
-  isOwner, // Use the prop instead of calculating
-  userDisplayData, // Use the prop instead of calculating
+  isOwner,
+  userDisplayData,
   onLikeToggle,
   onShare,
+  isGuest,
   onUserPress,
   isLiked = false,
   loading = false,
 }) => {
+  const t = translationUserTop[lang];
   const [liked, setLiked] = useState(isLiked);
-  const [userInfo, setUserInfo] = useState<UserImageInfo | null>(null);
   const [isLoadingLike, setIsLoadingLike] = useState(false);
-  const [isLoadingUser, setIsLoadingUser] = useState(false);
   const [likeAnimation] = useState(new Animated.Value(1));
 
-  // Check if product is liked by user
   useEffect(() => {
     if (!isOwner && item?.product_id) {
       const checkLikeStatus = async () => {
@@ -65,12 +64,10 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
           console.error("Failed to check like status:", error);
         }
       };
-
       checkLikeStatus();
     }
   }, [userId, item?.product_id, isOwner]);
 
-  // Like animation
   const animateLike = useCallback(() => {
     Animated.sequence([
       Animated.timing(likeAnimation, {
@@ -89,31 +86,49 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
   const handleLikePress = useCallback(async () => {
     if (isLoadingLike || !item?.product_id) return;
 
+    if (isGuest) {
+      Toast.show({
+        type: "info",
+        text1: t.loginRequired,
+      });
+      return;
+    }
+
     setIsLoadingLike(true);
     try {
       const { liked: newLiked } = await toggleLike(userId, item.product_id);
       setLiked(newLiked);
-
-      if (newLiked) {
-        animateLike();
-      }
-
-      onLikeToggle?.();
+      if (newLiked) animateLike();
+      onLikeToggle?.(newLiked);
     } catch (error) {
       console.error("Failed to toggle like:", error);
-      Alert.alert("خطأ", "فشل في تحديث الإعجاب. يرجى المحاولة مرة أخرى.");
+      Toast.show({
+        type: "error",
+        text1: t.productDetailsError,
+      });
     } finally {
       setIsLoadingLike(false);
     }
-  }, [isLoadingLike, item?.product_id, userId, onLikeToggle, animateLike]);
+  }, [
+    isLoadingLike,
+    item?.product_id,
+    userId,
+    isGuest,
+    onLikeToggle,
+    animateLike,
+    t,
+  ]);
 
   const handleSharePress = useCallback(() => {
     if (onShare) {
       onShare();
     } else {
-      Alert.alert("مشاركة", "سيتم تنفيذ وظيفة المشاركة قريباً.");
+      Toast.show({
+        type: "info",
+        text1: t.share,
+      });
     }
-  }, [onShare]);
+  }, [onShare, t]);
 
   const handleUserPress = useCallback(() => {
     if (onUserPress && !isOwner) {
@@ -129,9 +144,6 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
           disabled={loading}
           className="flex justify-center items-center w-12 h-12 rounded-full bg-gradient-to-r from-orange-400 to-orange-500"
           onPress={handleSharePress}
-          accessible={true}
-          accessibilityLabel="مشاركة المنتج"
-          accessibilityRole="button"
         >
           <Image
             source={icons.shareH}
@@ -152,9 +164,6 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
                 : "bg-gradient-to-r from-gray-100 to-gray-200"
             }`}
             onPress={handleLikePress}
-            accessible={true}
-            accessibilityLabel={liked ? "إلغاء الإعجاب" : "إعجاب"}
-            accessibilityRole="button"
           >
             {isLoadingLike ? (
               <ActivityIndicator
@@ -175,7 +184,7 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
   };
 
   const renderProfileImage = () => {
-    const { profileImage: image } = userDisplayData;
+    const { profileImage: image, isLoading } = userDisplayData;
 
     return (
       <TouchableOpacity
@@ -193,7 +202,7 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
             />
           ) : (
             <View className="w-14 h-14 rounded-full border-3 border-gray-200 bg-gradient-to-br from-gray-100 to-gray-200 justify-center items-center">
-              {isLoadingUser ? (
+              {isLoading ? (
                 <ActivityIndicator size="small" color="#6b7280" />
               ) : (
                 <Image
@@ -209,76 +218,60 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
     );
   };
 
-  const renderUserInfo = () => {
-    const { fullName: name } = userDisplayData;
-
-    return (
-      <View className="flex-row-reverse items-center flex-1">
-        {/* Profile Image */}
-        {renderProfileImage()}
-
-        {/* User Details */}
-        <View className="ml-4 flex-1 items-end">
-          <TouchableOpacity
-            activeOpacity={isOwner ? 1 : 0.7}
-            onPress={handleUserPress}
-            disabled={isOwner}
-          >
-            <Text
-              className={`font-sans-arabic-bold text-lg mb-1 ${
-                isOwner ? "text-orange-600" : "text-gray-900"
-              }`}
-              numberOfLines={1}
+  return (
+    <View className="bg-white rounded-t-2xl border-b border-gray-100 p-5 mb-4">
+      <View className="flex-row-reverse items-center justify-between">
+        {/* User Info */}
+        <View className="flex-row-reverse items-center flex-1">
+          {renderProfileImage()}
+          <View className="ml-4 flex-1 items-end">
+            <TouchableOpacity
+              activeOpacity={isOwner ? 1 : 0.7}
+              onPress={handleUserPress}
+              disabled={isOwner}
             >
-              {name}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Time and Location */}
-          <View className="flex-row-reverse items-center space-x-reverse space-x-3">
-            {timeAgo && (
-              <View className="flex-row-reverse items-center bg-gray-50 px-2 py-1 rounded-full">
-                <Image
-                  source={icons.datePP}
-                  className="w-3 h-3 ml-1 tint-gray-500"
-                  resizeMode="contain"
-                />
-                <Text className="text-gray-600 text-xs font-medium">
-                  {timeAgo}
-                </Text>
-              </View>
-            )}
-
-            {city && (
-              <View className="flex-row-reverse items-center bg-blue-50 px-2 py-1 rounded-full">
-                <Image
-                  source={icons.located}
-                  className="w-3 h-3 ml-1 tint-blue-500"
-                  resizeMode="contain"
-                />
-                <Text
-                  className="text-blue-600 text-xs font-medium"
-                  numberOfLines={1}
-                >
-                  {city}
-                </Text>
-              </View>
-            )}
+              <Text
+                className={`font-sans-arabic-bold text-lg mb-1 ${
+                  isOwner ? "text-orange-600" : "text-gray-900"
+                }`}
+                numberOfLines={1}
+              >
+                {userDisplayData.fullName}
+              </Text>
+            </TouchableOpacity>
+            <View className="flex-row-reverse items-center space-x-reverse space-x-3">
+              {timeAgo && (
+                <View className="flex-row-reverse items-center bg-gray-50 px-2 py-1 rounded-full">
+                  <Image
+                    source={icons.datePP}
+                    className="w-3 h-3 ml-1 tint-gray-500"
+                    resizeMode="contain"
+                  />
+                  <Text className="text-gray-600 text-xs font-medium">
+                    {timeAgo}
+                  </Text>
+                </View>
+              )}
+              {city && (
+                <View className="flex-row-reverse items-center bg-blue-50 px-2 py-1 rounded-full">
+                  <Image
+                    source={icons.located}
+                    className="w-3 h-3 ml-1 tint-blue-500"
+                    resizeMode="contain"
+                  />
+                  <Text
+                    className="text-blue-600 text-xs font-medium"
+                    numberOfLines={1}
+                  >
+                    {city}
+                  </Text>
+                </View>
+              )}
+            </View>
           </View>
         </View>
-      </View>
-    );
-  };
 
-  return (
-    <View
-      className={`bg-white rounded-t-2xl border-b border-gray-100 p-5 mb-4 `}
-    >
-      <View className="flex-row-reverse items-center justify-between">
-        {/* User Info Section */}
-        {renderUserInfo()}
-
-        {/* Action Button */}
+        {/* Like or Share Button */}
         <View className="ml-4">{renderActionButton()}</View>
       </View>
     </View>

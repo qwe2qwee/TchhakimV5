@@ -1,17 +1,24 @@
 import LanguageSwitcher from "@/components/Auth/LanguageSwitcher";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Alert, Text, TouchableOpacity, View } from "react-native";
 import { GuestPrompt } from "../../components/Auth/GuestPrompt";
-import { signOut } from "../../lib/supabase";
+import { getTotalViewsByUser, signOut } from "../../lib/supabase";
 import { useAuthStore } from "../../stores/useAuthStore";
 
 const Profile = () => {
   const user = useAuthStore((state) => state.user);
   const isGuest = !user || user.isGuest;
   const lang = useAuthStore((state) => state.lang);
+  const [veiws, setveiws] = useState(0);
   const router = useRouter();
   const zustandSignOut = useAuthStore((state) => state.signOut);
+
+  useEffect(() => {
+    if (!isGuest) {
+      getTotalViewsByUser(user.id, isGuest).then(setveiws);
+    }
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -51,6 +58,7 @@ const Profile = () => {
         </Text>
       </TouchableOpacity>
       {/* Language Switcher */}
+      <Text>my views: {veiws}</Text>
       <LanguageSwitcher />
     </View>
   );

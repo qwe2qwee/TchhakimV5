@@ -11,41 +11,85 @@ import "../../global.css";
 export default function HomeScreen() {
   const setSidebarOpen = useAuthStore((state) => state.setSidebarOpen);
   const { user } = useAuthStore();
+
+  const isGuest = !user || user.isGuest;
+
   const { lang } = useAuthStore();
 
   const [products, setProducts] = useState<ProductList[]>([]);
-  const [offset, setOffset] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [hasMoreData, setHasMoreData] = useState(true);
   const [phone, setPhone] = useState<string>("");
   const [isModalVisible, setModalVisible] = useState(false);
+  const [nextOffset, setNextOffset] = useState<number | null>(0);
+  const [hasMoreData, setHasMoreData] = useState(true);
 
-  const limit = 20;
+  const limit = 14;
 
   useEffect(() => {
     loadInitial();
   }, []);
 
   const loadInitial = async () => {
-    setRefreshing(true);
-    const { products: initial } = await getAllProducts(limit, 0);
+    const {
+      products: initial,
+      total,
+      nextOffset,
+      error,
+    } = await getAllProducts(limit, 0);
+
+    if (error) {
+      console.error(error);
+      setRefreshing(false);
+      return;
+    }
+
     setProducts(initial);
-    setOffset(initial.length);
-    setHasMoreData(initial.length === limit);
+    // if nextOffset is null, we've reached the end
+    setHasMoreData(nextOffset !== null);
+    setNextOffset(nextOffset);
+
     setTimeout(() => setRefreshing(false), 1000); // simulate slight delay
   };
 
   const loadMore = async () => {
-    if (loadingMore || !hasMoreData) return;
-
+    if (loadingMore || !hasMoreData || nextOffset === null) return;
     setLoadingMore(true);
-    const { products: more } = await getAllProducts(limit, offset);
 
-    setProducts((prev) => [...prev, ...more]);
-    setOffset((prev) => prev + more.length);
+    const {
+      products: more,
+      nextOffset: newOffset,
+      error,
+    } = await getAllProducts(limit, nextOffset!);
+
+    setProducts((prev) => {
+      const newItems = more.filter(
+        (item) => !prev.some((p) => p.product_id === item.product_id)
+      );
+      return [...prev, ...newItems];
+    });
+
+    setNextOffset((prev) => (prev !== null ? prev + more.length : more.length));
     setHasMoreData(more.length === limit);
-    setTimeout(() => setLoadingMore(false), 1000); // delay for UX
+
+    if (error) {
+      console.error(error);
+      setLoadingMore(false);
+      return;
+    }
+
+    setProducts((prev) => {
+      const deduped = more.filter(
+        (item) => !prev.some((p) => p.product_id === item.product_id)
+      );
+      return [...prev, ...deduped];
+    });
+
+    // update offset pointer & hasMore flag
+    setNextOffset(newOffset);
+    setHasMoreData(newOffset !== null);
+
+    setTimeout(() => setLoadingMore(false), 1000);
   };
 
   const handleRefresh = async () => {
@@ -69,6 +113,7 @@ export default function HomeScreen() {
           key={item.product_id}
           item={item}
           currentUserId={user?.id}
+          isGuest={isGuest}
           setModalVisible={() => setModalVisible(true)}
           setPhone={setPhone}
           isOwnerProduct={item.user_id === user?.id}

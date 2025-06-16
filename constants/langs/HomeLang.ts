@@ -44,3 +44,68 @@ export const translationIsSideGuest = {
     login_now: "Se connecter maintenant",
   },
 };
+export const translationCardHome = {
+  ar: {
+    share: "مشاركة",
+    chat: "محادثة",
+    call: "اتصال",
+    morePhotos: "المزيد",
+    new: "جديد",
+    used: "مستعمل",
+    negotiable: "قابل للتفاوض",
+    chatError: "لا يمكن بدء المحادثة",
+    callError: "رقم الهاتف غير متوفر",
+    productDetailsError: "خطأ في تحميل التفاصيل",
+    loginRequired: "يجب تسجيل الدخول للقيام بهذا الإجراء",
+    loading: "جارٍ التحميل...",
+    noImage: "لا توجد صورة",
+  },
+  en: {
+    share: "Share",
+    chat: "Chat",
+    call: "Call",
+    morePhotos: "more",
+    new: "New",
+    used: "Used",
+    negotiable: "Negotiable",
+    chatError: "Cannot start chat",
+    callError: "Phone number not available",
+    productDetailsError: "Error loading details",
+    loginRequired: "You must be logged in to perform this action",
+    loading: "Loading...",
+    noImage: "No Image",
+  },
+  fr: {
+    share: "Partager",
+    chat: "Discussion",
+    call: "Appeler",
+    morePhotos: "plus",
+    new: "Neuf",
+    used: "Occasion",
+    negotiable: "Négociable",
+    chatError: "Impossible de démarrer la discussion",
+    callError: "Numéro de téléphone non disponible",
+    productDetailsError: "Erreur de chargement des détails",
+    loginRequired: "Vous devez être connecté pour effectuer cette action",
+    loading: "Chargement...",
+    noImage: "Aucune image",
+  },
+};
+
+export const translationUserTop = {
+  ar: {
+    loginRequired: "يجب عليك تسجيل الدخول أولاً لاستخدام الإعجابات",
+    share: "مشاركة",
+    productDetailsError: "حدث خطأ أثناء تحديث الإعجاب",
+  },
+  en: {
+    loginRequired: "You must log in first to use likes",
+    share: "Share",
+    productDetailsError: "Failed to update like",
+  },
+  fr: {
+    loginRequired: "Vous devez vous connecter pour aimer",
+    share: "Partager",
+    productDetailsError: "Échec de la mise à jour du like",
+  },
+};
