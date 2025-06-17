@@ -1,5 +1,6 @@
 import { icons } from "@/constants";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { Category } from "@/types/home";
 import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
@@ -14,17 +15,27 @@ import {
 
 const { width: screenWidth } = Dimensions.get("window");
 
-interface Category {
-  id: number;
-  imageUrl: any;
-  title: { ar: string; en: string; fr: string };
-  category: string;
-  gradient?: string[];
-}
+// Dynamic sizing based on screen width
+const getResponsiveSizes = () => {
+  const isSmallDevice = screenWidth < 350;
+  const isMediumDevice = screenWidth < 400;
+
+  return {
+    categoryWidth: isSmallDevice ? 50 : isMediumDevice ? 55 : 60,
+    iconSize: isSmallDevice ? 46 : isMediumDevice ? 50 : 56,
+    iconImageSize: isSmallDevice ? 22 : isMediumDevice ? 25 : 28,
+    fontSize: isSmallDevice ? 9 : isMediumDevice ? 10 : 11,
+    lineHeight: isSmallDevice ? 11 : isMediumDevice ? 13 : 14,
+    marginTop: isSmallDevice ? 6 : 8,
+    horizontalPadding: isSmallDevice ? 12 : isMediumDevice ? 15 : 17,
+    itemSpacing: isSmallDevice ? 6 : isMediumDevice ? 8 : 12,
+  };
+};
 
 const ProductCategories: React.FC = () => {
   const router = useRouter();
   const lang = useAuthStore((state) => state.lang);
+  const sizes = getResponsiveSizes();
 
   // Enhanced categories with better organization
   const [categories] = useState<Category[]>([
@@ -97,22 +108,53 @@ const ProductCategories: React.FC = () => {
     index: number;
   }) => (
     <View
-      style={[styles.categoryContainer, { marginLeft: index === 0 ? 17 : 12 }]}
+      style={[
+        styles.categoryContainer,
+        {
+          marginLeft: index === 0 ? sizes.horizontalPadding : sizes.itemSpacing,
+          width: sizes.categoryWidth,
+        },
+      ]}
     >
       <TouchableOpacity
         style={styles.categoryButton}
         onPress={() => handleCategoryPress(item)}
         activeOpacity={0.8}
       >
-        <View style={styles.iconContainer}>
+        <View
+          style={[
+            styles.iconContainer,
+            {
+              width: sizes.iconSize,
+              height: sizes.iconSize,
+              borderRadius: sizes.iconSize / 2,
+            },
+          ]}
+        >
           <Image
             source={item.imageUrl}
-            style={styles.categoryIcon}
+            style={[
+              styles.categoryIcon,
+              {
+                width: sizes.iconImageSize,
+                height: sizes.iconImageSize,
+              },
+            ]}
             resizeMode="contain"
           />
         </View>
       </TouchableOpacity>
-      <Text style={styles.categoryTitle} numberOfLines={2}>
+      <Text
+        style={[
+          styles.categoryTitle,
+          {
+            marginTop: sizes.marginTop,
+            fontSize: sizes.fontSize,
+            lineHeight: sizes.lineHeight,
+          },
+        ]}
+        numberOfLines={2}
+      >
         {item.title[lang]}
       </Text>
     </View>
@@ -126,8 +168,10 @@ const ProductCategories: React.FC = () => {
         data={categories}
         renderItem={renderCategoryItem}
         keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={styles.listContainer}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        contentContainerStyle={[
+          styles.listContainer,
+          { paddingRight: sizes.horizontalPadding },
+        ]}
       />
     </View>
   );
@@ -139,12 +183,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   listContainer: {
-    paddingRight: 20,
+    // paddingRight will be set dynamically
   },
   categoryContainer: {
     alignItems: "center",
-    width: 60,
     marginRight: 1,
+    // width will be set dynamically
   },
   categoryButton: {
     shadowColor: "#000",
@@ -157,31 +201,23 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   iconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
     backgroundColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#F0F0F0",
+    // width, height, borderRadius will be set dynamically
   },
   categoryIcon: {
-    width: 28,
-    height: 28,
     tintColor: "#333333",
+    // width, height will be set dynamically
   },
   categoryTitle: {
-    marginTop: 8,
-    fontSize: 11,
     fontWeight: "600",
     color: "#333333",
     textAlign: "center",
-    lineHeight: 14,
     fontFamily: "zainBold",
-  },
-  separator: {
-    width: 8,
+    // marginTop, fontSize, lineHeight will be set dynamically
   },
 });
 

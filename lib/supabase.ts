@@ -373,6 +373,7 @@ export async function getUserNameAndImageFilenameById(
 // PRODUCT MANAGEMENT FUNCTIONS
 
 // Create a new product
+// Create a new product and its message thread
 export const createProduct = async (
   userId: string,
   productData: CreateProductData
@@ -382,7 +383,6 @@ export const createProduct = async (
 
     // Insert the main product
     const { data: productInsertData, error: productError } = await supabase
-
       .from("products")
       .insert({
         user_id: userId,
@@ -412,6 +412,32 @@ export const createProduct = async (
 
     console.log("Product created successfully:", productInsertData);
 
+    // ✅ Step 1: Create thread for this product
+    const { data: threadData, error: threadError } = await supabase
+      .from("product_message_threads")
+      .insert({
+        product_id: productInsertData.product_id,
+      })
+      .select("*")
+      .single();
+
+    if (threadError) {
+      console.error("Error creating message thread:", threadError);
+      // Optional: return error or continue depending on importance
+    } else {
+      // ✅ Step 2: Add the owner as participant
+      const { error: participantError } = await supabase
+        .from("product_thread_participants")
+        .insert({
+          thread_id: threadData.thread_id,
+          user_id: userId,
+        });
+
+      if (participantError) {
+        console.error("Error adding thread participant:", participantError);
+      }
+    }
+
     // Add images if provided
     if (productData.images && productData.images.length > 0) {
       const imageInserts = productData.images.map((imageUrl) => ({
@@ -425,7 +451,6 @@ export const createProduct = async (
 
       if (imagesError) {
         console.error("Error adding product images:", imagesError);
-        // Don't fail the entire operation, just log the error
       }
     }
 
@@ -442,7 +467,6 @@ export const createProduct = async (
 
       if (tagsError) {
         console.error("Error adding product tags:", tagsError);
-        // Don't fail the entire operation, just log the error
       }
     }
 
@@ -1031,4 +1055,34 @@ export async function getTotalViewsByUser(userId: string, isGuest: boolean) {
   }
 
   return count ?? 0;
+}
+
+// Delete a message (only for sender)
+export async function deleteMessage(
+  messageId: string,
+  userId: string
+): Promise<boolean> {
+  // First verify user is message sender
+  const { data: message, error: fetchError } = await supabase
+    .from("product_thread_messages")
+    .select("sender_id")
+    .eq("message_id", messageId)
+    .single();
+
+  if (fetchError || !message || message.sender_id !== userId) {
+    console.error("Unauthorized message deletion attempt");
+    return false;
+  }
+
+  const { error } = await supabase
+    .from("product_thread_messages")
+    .delete()
+    .eq("message_id", messageId);
+
+  if (error) {
+    console.error("Error deleting message:", error);
+    return false;
+  }
+
+  return true;
 }

@@ -129,3 +129,29 @@ export interface ProductList {
     avatar?: string;
   };
 }
+
+// types.ts
+
+// lib/types.ts أو types.ts
+export interface Message {
+  message_id: string;
+  thread_id: string;
+  sender_id: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+  sender?: {
+    user_id: string;
+    fullName?: string;
+    profileImage?: string;
+  };
+}
+
+export interface Thread {
+  thread_id: string;
+  product_id: string;
+  created_at: string;
+  updated_at: string;
+  messages?: Message[];
+  participants?: Array<{ thread_id: string; user_id: string }>;
+}

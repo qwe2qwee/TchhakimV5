@@ -485,24 +485,6 @@ export const translationDetails = {
   },
 };
 
-export const translationImageGrid = {
-  en: {
-    noImages: "No images available",
-    tapToView: "Tap to view image in full size",
-    imageNotAvailable: "Image not available",
-  },
-  ar: {
-    noImages: "لا توجد صور متاحة",
-    tapToView: "اضغط لعرض الصورة بالحجم الكامل",
-    imageNotAvailable: "الصورة غير متوفرة",
-  },
-  fr: {
-    noImages: "Aucune image disponible",
-    tapToView: "Appuyez pour voir l'image en taille réelle",
-    imageNotAvailable: "Image non disponible",
-  },
-} as any;
-
 export const translationMessageInput = {
   ar: {
     placeholder: "اكتب رسالتك...",
@@ -515,21 +497,6 @@ export const translationMessageInput = {
   fr: {
     placeholder: "Tapez votre message...",
     send: "Envoyer",
-  },
-};
-
-export const translationProducst = {
-  en: {
-    currency: "XAF",
-    noDescription: "No description available",
-  },
-  ar: {
-    currency: "XAF",
-    noDescription: "لا يوجد وصف متاح",
-  },
-  fr: {
-    currency: "XAF",
-    noDescription: "Pas de description disponible",
   },
 };
 

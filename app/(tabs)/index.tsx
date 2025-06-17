@@ -1,4 +1,4 @@
-import CardHome from "@/components/Home/CardHome";
+import CardHome from "@/components/Home/Details/CardHome";
 import NavTopH from "@/components/Home/NavTopH";
 import ParallaxScrollView from "@/components/Home/ParallaxScrollView";
 import PhoneNumberModal from "@/components/Home/PhoneNumberModal";

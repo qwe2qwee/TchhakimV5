@@ -1,4 +1,4 @@
-import { ownerUserData } from "@/components/Home/CardHome";
+import { ownerUserData } from "@/components/Home/Details/CardHome";
 import { ProductList } from "@/types/product";
 import { create } from "zustand";
 

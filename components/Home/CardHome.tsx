@@ -60,6 +60,9 @@ const CardHome: React.FC<CardHomeProps> = ({
   const { clearCurrentProduct, setOwnerUser, setCurrentProduct } =
     useProductDetailsStore();
 
+  const timeAgo = calculateTimeAgo(item.created_at, language);
+  const city = GetCityName(item.location, language);
+
   useEffect(() => {
     const checkAndTrackView = async () => {
       if (!item || !item.product_id) return;
@@ -118,9 +121,6 @@ const CardHome: React.FC<CardHomeProps> = ({
     }
     return price.toString();
   };
-
-  const timeAgo = calculateTimeAgo(item.created_at, language);
-  const city = GetCityName(item.location, language);
 
   // User display data logic - determines what user info to show
   const userDisplayData = React.useMemo(() => {
@@ -187,7 +187,7 @@ const CardHome: React.FC<CardHomeProps> = ({
 
     setOwnerUser({
       fullName: userDisplayData.fullName,
-      imageFilename: userDisplayData.profileImage || "",
+      profileImage: userDisplayData.profileImage || "",
       phone: userDisplayData.phone || "",
     });
 
