@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
+  Dimensions,
   Image,
   Text,
   TouchableOpacity,
@@ -48,11 +49,24 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
   onUserPress,
   isLiked = false,
   loading = false,
+  showShadow = true,
 }) => {
   const t = translationUserTop[lang];
   const [liked, setLiked] = useState(isLiked);
   const [isLoadingLike, setIsLoadingLike] = useState(false);
   const [likeAnimation] = useState(new Animated.Value(1));
+
+  // Dynamic sizing based on screen width
+  const screenWidth = Dimensions.get("window").width;
+  const isSmallScreen = screenWidth < 380;
+  const isMediumScreen = screenWidth >= 380 && screenWidth < 414;
+
+  // Dynamic sizes
+  const profileSize = isSmallScreen ? 48 : isMediumScreen ? 52 : 56;
+  const actionButtonSize = isSmallScreen ? 38 : isMediumScreen ? 42 : 48;
+  const iconSize = isSmallScreen ? 20 : isMediumScreen ? 22 : 24;
+  const smallIconSize = isSmallScreen ? 10 : 12;
+  const containerPadding = isSmallScreen ? 12 : isMediumScreen ? 16 : 20;
 
   useEffect(() => {
     if (!isOwner && item?.product_id) {
@@ -71,13 +85,13 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
   const animateLike = useCallback(() => {
     Animated.sequence([
       Animated.timing(likeAnimation, {
-        toValue: 1.3,
-        duration: 150,
+        toValue: 1.2,
+        duration: 100,
         useNativeDriver: true,
       }),
       Animated.timing(likeAnimation, {
         toValue: 1,
-        duration: 150,
+        duration: 200,
         useNativeDriver: true,
       }),
     ]).start();
@@ -140,14 +154,25 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
     if (isOwner) {
       return (
         <TouchableOpacity
-          activeOpacity={0.8}
+          activeOpacity={0.7}
           disabled={loading}
-          className="flex justify-center items-center w-12 h-12 rounded-full bg-gradient-to-r from-orange-400 to-orange-500"
+          style={{
+            width: actionButtonSize,
+            height: actionButtonSize,
+            borderRadius: actionButtonSize / 2,
+            backgroundColor: "#fb923c",
+            justifyContent: "center",
+            alignItems: "center",
+          }}
           onPress={handleSharePress}
         >
           <Image
             source={icons.shareH}
-            className="w-6 h-6 tint-white"
+            style={{
+              width: iconSize,
+              height: iconSize,
+              tintColor: "#ffffff",
+            }}
             resizeMode="contain"
           />
         </TouchableOpacity>
@@ -156,13 +181,18 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
       return (
         <Animated.View style={{ transform: [{ scale: likeAnimation }] }}>
           <TouchableOpacity
-            activeOpacity={0.8}
+            activeOpacity={0.7}
             disabled={loading || isLoadingLike}
-            className={`flex justify-center items-center w-12 h-12 rounded-full ${
-              liked
-                ? "bg-gradient-to-r from-red-400 to-pink-500"
-                : "bg-gradient-to-r from-gray-100 to-gray-200"
-            }`}
+            style={{
+              width: actionButtonSize,
+              height: actionButtonSize,
+              borderRadius: actionButtonSize / 2,
+              backgroundColor: liked ? "#ec4899" : "#f3f4f6",
+              justifyContent: "center",
+              alignItems: "center",
+              borderWidth: liked ? 0 : 1,
+              borderColor: "#e5e7eb",
+            }}
             onPress={handleLikePress}
           >
             {isLoadingLike ? (
@@ -173,7 +203,11 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
             ) : (
               <Image
                 source={liked ? icons.heartFill : icons.heart}
-                className={`w-6 h-6 ${liked ? "tint-white" : "tint-gray-600"}`}
+                style={{
+                  width: iconSize,
+                  height: iconSize,
+                  tintColor: liked ? "#ffffff" : "#6b7280",
+                }}
                 resizeMode="contain"
               />
             )}
@@ -191,88 +225,209 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
         activeOpacity={isOwner ? 1 : 0.7}
         onPress={handleUserPress}
         disabled={isOwner}
-        className="relative"
+        style={{ position: "relative" }}
       >
-        <View className="relative">
+        <View style={{ position: "relative" }}>
           {image ? (
             <Image
               source={{ uri: image }}
-              className="w-14 h-14 rounded-full border-3 border-white"
+              style={{
+                width: profileSize,
+                height: profileSize,
+                borderRadius: profileSize / 2,
+                borderWidth: 2,
+                borderColor: "#ffffff",
+              }}
               resizeMode="cover"
             />
           ) : (
-            <View className="w-14 h-14 rounded-full border-3 border-gray-200 bg-gradient-to-br from-gray-100 to-gray-200 justify-center items-center">
+            <View
+              style={{
+                width: profileSize,
+                height: profileSize,
+                borderRadius: profileSize / 2,
+                borderWidth: 2,
+                borderColor: "#e5e7eb",
+                backgroundColor: "#f9fafb",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
               {isLoading ? (
                 <ActivityIndicator size="small" color="#6b7280" />
               ) : (
                 <Image
                   source={icons.unUser}
-                  className="w-7 h-7 tint-gray-400"
+                  style={{
+                    width: profileSize * 0.5,
+                    height: profileSize * 0.5,
+                    tintColor: "#9ca3af",
+                  }}
                   resizeMode="contain"
                 />
               )}
             </View>
+          )}
+          {/* Online indicator for non-owners */}
+          {!isOwner && (
+            <View
+              style={{
+                position: "absolute",
+                bottom: 0,
+                right: 0,
+                width: profileSize * 0.25,
+                height: profileSize * 0.25,
+                borderRadius: profileSize * 0.125,
+                backgroundColor: "#10b981",
+                borderWidth: 2,
+                borderColor: "#ffffff",
+              }}
+            />
           )}
         </View>
       </TouchableOpacity>
     );
   };
 
+  const renderInfoBadge = (
+    icon: any,
+    text: string,
+    bgColor: string,
+    textColor: string,
+    iconColor: string
+  ) => {
+    const fontSize = isSmallScreen ? 10 : 11;
+    const paddingHorizontal = isSmallScreen ? 6 : 8;
+    const paddingVertical = isSmallScreen ? 2 : 3;
+
+    return (
+      <View
+        style={{
+          flexDirection: lang === "ar" ? "row-reverse" : "row",
+          alignItems: "center",
+          backgroundColor: bgColor,
+          paddingHorizontal,
+          paddingVertical,
+          borderRadius: 12,
+          maxWidth: screenWidth * 0.25,
+        }}
+      >
+        <Image
+          source={icon}
+          style={{
+            width: smallIconSize,
+            height: smallIconSize,
+            tintColor: iconColor,
+            marginLeft: lang === "ar" ? 4 : 0,
+            marginRight: lang === "ar" ? 0 : 4,
+          }}
+          resizeMode="contain"
+        />
+        <Text
+          style={{
+            color: textColor,
+            fontSize,
+            fontWeight: "500",
+          }}
+          numberOfLines={1}
+        >
+          {text}
+        </Text>
+      </View>
+    );
+  };
+
   return (
-    <View className="bg-white rounded-t-2xl border-b border-gray-100 p-5 mb-4">
-      <View className="flex-row-reverse items-center justify-between">
+    <View
+      style={{
+        backgroundColor: "#ffffff",
+        borderTopLeftRadius: 16,
+        borderTopRightRadius: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: "#f3f4f6",
+        padding: containerPadding,
+        marginBottom: 16,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: lang === "ar" ? "row-reverse" : "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
         {/* User Info */}
-        <View className="flex-row-reverse items-center flex-1">
+        <View
+          style={{
+            flexDirection: lang === "ar" ? "row-reverse" : "row",
+            alignItems: "center",
+            flex: 1,
+          }}
+        >
           {renderProfileImage()}
-          <View className="ml-4 flex-1 items-end">
+          <View
+            style={{
+              marginLeft: lang === "ar" ? 0 : 12,
+              marginRight: lang === "ar" ? 12 : 0,
+              flex: 1,
+              alignItems: lang === "ar" ? "flex-end" : "flex-start",
+            }}
+          >
             <TouchableOpacity
               activeOpacity={isOwner ? 1 : 0.7}
               onPress={handleUserPress}
               disabled={isOwner}
+              style={{ marginBottom: 4 }}
             >
               <Text
-                className={`font-sans-arabic-bold text-lg mb-1 ${
-                  isOwner ? "text-orange-600" : "text-gray-900"
-                }`}
+                style={{
+                  fontSize: isSmallScreen ? 16 : isMediumScreen ? 17 : 18,
+                  fontWeight: "bold",
+                  color: isOwner ? "#ea580c" : "#111827",
+                  textAlign: lang === "ar" ? "right" : "left",
+                }}
                 numberOfLines={1}
               >
                 {userDisplayData.fullName}
               </Text>
             </TouchableOpacity>
-            <View className="flex-row-reverse items-center space-x-reverse space-x-3">
-              {timeAgo && (
-                <View className="flex-row-reverse items-center bg-gray-50 px-2 py-1 rounded-full">
-                  <Image
-                    source={icons.datePP}
-                    className="w-3 h-3 ml-1 tint-gray-500"
-                    resizeMode="contain"
-                  />
-                  <Text className="text-gray-600 text-xs font-medium">
-                    {timeAgo}
-                  </Text>
-                </View>
-              )}
-              {city && (
-                <View className="flex-row-reverse items-center bg-blue-50 px-2 py-1 rounded-full">
-                  <Image
-                    source={icons.located}
-                    className="w-3 h-3 ml-1 tint-blue-500"
-                    resizeMode="contain"
-                  />
-                  <Text
-                    className="text-blue-600 text-xs font-medium"
-                    numberOfLines={1}
-                  >
-                    {city}
-                  </Text>
-                </View>
-              )}
+            <View
+              style={{
+                flexDirection: lang === "ar" ? "row-reverse" : "row",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              {timeAgo &&
+                renderInfoBadge(
+                  icons.datePP,
+                  timeAgo,
+                  "#f9fafb",
+                  "#6b7280",
+                  "#9ca3af"
+                )}
+              {city &&
+                renderInfoBadge(
+                  icons.located,
+                  city,
+                  "#eff6ff",
+                  "#2563eb",
+                  "#3b82f6"
+                )}
             </View>
           </View>
         </View>
 
-        {/* Like or Share Button */}
-        <View className="ml-4">{renderActionButton()}</View>
+        {/* Action Button */}
+        <View
+          style={{
+            marginLeft: lang === "ar" ? 0 : 12,
+            marginRight: lang === "ar" ? 12 : 0,
+          }}
+        >
+          {renderActionButton()}
+        </View>
       </View>
     </View>
   );

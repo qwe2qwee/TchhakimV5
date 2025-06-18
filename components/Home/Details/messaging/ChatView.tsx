@@ -1,15 +1,12 @@
+import { useChatStore } from "@/stores/useChatStore";
 import { Message } from "@/types/product";
-import React from "react";
-import { ScrollView, View } from "react-native";
-import ChatInput from "./ChatInput";
+import React, { useEffect, useRef } from "react";
+import { ScrollView, Text, View } from "react-native";
 import MessageBubble from "./MessageBubble";
 
 interface ChatViewProps {
   messages: Message[];
   userId: string;
-  newMessage: string;
-  setNewMessage: (text: string) => void;
-  sendMessage: () => void;
   updateMessage: (id: string, oldMessage: string) => void;
   deleteMessage: (id: string) => void;
   language: string;
@@ -18,17 +15,45 @@ interface ChatViewProps {
 export default function ChatView({
   messages,
   userId,
-  newMessage,
-  setNewMessage,
-  sendMessage,
   updateMessage,
   deleteMessage,
   language,
 }: ChatViewProps) {
+  const scrollViewRef = useRef<ScrollView>(null);
+  const { setScrollFunction } = useChatStore();
+
+  // Auto-scroll to bottom when new messages arrive
+  useEffect(() => {
+    const scrollToBottom = () => {
+      if (messages.length > 0) {
+        setTimeout(() => {
+          scrollViewRef.current?.scrollToEnd({ animated: true });
+        }, 100);
+      }
+    };
+
+    // Register scroll function in Zustand
+    setScrollFunction(scrollToBottom);
+
+    // Initial scroll
+    scrollToBottom();
+
+    // Cleanup on unmount
+    return () => setScrollFunction(() => {});
+  }, [messages.length]);
+
   return (
     <View className="flex-1">
-      <ScrollView className="flex-1 px-4">
-        {messages.map((msg) => (
+      {messages.length === 0 ? (
+        <View className="flex-1 justify-center items-center py-8">
+          <Text className="text-gray-500 text-center">
+            {language === "ar"
+              ? "لا توجد رسائل بعد. ابدأ المحادثة!"
+              : "No messages yet. Start the conversation!"}
+          </Text>
+        </View>
+      ) : (
+        messages.map((msg) => (
           <MessageBubble
             key={msg.message_id}
             message={msg}
@@ -37,16 +62,8 @@ export default function ChatView({
             onEdit={() => updateMessage(msg.message_id, msg.message)}
             onDelete={() => deleteMessage(msg.message_id)}
           />
-        ))}
-      </ScrollView>
-
-      <ChatInput
-        value={newMessage}
-        onChange={setNewMessage}
-        onSend={sendMessage}
-        disabled={!newMessage.trim()}
-        language={language}
-      />
+        ))
+      )}
     </View>
   );
 }

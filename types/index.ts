@@ -55,3 +55,38 @@ export interface FormFieldProps {
   onFocus?: () => void;
   onBlur?: () => void;
 }
+
+export interface ProductMessageThread {
+  thread_id: string;
+  product_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductThreadMessage {
+  message_id: string;
+  thread_id: string;
+  sender_id: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface ProductThreadParticipant {
+  thread_id: string;
+  user_id: string;
+}
+
+// Combined types for queries
+export interface ThreadWithMessages extends ProductMessageThread {
+  messages: ProductThreadMessage[];
+  participants: ProductThreadParticipant[];
+}
+
+export interface MessageWithSender extends ProductThreadMessage {
+  sender: {
+    user_id: string;
+    username?: string;
+    avatar_url?: string;
+  };
+}

@@ -1,101 +1,15 @@
+import {
+  ProductMessageThread,
+  ProductThreadMessage,
+  ProductThreadParticipant,
+  ThreadWithMessages,
+} from "@/types";
 import { supabase } from "./supabase";
-
-export interface ProductMessageThread {
-  thread_id: string;
-  product_id: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ProductThreadMessage {
-  message_id: string;
-  thread_id: string;
-  sender_id: string;
-  message: string;
-  is_read: boolean;
-  created_at: string;
-}
-
-export interface ProductThreadParticipant {
-  thread_id: string;
-  user_id: string;
-}
-
-// Combined types for queries
-export interface ThreadWithMessages extends ProductMessageThread {
-  messages: ProductThreadMessage[];
-  participants: ProductThreadParticipant[];
-}
-
-export interface MessageWithSender extends ProductThreadMessage {
-  sender: {
-    user_id: string;
-    username?: string;
-    avatar_url?: string;
-  };
-}
 
 // Supabase functions
 
 export class MessageService {
   // Create a new thread
-  static async createThread(
-    productId: string,
-    userId: string,
-    ownerId: string
-  ): Promise<ProductMessageThread | null> {
-    // First verify the product exists and user is either buyer or owner
-    const { data: product, error: productError } = await supabase
-      .from("products")
-      .select("user_id")
-      .eq("product_id", productId)
-      .single();
-
-    if (productError || !product) {
-      console.error("Error verifying product:", productError);
-      return null;
-    }
-
-    // Verify user is either the owner or a different user (buyer)
-    if (userId === product.user_id) {
-      console.error("Owner cannot create thread with themselves");
-      return null;
-    }
-
-    // Create thread with RLS bypass for initial creation
-    const { data: thread, error: threadError } = await supabase
-      .from("product_message_threads")
-      .insert({ product_id: productId })
-      .select()
-      .single();
-
-    if (threadError || !thread) {
-      console.error("Error creating thread:", threadError);
-      return null;
-    }
-
-    // Add both participants (buyer and owner)
-    const participants = [
-      { thread_id: thread.thread_id, user_id: userId }, // Buyer
-      { thread_id: thread.thread_id, user_id: ownerId }, // Owner
-    ];
-
-    const { error: participantError } = await supabase
-      .from("product_thread_participants")
-      .insert(participants);
-
-    if (participantError) {
-      console.error("Error adding participants:", participantError);
-      // Clean up the thread if participants couldn't be added
-      await supabase
-        .from("product_message_threads")
-        .delete()
-        .eq("thread_id", thread.thread_id);
-      return null;
-    }
-
-    return thread;
-  }
 
   // جلب محادثة المستخدم مع منتج محدد
   static async getUserProductThread(productId: string, userId: string) {
@@ -113,24 +27,6 @@ export class MessageService {
     }
 
     return data;
-  }
-
-  // Get threads for a product
-  static async getProductThreads(
-    productId: string
-  ): Promise<ProductMessageThread[]> {
-    const { data, error } = await supabase
-      .from("product_message_threads")
-      .select("*")
-      .eq("product_id", productId)
-      .order("updated_at", { ascending: false });
-
-    if (error) {
-      console.error("Error fetching threads:", error);
-      return [];
-    }
-
-    return data || [];
   }
 
   // Get thread with messages
@@ -194,23 +90,6 @@ export class MessageService {
 
     if (error) {
       console.error("Error marking messages as read:", error);
-      return false;
-    }
-
-    return true;
-  }
-
-  // Add participant to thread
-  static async addParticipant(
-    threadId: string,
-    userId: string
-  ): Promise<boolean> {
-    const { error } = await supabase
-      .from("product_thread_participants")
-      .insert({ thread_id: threadId, user_id: userId });
-
-    if (error) {
-      console.error("Error adding participant:", error);
       return false;
     }
 
