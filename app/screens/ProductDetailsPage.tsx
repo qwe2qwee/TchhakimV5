@@ -23,6 +23,8 @@ export default function ProductDetailsPage() {
   const { currentProduct, currentOwnerUser } = useProductDetailsStore();
   const { user, lang: language } = useAuthStore();
   const insets = useSafeAreaInsets();
+  const isGuest = !user || user.isGuest;
+
   const [screenData, setScreenData] = useState(Dimensions.get("window"));
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
@@ -133,7 +135,7 @@ export default function ProductDetailsPage() {
         </ReusableSafeAreaView>
 
         {/* Fixed ChatInput outside the scrollable area */}
-        <ChatInput language={language} />
+        {!isGuest && <ChatInput language={language} />}
       </View>
     </KeyboardAvoidingView>
   );

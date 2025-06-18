@@ -5,7 +5,8 @@ import {
 } from "@/lib/supabaseMssagesUserInfo";
 import { Message } from "@/types/product";
 import React, { useEffect, useState } from "react";
-import { Alert, Dimensions, Text, TouchableOpacity, View } from "react-native";
+import { Dimensions, Text, TouchableOpacity, View } from "react-native";
+import ReusableModalDP from "../ReusableModalDP"; // Add this import
 import Avatar from "./Avatar";
 
 interface MessageBubbleProps {
@@ -14,6 +15,8 @@ interface MessageBubbleProps {
   onEdit: () => void;
   onDelete: () => void;
   language: string;
+  currentUserId: string; // Add this prop
+  productOwnerId: string; // Add this prop
 }
 
 const formatMessageTime = (dateString: string, language: string) => {
@@ -44,12 +47,15 @@ export default function MessageBubble({
   onEdit,
   onDelete,
   language,
+  currentUserId,
+  productOwnerId,
 }: MessageBubbleProps) {
   const isRTL = language === "ar";
   const [senderData, setSenderData] = useState<UserImageInfo | null>(null);
   const [isLoadingUser, setIsLoadingUser] = useState(false);
+  const [isModalVisible, setIsModalVisible] = useState(false); // State for modal visibility
   const screenWidth = Dimensions.get("window").width;
-  const maxBubbleWidth = screenWidth * 0.5; // 50% of screen width
+  const maxBubbleWidth = screenWidth * 0.5;
 
   useEffect(() => {
     // Only fetch if it's not my message and we have a sender_id
@@ -86,8 +92,52 @@ export default function MessageBubble({
 
   const displayName = senderData?.fullName || message.sender_id || "Unknown";
 
+  // Define actions for the modal
+  const actions = [
+    // {
+    //   key: "Edit",
+    //   onPress: async () => {
+    //     setIsModalVisible(false);
+    //     onEdit();
+    //   },
+    //   label: {
+    //     ar: "تعديل",
+    //     en: "Edit",
+    //     fr: "Modifier",
+    //   },
+    //   variant: "default" as const,
+    // },
+    {
+      key: "Delete",
+      onPress: async () => {
+        setIsModalVisible(false);
+        onDelete();
+      },
+      label: {
+        ar: "حذف",
+        en: "Delete",
+        fr: "Supprimer",
+      },
+      variant: "danger" as const,
+    },
+  ];
+
   return (
     <View className="mb-3 w-full px-2">
+      {/* Modal for message options */}
+      <ReusableModalDP
+        isVisible={isModalVisible}
+        onClose={() => setIsModalVisible(false)}
+        actions={actions}
+        currentUserId={currentUserId}
+        productOwnerId={productOwnerId}
+        messageOwnerId={message.sender_id}
+        title={{
+          ar: "خيارات الرسالة",
+          en: "Message Options",
+          fr: "Options de message",
+        }}
+      />
       <View
         className={`flex-row items-end ${
           isMyMessage ? "justify-end" : "justify-start"
@@ -108,25 +158,7 @@ export default function MessageBubble({
         <TouchableOpacity
           onLongPress={() => {
             if (isMyMessage) {
-              Alert.alert(
-                language === "ar" ? "خيارات الرسالة" : "Message Options",
-                "",
-                [
-                  {
-                    text: language === "ar" ? "تعديل" : "Edit",
-                    onPress: onEdit,
-                  },
-                  {
-                    text: language === "ar" ? "حذف" : "Delete",
-                    style: "destructive",
-                    onPress: onDelete,
-                  },
-                  {
-                    text: language === "ar" ? "إلغاء" : "Cancel",
-                    style: "cancel",
-                  },
-                ]
-              );
+              setIsModalVisible(true);
             }
           }}
           activeOpacity={0.8}

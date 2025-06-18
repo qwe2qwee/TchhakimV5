@@ -10,6 +10,7 @@ interface ChatViewProps {
   updateMessage: (id: string, oldMessage: string) => void;
   deleteMessage: (id: string) => void;
   language: string;
+  productOwnerId: string; // Add this prop
 }
 
 export default function ChatView({
@@ -18,6 +19,7 @@ export default function ChatView({
   updateMessage,
   deleteMessage,
   language,
+  productOwnerId, // Add this prop
 }: ChatViewProps) {
   const scrollViewRef = useRef<ScrollView>(null);
   const { setScrollFunction } = useChatStore();
@@ -61,6 +63,8 @@ export default function ChatView({
             language={language}
             onEdit={() => updateMessage(msg.message_id, msg.message)}
             onDelete={() => deleteMessage(msg.message_id)}
+            currentUserId={userId} // Pass current user ID
+            productOwnerId={productOwnerId} // Pass product owner ID
           />
         ))
       )}

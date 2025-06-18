@@ -4,7 +4,7 @@ import { useChatStore } from "@/stores/useChatStore";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { Message, Thread } from "@/types/product";
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import ChatView from "./messaging/ChatView";
 
 export default function ProductMessaging() {
@@ -12,10 +12,15 @@ export default function ProductMessaging() {
   const { currentProduct } = useProductDetailsStore();
   // Get Zustand store methods
   const { setNewMessage, setSendMessage } = useChatStore();
+  const [editingMessage, setEditingMessage] = useState<{
+    id: string;
+    text: string;
+  } | null>(null);
 
   const [thread, setThread] = useState<Thread | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
+  const isGuest = !user || user.isGuest;
 
   const canMessage =
     user && currentProduct && user.id !== currentProduct.user_id;
@@ -78,6 +83,8 @@ export default function ProductMessaging() {
     };
   }, [currentProduct?.product_id, user?.id]);
 
+  const isProductOwner = user?.id === currentProduct?.user_id;
+
   // Initialize sendMessage in Zustand
   useEffect(() => {
     // Cleanup on unmount
@@ -86,30 +93,6 @@ export default function ProductMessaging() {
       setNewMessage("");
     };
   }, []);
-  // const sendMessage = async () => {
-  //   if (!newMessage.trim() || !user?.id || !thread) return;
-
-  //   const msgText = newMessage.trim();
-  //   setNewMessage("");
-
-  //   try {
-  //     const sent = await MessageService.sendMessage(
-  //       thread.thread_id,
-  //       user.id,
-  //       msgText
-  //     );
-
-  //     // Don't manually add to messages - let real-time subscription handle it
-  //     // This prevents duplicates when the subscription fires
-  //     if (!sent) {
-  //       // If sending failed, restore the message text
-  //       setNewMessage(msgText);
-  //     }
-  //   } catch (err) {
-  //     console.error("Failed to send", err);
-  //     setNewMessage(msgText);
-  //   }
-  // };
 
   // Create sendMessage handler
   const sendMessageHandler = useCallback(async () => {
@@ -146,39 +129,39 @@ export default function ProductMessaging() {
     };
   }, [sendMessageHandler]);
 
-  const updateMessage = async (id: string, oldText: string) => {
-    Alert.prompt(
-      language === "ar" ? "تعديل الرسالة" : "Edit Message",
-      "",
-      [
-        { text: language === "ar" ? "إلغاء" : "Cancel", style: "cancel" },
-        {
-          text: language === "ar" ? "حفظ" : "Save",
-          onPress: async (newText) => {
-            if (!newText || newText.trim() === oldText) return;
-            try {
-              const updated = await MessageService.updateMessage(
-                id,
-                user!.id,
-                newText.trim()
-              );
-              if (updated) {
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.message_id === id ? { ...m, message: updated.message } : m
-                  )
-                );
-              }
-            } catch (err) {
-              console.error("Update failed", err);
-            }
-          },
-        },
-      ],
-      "plain-text",
-      oldText
-    );
-  };
+  // const updateMessage = async (id: string, oldText: string) => {
+  //   Alert.prompt(
+  //     language === "ar" ? "تعديل الرسالة" : "Edit Message",
+  //     "",
+  //     [
+  //       { text: language === "ar" ? "إلغاء" : "Cancel", style: "cancel" },
+  //       {
+  //         text: language === "ar" ? "حفظ" : "Save",
+  //         onPress: async (newText) => {
+  //           if (!newText || newText.trim() === oldText) return;
+  //           try {
+  //             const updated = await MessageService.updateMessage(
+  //               id,
+  //               user!.id,
+  //               newText.trim()
+  //             );
+  //             if (updated) {
+  //               setMessages((prev) =>
+  //                 prev.map((m) =>
+  //                   m.message_id === id ? { ...m, message: updated.message } : m
+  //                 )
+  //               );
+  //             }
+  //           } catch (err) {
+  //             console.error("Update failed", err);
+  //           }
+  //         },
+  //       },
+  //     ],
+  //     "plain-text",
+  //     oldText
+  //   );
+  // };
 
   const deleteMessage = async (id: string) => {
     try {
@@ -191,17 +174,23 @@ export default function ProductMessaging() {
     }
   };
 
-  if (!user) {
-    return (
-      <View className="p-4 bg-gray-100 mt-4 rounded-lg mx-4">
-        <Text className="text-center text-gray-600">
-          {language === "ar"
-            ? "قم بتسجيل الدخول لبدء محادثة حول هذا المنتج"
-            : "Please log in to start messaging about this product"}
-        </Text>
-      </View>
-    );
-  }
+  useEffect(() => {
+    if (isProductOwner && messages.length > 0) {
+      console.log("werr");
+
+      const unreadMessages = messages.filter(
+        (m) => !m.is_read && user && m.sender_id !== user.id
+      );
+      unreadMessages.forEach(async (msg) => {
+        console.log("Marking message as read:", msg.message_id);
+        await MessageService.markMessagesAsRead(msg.message_id);
+      });
+    }
+  }, [messages, isProductOwner]);
+
+  const updateMessage = (id: string, oldText: string) => {
+    setEditingMessage({ id, text: oldText });
+  };
 
   if (loading) {
     return (
@@ -229,11 +218,21 @@ export default function ProductMessaging() {
       </View>
       <ChatView
         messages={messages}
-        userId={user.id}
+        userId={user?.id || ""}
+        productOwnerId={currentProduct?.user_id || ""} // Pass product owner ID
         updateMessage={updateMessage}
         deleteMessage={deleteMessage}
         language={language}
       />
+      {isGuest && (
+        <View className="p-4 bg-gray-100 mt-4 rounded-lg mx-4">
+          <Text className="text-center text-gray-600">
+            {language === "ar"
+              ? "قم بتسجيل الدخول  للمشاركة في المحادثة حول هذا المنتج"
+              : "Log in to participate in the conversation about this product"}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

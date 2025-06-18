@@ -5,7 +5,6 @@ import { translationProducst } from "@/constants/langs/DetailsLang";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import ImageGrid from "./ImageGrid";
-import ModalUsageDemo from "./ModalUsageDemo";
 
 interface Product {
   id: string;
@@ -82,8 +81,6 @@ const ProductDetails: React.FC = () => {
       <View style={styles.imageGridContainer}>
         <ImageGrid />
       </View>
-
-      <ModalUsageDemo />
     </ScrollView>
   );
 };

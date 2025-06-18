@@ -78,18 +78,19 @@ export class MessageService {
   }
 
   // Mark messages as read
-  static async markMessagesAsRead(
-    threadId: string,
-    userId: string
-  ): Promise<boolean> {
+  static async markMessagesAsRead(messageId: string): Promise<boolean> {
+    if (!messageId) {
+      console.warn("No message ID provided to mark as read.");
+      return false;
+    }
+
     const { error } = await supabase
-      .from("product_thread_messages")
+      .from("product_thread_messages") // <== CHECK this name
       .update({ is_read: true })
-      .eq("thread_id", threadId)
-      .neq("sender_id", userId);
+      .eq("message_id", messageId);
 
     if (error) {
-      console.error("Error marking messages as read:", error);
+      console.error("Failed to mark message as read", error);
       return false;
     }
 

@@ -170,11 +170,11 @@ export async function getUserWithImageUrl(
   if (userData.imageFilename) {
     // If database contains full URL, use it directly
     if (userData.imageFilename.startsWith("http")) {
-      console.log("Database contains full URL, using directly");
+      // console.log("Database contains full URL, using directly");
       userData.profileImageUrl = userData.imageFilename;
     } else {
       // If database contains filename, generate URL
-      console.log("Database contains filename, generating URL");
+      // console.log("Database contains filename, generating URL");
       const imageUrl = await getImageUrl(userData.imageFilename);
       userData.profileImageUrl = imageUrl !== null ? imageUrl : undefined;
     }

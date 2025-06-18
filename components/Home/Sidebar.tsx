@@ -1,8 +1,11 @@
+import { formatRelativeTime } from "@/constants";
 import { translationSidebar } from "@/constants/langs/HomeLang";
+import { supabase } from "@/lib/supabase";
+import { MessageService } from "@/lib/supabaseMessages";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { SidebarProps } from "@/types/home";
 import { router } from "expo-router";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Animated,
   Image,
@@ -24,6 +27,84 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
   // Animation value for sliding
   const slideAnim = React.useRef(new Animated.Value(-320)).current;
 
+  const [messages, setMessages] = useState<any[]>([]); // You can type this better later
+
+  const user = useAuthStore((state) => state.user);
+
+  // Fetch unread messages for current user
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const fetchUnreadMessages = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("product_thread_messages")
+          .select(
+            `
+    message_id,
+    message,
+    is_read,
+    created_at,
+    sender_id,
+    product_message_threads (
+      product_id
+    ),
+users:sender_id (
+  full_name,
+  profile_image
+)
+
+  `
+          )
+          .eq("is_read", false)
+          .neq("sender_id", user.id) // Exclude messages sent by the current user
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          console.error("Error fetching unread messages:", error);
+          return;
+        }
+
+        // Format messages for the sidebar
+        const formatted = data.map(
+          (msg: {
+            message_id: string;
+            message: string;
+            created_at: string;
+            users:
+              | { full_name?: string; profile_image?: string }[]
+              | { full_name?: string; profile_image?: string }
+              | null;
+          }) => {
+            let userObj:
+              | { full_name?: string; profile_image?: string }
+              | undefined;
+            if (Array.isArray(msg.users)) {
+              userObj = msg.users[0];
+            } else if (msg.users && typeof msg.users === "object") {
+              userObj = msg.users;
+            }
+            return {
+              id: msg.message_id,
+              message: msg.message,
+              time: formatRelativeTime(msg.created_at),
+              unread: true,
+              senderName: userObj?.full_name || "مستخدم",
+              senderPhoto:
+                userObj?.profile_image || "https://default-image.url",
+            };
+          }
+        );
+
+        setMessages(formatted);
+      } catch (err) {
+        console.error("Fetch failed:", err);
+      }
+    };
+
+    fetchUnreadMessages();
+  }, [user?.id]);
+
   // Animate sidebar when store state changes
   useEffect(() => {
     if (issidebarOpen) {
@@ -41,62 +122,74 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
     }
   }, [issidebarOpen, slideAnim]);
 
-  // Dummy messages data (only shown for logged-in users)
-  const messages = [
-    {
-      id: 1,
-      senderName: "Sarah Johnson",
-      senderPhoto:
-        "https://images.unsplash.com/photo-1494790108755-2616b332c633?w=150&h=150&fit=crop&crop=face",
-      message:
-        "Hey! I just finished reading your latest story and I absolutely loved it. The character development was amazing...",
-      time: "2 min ago",
-      unread: true,
-    },
-    {
-      id: 2,
-      senderName: "حسين رمضان",
-      senderPhoto:
-        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
-      message: "شكرا على المنتج مرا عجبني  متى نقدر نتقابل",
-      time: "15 min ago",
-      unread: true,
-    },
-    {
-      id: 3,
-      senderName: "Emma Wilson",
-      senderPhoto:
-        "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop&crop=face",
-      message:
-        "Would you like to collaborate on a new fantasy series? I have some ideas that might interest you...",
-      time: "1 hour ago",
-      unread: false,
-    },
-    {
-      id: 4,
-      senderName: "David Rodriguez",
-      senderPhoto:
-        "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=face",
-      message:
-        "Your writing style reminds me of my favorite author. Have you considered publishing professionally?",
-      time: "3 hours ago",
-      unread: false,
-    },
-    {
-      id: 5,
-      senderName: "Lisa Parker",
-      senderPhoto:
-        "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop&crop=face",
-      message:
-        "I noticed you're working on a mystery novel. I'd love to beta read it if you need feedback...",
-      time: "1 day ago",
-      unread: false,
-    },
-  ];
+  // // Dummy messages data (only shown for logged-in users)
+  // const messages = [
+  //   {
+  //     id: 1,
+  //     senderName: "Sarah Johnson",
+  //     senderPhoto:
+  //       "https://images.unsplash.com/photo-1494790108755-2616b332c633?w=150&h=150&fit=crop&crop=face",
+  //     message:
+  //       "Hey! I just finished reading your latest story and I absolutely loved it. The character development was amazing...",
+  //     time: "2 min ago",
+  //     unread: true,
+  //   },
+  //   {
+  //     id: 2,
+  //     senderName: "حسين رمضان",
+  //     senderPhoto:
+  //       "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
+  //     message: "شكرا على المنتج مرا عجبني  متى نقدر نتقابل",
+  //     time: "15 min ago",
+  //     unread: true,
+  //   },
+  //   {
+  //     id: 3,
+  //     senderName: "Emma Wilson",
+  //     senderPhoto:
+  //       "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop&crop=face",
+  //     message:
+  //       "Would you like to collaborate on a new fantasy series? I have some ideas that might interest you...",
+  //     time: "1 hour ago",
+  //     unread: false,
+  //   },
+  //   {
+  //     id: 4,
+  //     senderName: "David Rodriguez",
+  //     senderPhoto:
+  //       "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=face",
+  //     message:
+  //       "Your writing style reminds me of my favorite author. Have you considered publishing professionally?",
+  //     time: "3 hours ago",
+  //     unread: false,
+  //   },
+  //   {
+  //     id: 5,
+  //     senderName: "Lisa Parker",
+  //     senderPhoto:
+  //       "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop&crop=face",
+  //     message:
+  //       "I noticed you're working on a mystery novel. I'd love to beta read it if you need feedback...",
+  //     time: "1 day ago",
+  //     unread: false,
+  //   },
+  // ];
 
-  const handleMessagePress = (messageId: number) => {
+  const handleMessagePress = async (messageId: string) => {
+    const success = await MessageService.markMessagesAsRead(messageId);
+
+    if (success) {
+      // Optionally remove from sidebar or update its `unread` status locally
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === messageId ? { ...msg, unread: false } : msg
+        )
+      );
+    }
+
+    // Navigate to chats page
     router.push(`/(tabs)/Chats`);
-    setSidebarOpen(false); // Use store setter
+    setSidebarOpen(false);
   };
 
   const handleClose = () => {
