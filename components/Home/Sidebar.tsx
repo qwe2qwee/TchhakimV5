@@ -4,7 +4,6 @@ import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
-import { SidebarProps } from "@/types/home";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -29,8 +28,9 @@ interface SidebarMessage {
   sourceType: "product" | "chat";
 }
 
-export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
+export default function Sidebar() {
   const lang = useAuthStore((state) => state.lang);
+
   const t = translationSidebar[lang];
 
   // Get the actual sidebar state from store (this is what controls the sidebar)
@@ -42,6 +42,7 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
   // Animation value for sliding
   const slideAnim = React.useRef(new Animated.Value(-320)).current;
   const user = useAuthStore((state) => state.user);
+  const isGuest = !user || user.isGuest;
 
   // Store fetched messages
   const [messages, setMessages] = useState<SidebarMessage[]>([]);
@@ -236,13 +237,15 @@ export default function Sidebar({ open, onClose, isGuest }: SidebarProps) {
             <TouchableOpacity
               onPress={handleClose}
               style={{
-                padding: 10,
+                paddingHorizontal: "4%",
+                paddingVertical: "2.5%",
+
                 borderRadius: 80,
                 backgroundColor: "rgba(255, 255, 255, 0.2)",
               }}
             >
               <Text
-                style={{ color: "#ffffff", fontSize: 16, fontWeight: "600" }}
+                style={{ color: "#ffffff", fontSize: 14, fontWeight: "600" }}
               >
                 ✕
               </Text>

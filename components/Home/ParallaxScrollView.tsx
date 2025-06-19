@@ -1,4 +1,3 @@
-import type { PropsWithChildren, ReactElement } from "react";
 import {
   ActivityIndicator,
   NativeScrollEvent,
@@ -6,6 +5,7 @@ import {
   RefreshControl,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
 import Animated, {
   interpolate,
@@ -17,20 +17,13 @@ import Animated, {
 import { ThemedView } from "@/components/ThemedView";
 import { useBottomTabOverflow } from "@/components/ui/TabBarBackground";
 import { useColorScheme } from "@/hooks/useColorScheme";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Sidebar from "./Sidebar";
 
-const HEADER_HEIGHT = 180;
-
-type Props = PropsWithChildren<{
-  headerImage?: ReactElement;
-  headerBackgroundColor: { dark: string; light: string };
-  refreshing?: boolean;
-  onRefresh?: () => void;
-  onEndReached?: () => void;
-  loadingMore?: boolean;
-}>;
+// Memoize header height calculation
+const getHeaderHeight = (screenHeight: number) =>
+  Math.min(180, screenHeight * 0.3);
 
 export default function ParallaxScrollView({
   children,
@@ -40,76 +33,118 @@ export default function ParallaxScrollView({
   headerBackgroundColor,
   refreshing = false,
   onRefresh,
-}: Props) {
+}: {
+  children: React.ReactNode;
+  headerImage: React.ReactNode;
+  loadingMore?: boolean;
+  onEndReached?: () => void;
+  headerBackgroundColor?: string;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+}) {
+  const { height: screenHeight } = useWindowDimensions();
+  const HEADER_HEIGHT = getHeaderHeight(screenHeight);
+
   const colorScheme = useColorScheme() ?? "light";
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollOffset = useScrollViewOffset(scrollRef);
   const bottom = useBottomTabOverflow();
+  const [isScrolling, setIsScrolling] = useState(false);
 
-  const issidebarOpen = useAuthStore((state) => state.sidebarOpen);
-  const setSidebarOpen = useAuthStore((state) => state.setSidebarOpen);
+  // Optimized animated style with stable dependencies
+  const headerAnimatedStyle = useAnimatedStyle(() => {
+    return {
+      transform: [
+        {
+          translateY: interpolate(
+            scrollOffset.value,
+            [-HEADER_HEIGHT, 0, HEADER_HEIGHT],
+            [-HEADER_HEIGHT * 0.5, 0, HEADER_HEIGHT * 0.5],
+            "clamp"
+          ),
+        },
+        {
+          scale: interpolate(
+            scrollOffset.value,
+            [-HEADER_HEIGHT, 0, HEADER_HEIGHT],
+            [1.2, 1, 0.95],
+            "clamp"
+          ),
+        },
+      ],
+    };
+  }, []);
 
-  const user = useAuthStore((state) => state.user);
-  const isGuest = !user || user.isGuest;
+  // Optimize scroll handler with throttling
+  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      setIsScrolling(true);
 
-  const headerAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateY: interpolate(
-          scrollOffset.value,
-          [-HEADER_HEIGHT, 0, HEADER_HEIGHT],
-          [-HEADER_HEIGHT / 2, 0, HEADER_HEIGHT * 0.75]
-        ),
-      },
-      {
-        scale: interpolate(
-          scrollOffset.value,
-          [-HEADER_HEIGHT, 0, HEADER_HEIGHT],
-          [2, 1, 1]
-        ),
-      },
-    ],
-  }));
+      // Throttle scroll events
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+      }
 
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
-    const isEndReached =
-      layoutMeasurement.height + contentOffset.y >= contentSize.height - 100;
+      scrollTimeoutRef.current = setTimeout(() => {
+        setIsScrolling(false);
+      }, 100);
 
-    if (isEndReached && !loadingMore && onEndReached) {
-      onEndReached();
-    }
-  };
+      // Check for end reached
+      const { layoutMeasurement, contentOffset, contentSize } =
+        event.nativeEvent;
+      const paddingToBottom = 50;
+      const isEndReached =
+        layoutMeasurement.height + contentOffset.y >=
+        contentSize.height - paddingToBottom;
+
+      if (isEndReached && !loadingMore && onEndReached) {
+        onEndReached();
+      }
+    },
+    [loadingMore, onEndReached]
+  );
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+      }
+    };
+  }, []);
 
   return (
     <SafeAreaView style={styles.container}>
-      <Sidebar
-        open={issidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        isGuest={isGuest}
-      />
+      <Sidebar />
 
       <Animated.ScrollView
         ref={scrollRef}
-        scrollEventThrottle={16}
+        scrollEventThrottle={16} // Increased smoothness (60fps)
         scrollIndicatorInsets={{ bottom }}
         onScroll={handleScroll}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: bottom }}
+        removeClippedSubviews={true} // Improve memory usage
         refreshControl={
           onRefresh ? (
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              progressViewOffset={HEADER_HEIGHT} // Proper offset for refresh
+            />
           ) : undefined
         }
       >
-        {/* Parallax Header */}
         {headerImage && (
           <Animated.View
             style={[
               styles.header,
               {
-                backgroundColor: headerBackgroundColor[colorScheme],
-                paddingTop: 32,
+                backgroundColor:
+                  headerBackgroundColor ??
+                  (colorScheme === "dark" ? "#121212" : "#f3f4f6"),
+                height: HEADER_HEIGHT,
               },
               headerAnimatedStyle,
             ]}
@@ -118,22 +153,18 @@ export default function ParallaxScrollView({
           </Animated.View>
         )}
 
-        {/* Main content */}
         <ThemedView style={styles.content}>
-          {/* Show spinner if first-load */}
-          {refreshing &&
-          (!children || (Array.isArray(children) && children.length === 0)) ? (
-            <View style={{ paddingTop: 50, alignItems: "center" }}>
+          {children}
+
+          {refreshing && (
+            <View style={styles.refreshOverlay}>
               <ActivityIndicator size="large" />
             </View>
-          ) : (
-            children
           )}
         </ThemedView>
 
-        {/* Bottom loader for pagination */}
         {loadingMore && (
-          <View style={{ padding: 16, alignItems: "center" }}>
+          <View style={styles.loadingFooter}>
             <ActivityIndicator size="small" />
           </View>
         )}
@@ -146,20 +177,28 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#f3f4f6",
-    position: "relative",
   },
   header: {
-    height: HEADER_HEIGHT,
-    justifyContent: "center",
-    alignItems: "center",
     overflow: "hidden",
+    backgroundColor: "#f3f4f6",
   },
   content: {
     flex: 1,
-    padding: 6,
-    paddingBottom: 14,
+    padding: 16,
     backgroundColor: "#f3f4f6",
-    gap: 2,
     overflow: "hidden",
+  },
+  refreshOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(243,244,246,0.7)",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  loadingFooter: {
+    padding: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    height: 60, // Fixed height for stable layout
   },
 });

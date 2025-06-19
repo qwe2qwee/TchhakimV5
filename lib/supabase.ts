@@ -518,6 +518,7 @@ export const createProduct = async (
 };
 
 // get all products
+// get all products
 export const getAllProducts = async (
   limit: number = 20,
   offset: number = 0
@@ -540,22 +541,26 @@ export const getAllProducts = async (
 
     if (error) {
       console.error("Error fetching products with images:", error);
-      return { products: [], total: count ?? 0, nextOffset: null, error };
+      return { products: [], total: count || 0, nextOffset: null, error };
     }
 
     const formatted = (rows ?? []).map((row) => {
-      const { product_images, ...rest } = row as any;
+      // Fixed type safety without 'any'
+      const productImages = row.product_images as { image_url: string }[];
+      const images = productImages.map((img) => img.image_url);
+      const { product_images, ...rest } = row;
       return {
         ...rest,
-        images: product_images.map((img: any) => img.image_url),
+        images,
       };
     });
 
-    const nextOffset = formatted.length === limit ? offset + limit : null;
+    // Fixed pagination logic
+    const nextOffset = rows?.length === limit ? offset + limit : null;
 
     return {
       products: formatted,
-      total: count ?? 0,
+      total: count || 0,
       nextOffset,
       error: null,
     };

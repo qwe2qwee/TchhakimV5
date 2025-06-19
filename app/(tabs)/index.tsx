@@ -5,16 +5,12 @@ import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
 import { getAllProducts } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { ProductList } from "@/types/product";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "../../global.css";
 
 export default function HomeScreen() {
-  const setSidebarOpen = useAuthStore((state) => state.setSidebarOpen);
-  const { user } = useAuthStore();
-
+  const { user, lang, setSidebarOpen } = useAuthStore();
   const isGuest = !user || user.isGuest;
-
-  const { lang } = useAuthStore();
 
   const [products, setProducts] = useState<ProductList[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -26,14 +22,18 @@ export default function HomeScreen() {
 
   const limit = 14;
 
+  // Memoized user ID to prevent unnecessary CardHome re-renders
+  const currentUserId = useMemo(() => user?.id, [user?.id]);
+
   useEffect(() => {
     loadInitial();
   }, []);
 
   const loadInitial = async () => {
+    setRefreshing(true);
+
     const {
       products: initial,
-      total,
       nextOffset,
       error,
     } = await getAllProducts(limit, 0);
@@ -45,14 +45,12 @@ export default function HomeScreen() {
     }
 
     setProducts(initial);
-    // if nextOffset is null, we've reached the end
     setHasMoreData(nextOffset !== null);
     setNextOffset(nextOffset);
-
-    setTimeout(() => setRefreshing(false), 1000); // simulate slight delay
+    setRefreshing(false);
   };
 
-  const loadMore = async () => {
+  const loadMore = useCallback(async () => {
     if (loadingMore || !hasMoreData || nextOffset === null) return;
     setLoadingMore(true);
 
@@ -60,17 +58,7 @@ export default function HomeScreen() {
       products: more,
       nextOffset: newOffset,
       error,
-    } = await getAllProducts(limit, nextOffset!);
-
-    setProducts((prev) => {
-      const newItems = more.filter(
-        (item) => !prev.some((p) => p.product_id === item.product_id)
-      );
-      return [...prev, ...newItems];
-    });
-
-    setNextOffset((prev) => (prev !== null ? prev + more.length : more.length));
-    setHasMoreData(more.length === limit);
+    } = await getAllProducts(limit, nextOffset);
 
     if (error) {
       console.error(error);
@@ -78,28 +66,46 @@ export default function HomeScreen() {
       return;
     }
 
+    // Efficient deduplication with Set and O(n) complexity
     setProducts((prev) => {
-      const deduped = more.filter(
-        (item) => !prev.some((p) => p.product_id === item.product_id)
-      );
-      return [...prev, ...deduped];
+      const prevIds = new Set(prev.map((p) => p.product_id));
+      const newItems = more.filter((item) => !prevIds.has(item.product_id));
+      return [...prev, ...newItems];
     });
 
-    // update offset pointer & hasMore flag
     setNextOffset(newOffset);
     setHasMoreData(newOffset !== null);
+    setLoadingMore(false);
+  }, [loadingMore, hasMoreData, nextOffset]);
 
-    setTimeout(() => setLoadingMore(false), 1000);
-  };
-
-  const handleRefresh = async () => {
+  const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     await loadInitial();
-  };
+  }, []);
+
+  // Memoized modal handlers to prevent CardHome re-renders
+  const openModal = useCallback(() => setModalVisible(true), []);
+  const closeModal = useCallback(() => setModalVisible(false), []);
+
+  // Optimized product rendering
+  const productCards = useMemo(
+    () =>
+      products.map((item) => (
+        <CardHome
+          key={item.product_id}
+          item={item}
+          currentUserId={currentUserId}
+          isGuest={isGuest}
+          setModalVisible={openModal}
+          setPhone={setPhone}
+          isOwnerProduct={item.user_id === currentUserId}
+        />
+      )),
+    [products, currentUserId, isGuest, openModal]
+  );
 
   return (
     <ParallaxScrollView
-      headerBackgroundColor={{ light: "#f3f4f6", dark: "#f3f4f6" }}
       headerImage={
         <NavTopH toggleSidebar={() => setSidebarOpen(true)} title="home" />
       }
@@ -108,21 +114,12 @@ export default function HomeScreen() {
       onEndReached={loadMore}
       loadingMore={loadingMore}
     >
-      {products.map((item) => (
-        <CardHome
-          key={item.product_id}
-          item={item}
-          currentUserId={user?.id}
-          isGuest={isGuest}
-          setModalVisible={() => setModalVisible(true)}
-          setPhone={setPhone}
-          isOwnerProduct={item.user_id === user?.id}
-        />
-      ))}
+      {productCards}
+
       <PhoneNumberModal
         phoneNumber={phone}
         isVisible={isModalVisible}
-        onClose={() => setModalVisible(false)}
+        onClose={closeModal}
         lang={lang}
       />
     </ParallaxScrollView>
