@@ -5,11 +5,11 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Animated,
+  FlatList,
   Image,
-  ScrollView,
   Text,
   TouchableOpacity,
   View,
@@ -28,6 +28,9 @@ interface SidebarMessage {
   sourceType: "product" | "chat";
 }
 
+// Constants for sidebar width
+const SIDEBAR_WIDTH = 320;
+
 export default function Sidebar() {
   const lang = useAuthStore((state) => state.lang);
 
@@ -40,7 +43,7 @@ export default function Sidebar() {
   const { clearCurrentProduct } = useProductDetailsStore();
 
   // Animation value for sliding
-  const slideAnim = React.useRef(new Animated.Value(-320)).current;
+  const slideAnim = React.useRef(new Animated.Value(-SIDEBAR_WIDTH)).current;
   const user = useAuthStore((state) => state.user);
   const isGuest = !user || user.isGuest;
 
@@ -50,6 +53,8 @@ export default function Sidebar() {
   useEffect(() => {
     if (!user?.id) return;
 
+    const abortController = new AbortController();
+
     const fetchUnreadMessages = async () => {
       try {
         const { data, error } = await supabase
@@ -58,6 +63,8 @@ export default function Sidebar() {
           .eq("owner_id", user.id)
           .neq("sender_id", user.id)
           .order("created_at", { ascending: false });
+
+        if (abortController.signal.aborted) return;
 
         if (error) {
           console.error("Error fetching unread messages:", error);
@@ -84,11 +91,15 @@ export default function Sidebar() {
 
         setMessages(Array.from(mapBySourceAndId.values()));
       } catch (err) {
-        console.error("Fetch failed:", err);
+        if (!abortController.signal.aborted) {
+          console.error("Fetch failed:", err);
+        }
       }
     };
 
     fetchUnreadMessages();
+
+    return () => abortController.abort();
   }, [user?.id]);
 
   // Animate sidebar when store state changes
@@ -101,14 +112,14 @@ export default function Sidebar() {
       }).start();
     } else {
       Animated.timing(slideAnim, {
-        toValue: -320,
+        toValue: -SIDEBAR_WIDTH,
         duration: 300,
         useNativeDriver: false,
       }).start();
     }
   }, [issidebarOpen, slideAnim]);
 
-  const handleMessagePress = (
+  const handleMessagePress = async (
     messageId: string,
     relatedId: string,
     type: "product" | "chat"
@@ -117,7 +128,24 @@ export default function Sidebar() {
     clear();
     setSidebarOpen(false);
 
-    // حدّث حالة الرسالة في الواجهة فقط (غير البيانات في state)
+    // Update database read status
+    try {
+      if (type === "product") {
+        await supabase
+          .from("product_thread_messages")
+          .update({ unread: false })
+          .eq("message_id", messageId);
+      } else {
+        await supabase
+          .from("messages")
+          .update({ unread: false })
+          .eq("id", messageId);
+      }
+    } catch (error) {
+      console.error("Failed to update message status:", error);
+    }
+
+    // Update UI state
     setMessages((prevMessages) =>
       prevMessages.map((msg) =>
         msg.id === messageId ? { ...msg, unread: false } : msg
@@ -136,7 +164,10 @@ export default function Sidebar() {
     setSidebarOpen(false); // Use store setter
   };
 
-  const unreadCount = messages.filter((m) => m.unread).length;
+  const unreadCount = useMemo(
+    () => messages.filter((m) => m.unread).length,
+    [messages]
+  );
 
   // If user is a guest, show login prompt instead of messages
   if (isGuest) {
@@ -147,6 +178,63 @@ export default function Sidebar() {
   if (!issidebarOpen) {
     return null;
   }
+
+  const renderMessageItem = ({ item }: { item: SidebarMessage }) => (
+    <TouchableOpacity
+      onPress={() =>
+        handleMessagePress(item.id, item.productId, item.sourceType)
+      }
+      style={{
+        flexDirection: "row",
+        padding: 16,
+        backgroundColor: item.unread ? "#fff5f3" : "transparent",
+        borderLeftWidth: item.unread ? 4 : 0,
+        borderLeftColor: "#FF6E4E",
+      }}
+    >
+      <View style={{ marginRight: 12 }}>
+        <Image
+          source={{ uri: item.senderPhoto }}
+          style={{ width: 48, height: 48, borderRadius: 24 }}
+        />
+        {item.unread && (
+          <View
+            style={{
+              position: "absolute",
+              top: -2,
+              right: -2,
+              width: 12,
+              height: 12,
+              borderRadius: 6,
+              backgroundColor: "#FF6E4E",
+            }}
+          />
+        )}
+      </View>
+      <View style={{ flex: 1 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+          }}
+        >
+          <Text
+            numberOfLines={1}
+            style={{ fontWeight: item.unread ? "600" : "500", flex: 1 }}
+          >
+            {item.senderName}
+          </Text>
+          <Text style={{ color: "#707070", fontSize: 12 }}>{item.time}</Text>
+        </View>
+        <Text
+          numberOfLines={2}
+          style={{ color: item.unread ? "#010035" : "#707070" }}
+        >
+          {item.message}
+        </Text>
+      </View>
+    </TouchableOpacity>
+  );
 
   return (
     <>
@@ -172,7 +260,7 @@ export default function Sidebar() {
           left: slideAnim,
           top: 0,
           bottom: 0,
-          width: 320,
+          width: SIDEBAR_WIDTH,
           backgroundColor: "#FFFFFF",
           elevation: 12,
           shadowColor: "#000",
@@ -263,80 +351,27 @@ export default function Sidebar() {
         </View>
 
         {/* Messages List */}
-        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
-          <Text
-            style={{
-              fontSize: 16,
-              fontWeight: "600",
-              color: "#010035",
-              paddingHorizontal: 20,
-              paddingTop: 16,
-              paddingBottom: 8,
-            }}
-          >
-            {t.recent_messages}
-          </Text>
-
-          {messages.map((m) => (
-            <TouchableOpacity
-              key={m.productId}
-              onPress={() =>
-                handleMessagePress(m.id, m.productId, m.sourceType)
-              }
+        <FlatList
+          style={{ flex: 1 }}
+          data={messages}
+          keyExtractor={(item) => item.id}
+          renderItem={renderMessageItem}
+          ListHeaderComponent={
+            <Text
               style={{
-                flexDirection: "row",
-                padding: 16,
-                backgroundColor: m.unread ? "#fff5f3" : "transparent",
-                borderLeftWidth: m.unread ? 4 : 0,
-                borderLeftColor: "#FF6E4E",
+                fontSize: 16,
+                fontWeight: "600",
+                color: "#010035",
+                paddingHorizontal: 20,
+                paddingTop: 16,
+                paddingBottom: 8,
               }}
             >
-              <View style={{ marginRight: 12 }}>
-                <Image
-                  source={{ uri: m.senderPhoto }}
-                  style={{ width: 48, height: 48, borderRadius: 24 }}
-                />
-                {m.unread && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      top: -2,
-                      right: -2,
-                      width: 12,
-                      height: 12,
-                      borderRadius: 6,
-                      backgroundColor: "#FF6E4E",
-                    }}
-                  />
-                )}
-              </View>
-              <View style={{ flex: 1 }}>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={{ fontWeight: m.unread ? "600" : "500", flex: 1 }}
-                  >
-                    {m.senderName}
-                  </Text>
-                  <Text style={{ color: "#707070", fontSize: 12 }}>
-                    {m.time}
-                  </Text>
-                </View>
-                <Text
-                  numberOfLines={2}
-                  style={{ color: m.unread ? "#010035" : "#707070" }}
-                >
-                  {m.message}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+              {t.recent_messages}
+            </Text>
+          }
+          showsVerticalScrollIndicator={false}
+        />
       </Animated.View>
     </>
   );

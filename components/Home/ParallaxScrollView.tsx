@@ -1,8 +1,5 @@
 import {
   ActivityIndicator,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  RefreshControl,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -14,14 +11,12 @@ import Animated, {
   useScrollViewOffset,
 } from "react-native-reanimated";
 
-import { ThemedView } from "@/components/ThemedView";
 import { useBottomTabOverflow } from "@/components/ui/TabBarBackground";
 import { useColorScheme } from "@/hooks/useColorScheme";
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Sidebar from "./Sidebar";
 
-// Memoize header height calculation
 const getHeaderHeight = (screenHeight: number) =>
   Math.min(180, screenHeight * 0.3);
 
@@ -44,14 +39,34 @@ export default function ParallaxScrollView({
 }) {
   const { height: screenHeight } = useWindowDimensions();
   const HEADER_HEIGHT = getHeaderHeight(screenHeight);
-
   const colorScheme = useColorScheme() ?? "light";
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollOffset = useScrollViewOffset(scrollRef);
   const bottom = useBottomTabOverflow();
-  const [isScrolling, setIsScrolling] = useState(false);
+  const itemKeysRef = useRef<Set<string>>(new Set());
 
-  // Optimized animated style with stable dependencies
+  // Convert children to array for virtualization
+  const childArray = useMemo(() => {
+    return React.Children.toArray(children).map((child, index) => {
+      let key = `child-${index}`;
+      if (React.isValidElement(child) && child.key) {
+        key = child.key.toString();
+      }
+
+      // Deduplicate keys
+      if (itemKeysRef.current.has(key)) {
+        key = `${key}-${index}`;
+      }
+      itemKeysRef.current.add(key);
+
+      return {
+        key,
+        element: child,
+      };
+    });
+  }, [children]);
+
+  // Optimized header animation
   const headerAnimatedStyle = useAnimatedStyle(() => {
     return {
       transform: [
@@ -59,7 +74,7 @@ export default function ParallaxScrollView({
           translateY: interpolate(
             scrollOffset.value,
             [-HEADER_HEIGHT, 0, HEADER_HEIGHT],
-            [-HEADER_HEIGHT * 0.5, 0, HEADER_HEIGHT * 0.5],
+            [-HEADER_HEIGHT * 0.3, 0, HEADER_HEIGHT * 0.4],
             "clamp"
           ),
         },
@@ -67,108 +82,93 @@ export default function ParallaxScrollView({
           scale: interpolate(
             scrollOffset.value,
             [-HEADER_HEIGHT, 0, HEADER_HEIGHT],
-            [1.2, 1, 0.95],
+            [1.15, 1, 0.98],
             "clamp"
           ),
         },
       ],
     };
-  }, []);
+  }, [HEADER_HEIGHT]);
 
-  // Optimize scroll handler with throttling
-  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      setIsScrolling(true);
-
-      // Throttle scroll events
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-
-      scrollTimeoutRef.current = setTimeout(() => {
-        setIsScrolling(false);
-      }, 100);
-
-      // Check for end reached
-      const { layoutMeasurement, contentOffset, contentSize } =
-        event.nativeEvent;
-      const paddingToBottom = 50;
-      const isEndReached =
-        layoutMeasurement.height + contentOffset.y >=
-        contentSize.height - paddingToBottom;
-
-      if (isEndReached && !loadingMore && onEndReached) {
-        onEndReached();
-      }
-    },
-    [loadingMore, onEndReached]
+  // Optimized render item
+  const renderItem = useCallback(
+    ({ item }: { item: { element: React.ReactNode } }) => (
+      <View collapsable={false}>{item.element}</View>
+    ),
+    []
   );
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-    };
-  }, []);
+  // Virtualized list footer
+  const ListFooter = useMemo(
+    () =>
+      loadingMore ? (
+        <View style={styles.loadingFooter}>
+          <ActivityIndicator size="small" />
+        </View>
+      ) : null,
+    [loadingMore]
+  );
+
+  // Virtualized list header
+  const ListHeader = useMemo(
+    () =>
+      headerImage ? (
+        <Animated.View
+          style={[
+            styles.header,
+            {
+              backgroundColor:
+                headerBackgroundColor ??
+                (colorScheme === "dark" ? "#fff" : "#fff"),
+              height: HEADER_HEIGHT,
+            },
+            headerAnimatedStyle,
+          ]}
+        >
+          {headerImage}
+        </Animated.View>
+      ) : null,
+    [
+      headerImage,
+      headerBackgroundColor,
+      colorScheme,
+      HEADER_HEIGHT,
+      headerAnimatedStyle,
+    ]
+  );
 
   return (
     <SafeAreaView style={styles.container}>
       <Sidebar />
 
-      <Animated.ScrollView
+      <Animated.FlatList
         ref={scrollRef}
-        scrollEventThrottle={16} // Increased smoothness (60fps)
+        data={childArray}
+        renderItem={renderItem}
+        keyExtractor={(item) => item.key}
+        scrollEventThrottle={16}
         scrollIndicatorInsets={{ bottom }}
-        onScroll={handleScroll}
-        showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: bottom }}
-        removeClippedSubviews={true} // Improve memory usage
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              progressViewOffset={HEADER_HEIGHT} // Proper offset for refresh
-            />
-          ) : undefined
-        }
-      >
-        {headerImage && (
-          <Animated.View
-            style={[
-              styles.header,
-              {
-                backgroundColor:
-                  headerBackgroundColor ??
-                  (colorScheme === "dark" ? "#121212" : "#f3f4f6"),
-                height: HEADER_HEIGHT,
-              },
-              headerAnimatedStyle,
-            ]}
-          >
-            {headerImage}
-          </Animated.View>
-        )}
+        removeClippedSubviews={true}
+        initialNumToRender={10}
+        maxToRenderPerBatch={5}
+        windowSize={11}
+        updateCellsBatchingPeriod={50}
+        ListHeaderComponent={ListHeader}
+        ListFooterComponent={ListFooter}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        onEndReached={onEndReached}
+        onEndReachedThreshold={0.5}
+        progressViewOffset={HEADER_HEIGHT}
+        showsVerticalScrollIndicator={false}
+      />
 
-        <ThemedView style={styles.content}>
-          {children}
-
-          {refreshing && (
-            <View style={styles.refreshOverlay}>
-              <ActivityIndicator size="large" />
-            </View>
-          )}
-        </ThemedView>
-
-        {loadingMore && (
-          <View style={styles.loadingFooter}>
-            <ActivityIndicator size="small" />
-          </View>
-        )}
-      </Animated.ScrollView>
+      {refreshing && (
+        <View style={styles.refreshOverlay}>
+          <ActivityIndicator size="large" />
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -180,7 +180,6 @@ const styles = StyleSheet.create({
   },
   header: {
     overflow: "hidden",
-    backgroundColor: "#f3f4f6",
   },
   content: {
     flex: 1,
@@ -199,6 +198,6 @@ const styles = StyleSheet.create({
     padding: 16,
     alignItems: "center",
     justifyContent: "center",
-    height: 60, // Fixed height for stable layout
+    height: 60,
   },
 });

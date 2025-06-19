@@ -1,12 +1,16 @@
-// Updated MessageBubble.tsx - Dynamic width with 50% distribution
 import {
   getUserWithImageUrl,
   UserImageInfo,
 } from "@/lib/supabaseMssagesUserInfo";
 import { Message } from "@/types/product";
-import React, { useEffect, useState } from "react";
-import { Dimensions, Text, TouchableOpacity, View } from "react-native";
-import ReusableModalDP from "../ReusableModalDP"; // Add this import
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import ReusableModalDP from "../ReusableModalDP";
 import Avatar from "./Avatar";
 
 interface MessageBubbleProps {
@@ -15,16 +19,14 @@ interface MessageBubbleProps {
   onEdit: () => void;
   onDelete: () => void;
   language: string;
-  currentUserId: string; // Add this prop
-  productOwnerId: string; // Add this prop
+  currentUserId: string;
+  productOwnerId: string;
 }
 
 const formatMessageTime = (dateString: string, language: string) => {
   const date = new Date(dateString);
-  const now = new Date();
-  const diffInMinutes = Math.floor(
-    (now.getTime() - date.getTime()) / (1000 * 60)
-  );
+  const now = Date.now();
+  const diffInMinutes = Math.floor((now - date.getTime()) / (1000 * 60));
 
   if (diffInMinutes < 1) {
     return language === "ar" ? "الآن" : "now";
@@ -41,7 +43,7 @@ const formatMessageTime = (dateString: string, language: string) => {
   }
 };
 
-export default function MessageBubble({
+const MessageBubble = ({
   message,
   isMyMessage,
   onEdit,
@@ -49,82 +51,82 @@ export default function MessageBubble({
   language,
   currentUserId,
   productOwnerId,
-}: MessageBubbleProps) {
+}: MessageBubbleProps) => {
   const isRTL = language === "ar";
   const [senderData, setSenderData] = useState<UserImageInfo | null>(null);
-  const [isLoadingUser, setIsLoadingUser] = useState(false);
-  const [isModalVisible, setIsModalVisible] = useState(false); // State for modal visibility
-  const screenWidth = Dimensions.get("window").width;
-  const maxBubbleWidth = screenWidth * 0.5;
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const { width } = useWindowDimensions();
+  const maxBubbleWidth = width * 0.5;
 
+  // Memoize formatted time to prevent recalculating on every render
+  const formattedTime = useMemo(
+    () => formatMessageTime(message.created_at, language),
+    [message.created_at, language]
+  );
+
+  // Memoize actions to prevent recreation on every render
+  const actions = useMemo(
+    () => [
+      {
+        key: "Delete",
+        onPress: async () => {
+          setIsModalVisible(false);
+          await Promise.resolve(onDelete());
+        },
+        label: {
+          ar: "حذف",
+          en: "Delete",
+          fr: "Supprimer",
+        },
+        variant: "danger" as const,
+      },
+    ],
+    [onDelete]
+  );
+
+  // Fetch user data only when necessary
   useEffect(() => {
-    // Only fetch if it's not my message and we have a sender_id
-    if (!isMyMessage && message.sender_id) {
-      setIsLoadingUser(true);
+    if (isMyMessage || !message.sender_id) return;
 
-      getUserWithImageUrl(message.sender_id)
-        .then((userData) => {
-          setSenderData(userData);
+    let isMounted = true;
 
-          // Debug: Log the results
-          if (userData) {
-            console.log(`Loaded user: ${userData.fullName}`);
-            console.log(`Image filename: ${userData.imageFilename}`);
-            console.log(
-              `Image URL: ${userData.profileImageUrl ? "Generated" : "None"}`
-            );
-          }
-        })
-        .catch((error) => {
-          console.error("Error loading user data:", error);
-          // Set fallback data
+    const fetchUserData = async () => {
+      try {
+        const userData = await getUserWithImageUrl(message.sender_id);
+        if (isMounted) setSenderData(userData);
+      } catch (error) {
+        console.error("Error loading user data:", error);
+        if (isMounted)
           setSenderData({
             fullName: "Unknown User",
             imageFilename: "",
             phone: "",
           });
-        })
-        .finally(() => {
-          setIsLoadingUser(false);
-        });
-    }
+      }
+    };
+
+    fetchUserData();
+
+    return () => {
+      isMounted = false;
+    };
   }, [message.sender_id, isMyMessage]);
 
-  const displayName = senderData?.fullName || message.sender_id || "Unknown";
+  // Memoize display name to prevent recalculating
+  const displayName = useMemo(
+    () => senderData?.fullName || message.sender_id || "Unknown",
+    [senderData, message.sender_id]
+  );
 
-  // Define actions for the modal
-  const actions = [
-    // {
-    //   key: "Edit",
-    //   onPress: async () => {
-    //     setIsModalVisible(false);
-    //     onEdit();
-    //   },
-    //   label: {
-    //     ar: "تعديل",
-    //     en: "Edit",
-    //     fr: "Modifier",
-    //   },
-    //   variant: "default" as const,
-    // },
-    {
-      key: "Delete",
-      onPress: async () => {
-        setIsModalVisible(false);
-        onDelete();
-      },
-      label: {
-        ar: "حذف",
-        en: "Delete",
-        fr: "Supprimer",
-      },
-      variant: "danger" as const,
-    },
-  ];
+  // Memoize long press handler
+  const handleLongPress = useCallback(() => {
+    if (isMyMessage) {
+      setIsModalVisible(true);
+    }
+  }, [isMyMessage]);
 
   return (
     <View className="mb-3 w-full px-2">
-      {/* Modal for message options */}
       <ReusableModalDP
         isVisible={isModalVisible}
         onClose={() => setIsModalVisible(false)}
@@ -143,26 +145,21 @@ export default function MessageBubble({
           isMyMessage ? "justify-end" : "justify-start"
         }`}
       >
-        {/* Profile Image for received messages */}
         {!isMyMessage && (
           <View className="mr-2 mb-1">
             <Avatar
               imageUrl={senderData?.profileImageUrl || ""}
               name={displayName}
               size={32}
-              showLoadingIndicator={isLoadingUser}
             />
           </View>
         )}
 
         <TouchableOpacity
-          onLongPress={() => {
-            if (isMyMessage) {
-              setIsModalVisible(true);
-            }
-          }}
+          onLongPress={handleLongPress}
           activeOpacity={0.8}
           style={{ maxWidth: maxBubbleWidth }}
+          delayLongPress={300}
         >
           <View
             className={`p-3 rounded-2xl min-w-[120px] ${
@@ -174,10 +171,12 @@ export default function MessageBubble({
               alignSelf: isMyMessage ? "flex-end" : "flex-start",
             }}
           >
-            {/* Sender name for received messages */}
             {!isMyMessage && (
-              <Text className="text-xs text-gray-600 mb-1 font-medium">
-                {isLoadingUser ? "Loading..." : displayName}
+              <Text
+                className="text-xs text-gray-600 mb-1 font-medium"
+                numberOfLines={1}
+              >
+                {displayName}
               </Text>
             )}
 
@@ -193,7 +192,6 @@ export default function MessageBubble({
               {message.message}
             </Text>
 
-            {/* Timestamp */}
             <Text
               className={`text-xs mt-2 ${
                 isMyMessage ? "text-white/70" : "text-gray-500"
@@ -202,14 +200,15 @@ export default function MessageBubble({
                 textAlign: isRTL ? "left" : "right",
               }}
             >
-              {formatMessageTime(message.created_at, language)}
+              {formattedTime}
             </Text>
           </View>
         </TouchableOpacity>
 
-        {/* Spacer for my messages to push avatar space */}
         {isMyMessage && <View style={{ width: 34 }} className="ml-2" />}
       </View>
     </View>
   );
-}
+};
+
+export default React.memo(MessageBubble);

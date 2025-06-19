@@ -3,44 +3,35 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatStore } from "@/stores/useChatStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { Message, Thread } from "@/types/product";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import ChatView from "../messaging/ChatView";
 
-export default function ProductMessagingN() {
+export default function ProductMessaging() {
   const { user, lang: language } = useAuthStore();
   const { currentProduct, productId } = useProductDetailsNStore();
-  // Get Zustand store methods
   const { setNewMessage, setSendMessage } = useChatStore();
-  const [editingMessage, setEditingMessage] = useState<{
-    id: string;
-    text: string;
-  } | null>(null);
-
   const [thread, setThread] = useState<Thread | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
   const isGuest = !user || user.isGuest;
-
-  const canMessage =
-    user && currentProduct && user.id !== currentProduct.owner.id;
+  const processedMessages = useRef(new Set<string>());
+  const isMountedRef = useRef(true);
 
   // Load thread when component mounts
   useEffect(() => {
-    if (!productId || !user?.id) return;
+    if (!productId || !user?.id || isGuest) return;
 
     let subscription: any = null;
 
     const initThread = async () => {
       setLoading(true);
       try {
-        // First get the basic thread data
         const threadData = await MessageService.getThreadByProductId(productId);
 
         if (threadData) {
           setThread(threadData);
 
-          // Get full thread with messages
           const fullThread = await MessageService.getThreadWithMessages(
             threadData.thread_id
           );
@@ -49,17 +40,16 @@ export default function ProductMessagingN() {
             setMessages(fullThread.messages);
           }
 
-          // Set up real-time subscription
           subscription = MessageService.subscribeToThreadMessages(
             threadData.thread_id,
             (newMsg) => {
+              if (!isMountedRef.current) return;
+
               setMessages((prev) => {
-                // Avoid duplicates by checking if message already exists
                 const exists = prev.some(
                   (msg) => msg.message_id === newMsg.message_id
                 );
-                if (exists) return prev;
-                return [...prev, newMsg];
+                return exists ? prev : [...prev, newMsg];
               });
             }
           );
@@ -67,30 +57,21 @@ export default function ProductMessagingN() {
       } catch (err) {
         console.error("Failed to init thread", err);
       } finally {
-        setLoading(false);
+        if (isMountedRef.current) {
+          setLoading(false);
+        }
       }
     };
 
     initThread();
 
-    // Cleanup subscription on unmount or dependency change
     return () => {
-      if (subscription) {
-        subscription.unsubscribe();
-      }
+      isMountedRef.current = false;
+      subscription?.unsubscribe();
     };
-  }, [productId, user?.id]);
+  }, [productId, user?.id, isGuest]);
 
   const isProductOwner = user?.id === currentProduct?.owner.id;
-
-  // Initialize sendMessage in Zustand
-  useEffect(() => {
-    // Cleanup on unmount
-    return () => {
-      setSendMessage(async () => {});
-      setNewMessage("");
-    };
-  }, []);
 
   // Create sendMessage handler
   const sendMessageHandler = useCallback(async () => {
@@ -127,40 +108,6 @@ export default function ProductMessagingN() {
     };
   }, [sendMessageHandler]);
 
-  // const updateMessage = async (id: string, oldText: string) => {
-  //   Alert.prompt(
-  //     language === "ar" ? "تعديل الرسالة" : "Edit Message",
-  //     "",
-  //     [
-  //       { text: language === "ar" ? "إلغاء" : "Cancel", style: "cancel" },
-  //       {
-  //         text: language === "ar" ? "حفظ" : "Save",
-  //         onPress: async (newText) => {
-  //           if (!newText || newText.trim() === oldText) return;
-  //           try {
-  //             const updated = await MessageService.updateMessage(
-  //               id,
-  //               user!.id,
-  //               newText.trim()
-  //             );
-  //             if (updated) {
-  //               setMessages((prev) =>
-  //                 prev.map((m) =>
-  //                   m.message_id === id ? { ...m, message: updated.message } : m
-  //                 )
-  //               );
-  //             }
-  //           } catch (err) {
-  //             console.error("Update failed", err);
-  //           }
-  //         },
-  //       },
-  //     ],
-  //     "plain-text",
-  //     oldText
-  //   );
-  // };
-
   const deleteMessage = async (id: string) => {
     try {
       const success = await MessageService.deleteMessage(id, user!.id);
@@ -173,21 +120,24 @@ export default function ProductMessagingN() {
   };
 
   useEffect(() => {
-    if (isProductOwner && messages.length > 0) {
-      console.log("werr");
+    if (isGuest || !isProductOwner || !user || messages.length === 0) return;
 
-      const unreadMessages = messages.filter(
-        (m) => !m.is_read && user && m.sender_id !== user.id
-      );
-      unreadMessages.forEach(async (msg) => {
-        console.log("Marking message as read:", msg.message_id);
-        await MessageService.markMessagesAsRead(msg.message_id);
-      });
-    }
-  }, [messages, isProductOwner]);
+    const unreadMessages = messages.filter(
+      (m) =>
+        !m.is_read &&
+        m.sender_id !== user.id &&
+        !processedMessages.current.has(m.message_id)
+    );
+
+    unreadMessages.forEach((msg) => {
+      processedMessages.current.add(msg.message_id);
+      MessageService.markMessagesAsRead(msg.message_id);
+    });
+  }, [messages, isProductOwner, user, isGuest]);
 
   const updateMessage = (id: string, oldText: string) => {
-    setEditingMessage({ id, text: oldText });
+    // Placeholder for edit functionality
+    console.log("Edit message:", id, oldText);
   };
 
   if (loading) {
@@ -217,7 +167,7 @@ export default function ProductMessagingN() {
       <ChatView
         messages={messages}
         userId={user?.id || ""}
-        productOwnerId={currentProduct?.owner?.id || ""} // Pass product owner ID
+        productOwnerId={currentProduct?.owner.id || ""}
         updateMessage={updateMessage}
         deleteMessage={deleteMessage}
         language={language}
