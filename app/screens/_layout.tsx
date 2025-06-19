@@ -10,6 +10,10 @@ export default function StackLayout() {
         name="ProductDetailsPage"
         options={{ headerShown: false }}
       />
+      <Stack.Screen
+        name="ProductDetailsPageN"
+        options={{ headerShown: false }}
+      />
     </Stack>
   );
 }

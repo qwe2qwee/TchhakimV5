@@ -19,6 +19,7 @@ import {
   trackProductViewOnce,
 } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { useProductViewStore } from "@/stores/useProductViewStore";
 import { ProductList } from "@/types/product";
@@ -62,6 +63,7 @@ const CardHome: React.FC<CardHomeProps> = ({
   const [loadingUserData, setLoadingUserData] = useState(false);
   const { clearCurrentProduct, setOwnerUser, setCurrentProduct } =
     useProductDetailsStore();
+  const { clear } = useProductDetailsNStore();
 
   const timeAgo = calculateTimeAgo(item.created_at, language);
   const city = GetCityName(item.location, language);
@@ -185,6 +187,7 @@ const CardHome: React.FC<CardHomeProps> = ({
       return;
     }
     clearCurrentProduct();
+    clear();
 
     setCurrentProduct(item);
 
@@ -194,7 +197,6 @@ const CardHome: React.FC<CardHomeProps> = ({
       phone: userDisplayData.phone || "",
       isGuest: isGuest,
     });
-
     setLoadingDetails(true);
     try {
       router.push(`/screens/ProductDetailsPage`);

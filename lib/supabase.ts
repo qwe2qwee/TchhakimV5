@@ -4,6 +4,7 @@ import {
   Product,
   ProductImage,
   ProductList,
+  ProductWithRelations,
   UpdateProductData,
   UserProfile,
 } from "@/types/product";
@@ -274,6 +275,45 @@ export const updateUserProfile = async (
     return { profile: null, error };
   }
 };
+
+export async function getProductById(productId: string) {
+  try {
+    const { data, error } = await supabase
+      .from("products")
+      .select(
+        `
+        *,
+        product_images (
+          image_url
+        ),
+        users!products_user_id_fkey (
+          user_id,
+          full_name,
+          profile_image
+        )
+      `
+      )
+      .eq("product_id", productId)
+      .single();
+
+    if (error) throw error;
+
+    const product: ProductWithRelations = {
+      ...data,
+      images: data.product_images?.map((img: any) => img.image_url) || [],
+      owner: {
+        id: data.users.user_id,
+        fullName: data.users.full_name,
+        profileImage: data.users.profile_image,
+      },
+    };
+
+    return { product, error: null };
+  } catch (error) {
+    console.error("getProductById error:", error);
+    return { product: null, error };
+  }
+}
 
 export const checkUserExists = async (
   userId: string

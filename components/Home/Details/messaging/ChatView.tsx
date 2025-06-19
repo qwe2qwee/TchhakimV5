@@ -55,18 +55,24 @@ export default function ChatView({
           </Text>
         </View>
       ) : (
-        messages.map((msg) => (
-          <MessageBubble
-            key={msg.message_id}
-            message={msg}
-            isMyMessage={msg.sender_id === userId}
-            language={language}
-            onEdit={() => updateMessage(msg.message_id, msg.message)}
-            onDelete={() => deleteMessage(msg.message_id)}
-            currentUserId={userId} // Pass current user ID
-            productOwnerId={productOwnerId} // Pass product owner ID
-          />
-        ))
+        messages
+          .sort(
+            (a, b) =>
+              new Date(a.created_at).getTime() -
+              new Date(b.created_at).getTime()
+          )
+          .map((msg) => (
+            <MessageBubble
+              key={msg.message_id}
+              message={msg}
+              isMyMessage={msg.sender_id === userId}
+              language={language}
+              onEdit={() => updateMessage(msg.message_id, msg.message)}
+              onDelete={() => deleteMessage(msg.message_id)}
+              currentUserId={userId}
+              productOwnerId={productOwnerId}
+            />
+          ))
       )}
     </View>
   );

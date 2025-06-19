@@ -269,7 +269,7 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
             </View>
           )}
           {/* Online indicator for non-owners */}
-          {!isOwner && (
+          {isOwner && (
             <View
               style={{
                 position: "absolute",

@@ -97,6 +97,27 @@ export class MessageService {
     return true;
   }
 
+  // Mark messages as read
+  static async markThreadMessagesAsRead(threadId: string, userId: string) {
+    if (!threadId || !userId) {
+      console.warn("No thread ID provided to mark as read.");
+      return false;
+    }
+
+    const { error } = await supabase
+      .from("product_thread_messages")
+      .update({ is_read: true })
+      .eq("thread_id", threadId)
+      .neq("sender_id", userId); // Only mark messages not sent by the user
+
+    if (error) {
+      console.error("Failed to mark thread messages as read:", error);
+      return false;
+    }
+
+    return true;
+  }
+
   // Get user threads
   static async getUserThreads(userId: string): Promise<ProductMessageThread[]> {
     const { data, error } = await supabase

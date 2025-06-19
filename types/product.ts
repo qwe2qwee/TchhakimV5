@@ -155,3 +155,13 @@ export interface Thread {
   messages?: Message[];
   participants?: Array<{ thread_id: string; user_id: string }>;
 }
+
+// at the bottom of supabase.ts (after your other exports):
+export interface ProductWithRelations extends Product {
+  images: string[];
+  owner: {
+    id: string;
+    fullName: string;
+    profileImage: string;
+  };
+}
