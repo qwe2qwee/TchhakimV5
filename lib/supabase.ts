@@ -5,6 +5,7 @@ import {
   ProductImage,
   ProductList,
   ProductWithRelations,
+  ProductWithRelations2,
   UpdateProductData,
   UserProfile,
 } from "@/types/product";
@@ -410,9 +411,6 @@ export async function getUserNameAndImageFilenameById(
   };
 }
 
-// PRODUCT MANAGEMENT FUNCTIONS
-
-// Create a new product
 // Create a new product and its message thread
 export const createProduct = async (
   userId: string,
@@ -518,7 +516,6 @@ export const createProduct = async (
 };
 
 // get all products
-// get all products
 export const getAllProducts = async (
   limit: number = 20,
   offset: number = 0
@@ -569,6 +566,67 @@ export const getAllProducts = async (
     return { products: [], total: 0, nextOffset: null, error: err };
   }
 };
+
+export const getAllProductsWithUser = async (
+  limit: number = 20,
+  offset: number = 0
+): Promise<{
+  products: (ProductList & [] & { images: string[] })[];
+  total: number;
+  nextOffset: number | null;
+  error: any | null;
+}> => {
+  try {
+    const {
+      data: rows,
+      count,
+      error,
+    } = await supabase
+      .from("products")
+      .select(
+        `
+        *,
+        product_images(image_url),
+        users:user_id (
+          user_id,
+          full_name,
+          profile_image
+        )
+      `,
+        { count: "exact" }
+      )
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (error) throw error;
+
+    const formatted = (rows ?? []).map((row) => {
+      const images = row.product_images?.map((img: any) => img.image_url) || [];
+      return {
+        ...row,
+        images,
+        owner: {
+          id: row.users.user_id,
+          fullName: row.users.full_name,
+          profileImage: row.users.profile_image,
+        },
+      };
+    });
+
+    const nextOffset = rows?.length === limit ? offset + limit : null;
+
+    return {
+      products: formatted,
+      total: count || 0,
+      nextOffset,
+      error: null,
+    };
+  } catch (err) {
+    console.error("Exception fetching enriched products:", err);
+    return { products: [], total: 0, nextOffset: null, error: err };
+  }
+};
+
 // Get a single product by ID with related data
 export const getProduct = async (
   productId: string
@@ -643,7 +701,7 @@ export const getUserProducts = async (
 };
 
 // Search products with filters
-export const searchProducts = async (filters: {
+export const searchProductsAdvanced = async (filters: {
   query?: string;
   category_id?: string;
   min_price?: number;
@@ -1130,4 +1188,76 @@ export async function deleteMessage(
   }
 
   return true;
+}
+
+interface ProductSarch {
+  product_id: string;
+  title: string;
+  price: number;
+  status: "active" | "archived" | "draft"; // match your enum
+  created_at: string;
+}
+
+export async function searchProductsByTerm(
+  searchTerm: string,
+  langCode: string = "en",
+  pageSize: number = 20
+): Promise<{ products: ProductWithRelations2[]; error: any }> {
+  try {
+    const { data, error } = await supabase.rpc("search_products_by_term", {
+      search_term: searchTerm,
+      lang_code: langCode,
+      page_size: pageSize,
+    });
+
+    if (error) throw error;
+    if (!data || data.length === 0) return { products: [], error: null };
+
+    const products: ProductWithRelations2[] = [];
+
+    for (const item of data) {
+      const { data: fullData, error: enrichError } = await supabase
+        .from("products")
+        .select(
+          `
+          *,
+          product_images (
+            image_url
+          ),
+          users!products_user_id_fkey (
+            user_id,
+            full_name,
+            profile_image
+          )
+        `
+        )
+        .eq("product_id", item.product_id)
+        .single();
+
+      if (enrichError) {
+        console.error(
+          "Enrichment error for product_id:",
+          item.product_id,
+          enrichError
+        );
+        continue;
+      }
+
+      products.push({
+        ...item,
+        ...fullData,
+        images: fullData.product_images?.map((img: any) => img.image_url) || [],
+        owner: {
+          id: fullData.users.user_id,
+          fullName: fullData.users.full_name,
+          profileImage: fullData.users.profile_image,
+        },
+      });
+    }
+
+    return { products, error: null };
+  } catch (error) {
+    console.error("searchProductsByTerm error:", error);
+    return { products: [], error };
+  }
 }

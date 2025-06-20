@@ -6,7 +6,6 @@ import { translationFilterPage } from "@/constants/lang";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { CategoryLevel, language, ProductWithImages } from "@/types/category";
-import { ProductList } from "@/types/product";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -354,7 +353,7 @@ const FilterPage = () => {
     ({ item }: { item: ProductWithImages }) => (
       <View style={styles.productCardContainer}>
         <CardHome
-          item={item as ProductList}
+          item={item as any}
           currentUserId={user?.id}
           isGuest={isGuest}
           setModalVisible={() => setModalVisible(true)}

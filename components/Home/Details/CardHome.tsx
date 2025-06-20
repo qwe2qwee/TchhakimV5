@@ -15,18 +15,32 @@ import { translationCardHome } from "@/constants/langs/HomeLang";
 import {
   getProductLikesCount,
   getProductViewCount,
-  getUserNameAndImageFilenameById,
   trackProductViewOnce,
 } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { useProductViewStore } from "@/stores/useProductViewStore";
-import { ProductList } from "@/types/product";
+import {
+  ProductList,
+  ProductStructure1,
+  ProductStructure2,
+} from "@/types/product";
 import Toast from "react-native-toast-message";
 import { ImageAt } from "../../ui/ImageAt";
 import UserTopHome from "../UserTopHome";
 
+// Owner user data type for display
+interface OwnerUserData {
+  fullName: string;
+  profileImage: string;
+  phone: string;
+  isGuest?: boolean;
+  id?: string;
+  isLoading?: boolean;
+}
+
+// Props interface
 export interface CardHomeProps {
   item: ProductList;
   setPhone: (phone: string) => void;
@@ -35,15 +49,79 @@ export interface CardHomeProps {
   isGuest: boolean;
   currentUserId?: string;
 }
-// for the owner Porduct
-export interface ownerUserData {
-  fullName: string;
-  profileImage: string;
-  phone: string;
-  isGuest?: boolean;
-  id?: string; // Optional, if you want to include user ID
-  isLoading?: boolean; // Optional, if you want to track loading state
-}
+
+// Type guards to differentiate between product structures
+const isProductStructure1 = (item: ProductList): item is ProductStructure1 => {
+  return (
+    "owner_full_name" in item &&
+    "owner_phone" in item &&
+    "owner_profile_image" in item
+  );
+};
+
+const isProductStructure2 = (item: ProductList): item is ProductStructure2 => {
+  return "owner" in item || "users" in item;
+};
+
+// Helper function to extract user data from different product structures
+const extractUserDataFromProduct = (
+  item: ProductList
+): Partial<OwnerUserData> => {
+  if (isProductStructure1(item)) {
+    return {
+      fullName: item.owner_full_name || "Unknown User",
+      profileImage: item.owner_profile_image || "",
+      phone: item.owner_phone || "",
+    };
+  }
+
+  if (isProductStructure2(item)) {
+    // Try owner first, then users
+    if (item.owner) {
+      return {
+        fullName: item.owner.fullName || "Unknown User",
+        profileImage: item.owner.profileImage || "",
+        phone: item.owner.phone || "",
+        id: item.owner.id,
+      };
+    }
+
+    if (item.users) {
+      return {
+        fullName: item.users.full_name || "Unknown User",
+        profileImage: item.users.profile_image || "",
+        phone: "", // Phone not available in users object
+        id: item.users.user_id,
+      };
+    }
+  }
+
+  return {
+    fullName: "Unknown User",
+    profileImage: "",
+    phone: "",
+  };
+};
+
+// Helper function to extract images from different product structures
+const extractImagesFromProduct = (item: ProductList): string[] => {
+  if (isProductStructure1(item)) {
+    return item.images || [];
+  }
+
+  if (isProductStructure2(item)) {
+    // Try images first, then product_images
+    if (item.images && item.images.length > 0) {
+      return item.images;
+    }
+
+    if (item.product_images && item.product_images.length > 0) {
+      return item.product_images.map((img) => img.image_url);
+    }
+  }
+
+  return [];
+};
 
 const CardHome: React.FC<CardHomeProps> = ({
   item,
@@ -59,11 +137,13 @@ const CardHome: React.FC<CardHomeProps> = ({
 
   const [likeCount, setLikeCount] = useState(0);
   const [viewsCount, setViewsCount] = useState(0);
-  const [userData, setUserData] = useState<ownerUserData | null>(null);
-  const [loadingUserData, setLoadingUserData] = useState(false);
   const { clearCurrentProduct, setOwnerUser, setCurrentProduct } =
     useProductDetailsStore();
   const { clear } = useProductDetailsNStore();
+
+  // Extract images and user data using helper functions
+  const productImages = extractImagesFromProduct(item);
+  const productUserData = extractUserDataFromProduct(item);
 
   const timeAgo = calculateTimeAgo(item.created_at, language);
   const city = GetCityName(item.location, language);
@@ -91,30 +171,7 @@ const CardHome: React.FC<CardHomeProps> = ({
     };
 
     checkAndTrackView();
-  }, [item.product_id, user?.id]);
-
-  // Fetch user data when user is not the owner
-  useEffect(() => {
-    if (!isOwnerProduct && item.user_id) {
-      setLoadingUserData(true);
-      getUserNameAndImageFilenameById(item.user_id)
-        .then((data) => {
-          if (data) {
-            setUserData({
-              fullName: data.fullName,
-              profileImage: data.imageFilename ?? "",
-              phone: data.phone ?? "",
-            });
-          }
-        })
-        .catch((error) => {
-          console.error("Error fetching user data:", error);
-        })
-        .finally(() => {
-          setLoadingUserData(false);
-        });
-    }
-  }, [item.user_id, isOwnerProduct]);
+  }, [item.product_id, user?.id, isGuest]);
 
   const t = translationCardHome[language];
 
@@ -128,25 +185,25 @@ const CardHome: React.FC<CardHomeProps> = ({
   };
 
   // User display data logic - determines what user info to show
-  const userDisplayData = React.useMemo(() => {
+  const userDisplayData: OwnerUserData = React.useMemo(() => {
     if (isOwnerProduct) {
-      // For owner's products, use the data from item.user or current user
+      // For owner's products, use the data from current user
       return {
         fullName: user?.name || "Unknown User",
-        profileImage: user?.profile?.profile_image ?? undefined,
-        phone: user?.phone || null,
+        profileImage: user?.profile?.profile_image || "",
+        phone: user?.phone || "",
         isLoading: false,
       };
     } else {
-      // For other users' products, use fetched userData
+      // For other users' products, use the data that comes with the product
       return {
-        fullName: userData?.fullName || "Unknown User",
-        profileImage: userData?.profileImage ?? undefined,
-        phone: userData?.phone || null,
-        isLoading: loadingUserData,
+        fullName: productUserData.fullName || "Unknown User",
+        profileImage: productUserData.profileImage || "",
+        phone: productUserData.phone || "",
+        isLoading: false,
       };
     }
-  }, [isOwnerProduct, userData, loadingUserData, item.user, user]);
+  }, [isOwnerProduct, productUserData, user]);
 
   const handleSharePress = () => {
     Toast.show({
@@ -169,7 +226,6 @@ const CardHome: React.FC<CardHomeProps> = ({
   };
 
   const handleCallPress = () => {
-    // Use userDisplayData phone number
     const phoneNumber = userDisplayData.phone;
 
     if (!phoneNumber) {
@@ -186,6 +242,7 @@ const CardHome: React.FC<CardHomeProps> = ({
       Toast.show({ type: "error", text1: t.productDetailsError });
       return;
     }
+
     clearCurrentProduct();
     clear();
 
@@ -193,10 +250,11 @@ const CardHome: React.FC<CardHomeProps> = ({
 
     setOwnerUser({
       fullName: userDisplayData.fullName,
-      profileImage: userDisplayData.profileImage || "",
-      phone: userDisplayData.phone || "",
+      profileImage: userDisplayData.profileImage,
+      phone: userDisplayData.phone,
       isGuest: isGuest,
     });
+
     setLoadingDetails(true);
     try {
       router.push(`/screens/ProductDetailsPage`);
@@ -211,14 +269,14 @@ const CardHome: React.FC<CardHomeProps> = ({
   const handleLikeToggle = () => {
     setLikeCount((prev) => {
       // If already liked, decrement; if not, increment
-      const isCurrentlyLiked = prev > (likeCount || 0); // Optional: you can store `isLiked` in state
+      const isCurrentlyLiked = prev > (likeCount || 0);
       return isCurrentlyLiked ? prev - 1 : prev + 1;
     });
   };
 
-  const additionalPhotosCount = Math.max(0, (item.images?.length || 1) - 1);
-  const mainImage = item.main_image || item.images?.[0];
-  const secondaryImage = item.images?.[1];
+  const additionalPhotosCount = Math.max(0, productImages.length - 1);
+  const mainImage = productImages[0];
+  const secondaryImage = productImages[1];
 
   return (
     <View className="bg-white rounded-2xl mx-3 mb-5 overflow-hidden border border-gray-50">
@@ -234,8 +292,13 @@ const CardHome: React.FC<CardHomeProps> = ({
           setLikeCount((prev) => (liked ? prev + 1 : Math.max(prev - 1, 0)))
         }
         isGuest={isGuest}
-        userDisplayData={userDisplayData}
+        userDisplayData={{
+          fullName: userDisplayData.fullName,
+          profileImage: userDisplayData.profileImage,
+          isLoading: userDisplayData.isLoading ?? false,
+        }}
       />
+
       {/* Image Section */}
       <View className="px-5 pb-4">
         <TouchableOpacity
@@ -254,9 +317,7 @@ const CardHome: React.FC<CardHomeProps> = ({
               <View className="flex-1">
                 {mainImage ? (
                   <ImageAt
-                    source={{
-                      uri: mainImage,
-                    }}
+                    source={{ uri: mainImage }}
                     style={{
                       width: "100%",
                       height: 170,
@@ -373,6 +434,7 @@ const CardHome: React.FC<CardHomeProps> = ({
                 </Text>
               </TouchableOpacity>
             )}
+
             <TouchableOpacity
               onPress={handleSharePress}
               className="flex-1 sm:flex-none flex-row items-center justify-center bg-blue-50 px-2 sm:px-3 py-2 rounded-lg border border-blue-100 active:bg-blue-100"

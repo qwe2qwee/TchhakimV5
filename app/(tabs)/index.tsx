@@ -2,7 +2,7 @@ import CardHome from "@/components/Home/Details/CardHome";
 import NavTopH from "@/components/Home/NavTopH";
 import ParallaxScrollView from "@/components/Home/ParallaxScrollView";
 import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
-import { getAllProducts } from "@/lib/supabase";
+import { getAllProductsWithUser } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { ProductList } from "@/types/product";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -36,7 +36,7 @@ export default function HomeScreen() {
       products: initial,
       nextOffset,
       error,
-    } = await getAllProducts(limit, 0);
+    } = await getAllProductsWithUser(limit, 0);
 
     if (error) {
       console.error(error);
@@ -58,7 +58,7 @@ export default function HomeScreen() {
       products: more,
       nextOffset: newOffset,
       error,
-    } = await getAllProducts(limit, nextOffset);
+    } = await getAllProductsWithUser(limit, nextOffset);
 
     if (error) {
       console.error(error);

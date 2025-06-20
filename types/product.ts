@@ -101,35 +101,6 @@ export interface Translations {
   years: string;
 }
 
-export interface ProductList {
-  product_id: string;
-  title: string;
-  description: string;
-  price: number;
-  condition: "new" | "used";
-  location: string;
-  status: "active" | "sold" | "inactive";
-  is_featured: boolean;
-  is_negotiable: boolean;
-  likes_count: number;
-  views_count: number;
-  main_category_id: string;
-  sub_category_id: string;
-  sub_sub_category_id?: string;
-  user_id: string;
-  created_at: string;
-  updated_at: string;
-  // Additional fields that might be needed
-  images?: string[];
-  main_image?: string;
-  user?: {
-    id: string;
-    name: string;
-    phone?: string;
-    avatar?: string;
-  };
-}
-
 // types.ts
 
 // lib/types.ts أو types.ts
@@ -165,3 +136,67 @@ export interface ProductWithRelations extends Product {
     profileImage: string;
   };
 }
+
+export type ProductWithRelations2 = {
+  product_id: string;
+  title: string;
+  price: number;
+  status: string;
+  created_at: string;
+  images: string[];
+  owner: {
+    id: string;
+    fullName: string;
+    profileImage: string;
+  };
+  [key: string]: any;
+};
+
+// Define the base product interface
+interface ProductBase {
+  product_id: string;
+  title: string;
+  description: string;
+  location: string;
+  price: number;
+  user_id: string;
+  created_at?: string;
+  likes_count?: number;
+  views_count?: number;
+}
+
+// Define the first structure (flat owner fields)
+export interface ProductStructure1 extends ProductBase {
+  owner_full_name: string;
+  owner_phone: string;
+  owner_profile_image: string;
+  images: string[];
+  main_category_id: string;
+  sub_category_id: string;
+  sub_sub_category_id: string;
+}
+
+// Define the second structure (nested owner object)
+export interface ProductStructure2 extends ProductBase {
+  owner: {
+    fullName: string;
+    profileImage: string;
+    phone: string;
+    id?: string;
+  };
+  product_images: { image_url: string }[];
+  condition: string;
+  is_featured: boolean;
+  is_negotiable: boolean;
+  status: string;
+  updated_at: string;
+  users?: {
+    full_name: string;
+    profile_image: string;
+    user_id: string;
+  };
+  images?: string[]; // Some items might have both
+}
+
+// Union type for all possible product structures
+export type ProductList = ProductStructure1 | ProductStructure2;
