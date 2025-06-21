@@ -12,6 +12,7 @@ import { icons } from "../../../constants";
 import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
 import { translationCardHome } from "@/constants/langs/HomeLang";
+import { MessageService } from "@/lib/messgaesServers2";
 import {
   getProductLikesCount,
   getProductViewCount,
@@ -212,17 +213,22 @@ const CardHome: React.FC<CardHomeProps> = ({
     });
   };
 
-  const handleChatPress = () => {
-    if (!item.user_id || item.user_id === currentUserId) {
-      Toast.show({ type: "error", text1: t.chatError, text2: t.loginRequired });
+  const handleChatPress = async () => {
+    if (!user || user.isGuest) {
+      Toast.show({ type: "error", text1: "Please log in to chat." });
       return;
     }
-
-    Toast.show({
-      type: "info",
-      text1: t.chat,
-      text2: "contacting user...",
-    });
+    const threadId = await MessageService.getOrCreateChat(
+      item.product_id,
+      user.id
+    );
+    if (threadId) {
+      // Navigate to dynamic chat route; adjust path if needed:
+      router.push({
+        pathname: "screens/ChatRoom/[chatId]",
+        params: { chatId: threadId },
+      });
+    }
   };
 
   const handleCallPress = () => {

@@ -13,6 +13,7 @@ export default function StackLayout() {
         name="ProductDetailsPageN"
         options={{ headerShown: false }}
       />
+      <Stack.Screen name="ChatRoom/[chatId]" options={{ headerShown: false }} />
     </Stack>
   );
 }

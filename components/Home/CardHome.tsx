@@ -141,7 +141,7 @@ const CardHome: React.FC<CardHomeProps> = ({
         isLoading: loadingUserData,
       };
     }
-  }, [isOwnerProduct, userData, loadingUserData, item.user, user]);
+  }, [isOwnerProduct, userData, loadingUserData, user]);
 
   const handleSharePress = () => {
     Toast.show({
@@ -211,7 +211,7 @@ const CardHome: React.FC<CardHomeProps> = ({
   };
 
   const additionalPhotosCount = Math.max(0, (item.images?.length || 1) - 1);
-  const mainImage = item.main_image || item.images?.[0];
+  const mainImage = item.images?.[0] || item.images?.[0];
   const secondaryImage = item.images?.[1];
 
   return (
