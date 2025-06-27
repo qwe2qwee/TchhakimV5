@@ -1,311 +1,689 @@
-import MessageBubbleChat from "@/components/Chats/MessageBubbleChat";
-import { MessageService } from "@/lib/messgaesServers2";
+import { MessageItem } from "@/components/Chats/MessageItem";
+import { ChatService } from "@/lib/services/chat-service";
+import { OptimizedChatStorage } from "@/lib/services/ChatListStorage";
+import EnhancedChatService from "@/lib/services/EnhancedChatService";
 import { useAuthStore } from "@/stores/useAuthStore";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { LocalMessage } from "@/types/chat-types";
+import { Ionicons } from "@expo/vector-icons";
+import * as FileSystem from "expo-file-system";
+
+import { useLocalSearchParams } from "expo-router";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
-  ActivityIndicator,
+  Alert,
+  Dimensions,
   FlatList,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
 
+const { width } = Dimensions.get("window");
+
+import { useVoiceRecorder } from "@/components/Chats/Recording";
+import { uploadAudioToCloudChat } from "@/lib/idriveE2Simple";
+
 const ChatRoom = () => {
-  const { chatId } = useLocalSearchParams<{ chatId: string }>();
-  const [messageInput, setMessageInput] = useState("");
-  const { user } = useAuthStore();
-  const [messages, setMessages] = useState<any[]>([]);
-  const [isSending, setIsSending] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [messages, setMessages] = useState<LocalMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [typingUsers, setTypingUsers] = useState<Set<string>>(new Set());
+  const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
+  const [isTyping, setIsTyping] = useState(false);
   const flatListRef = useRef<FlatList>(null);
-  const clientMessageIds = useRef(new Set<string>()).current;
-  const isScreenFocused = useRef(true);
-  const messagesRef = useRef<any[]>([]);
+  const typingTimeoutRef = useRef<number | null>(null);
+  const { chatId } = useLocalSearchParams<{ chatId: string }>();
 
-  // Keep ref updated
+  const { user } = useAuthStore();
+  const userId = user?.id;
+
+  const {
+    isRecording: isVoiceRecording,
+    startRecording: startVoiceRecording,
+    stopRecording: stopVoiceRecording,
+    hasPermission: hasRecordingPermission,
+  } = useVoiceRecorder();
+
+  // Handle recording permission
   useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
+    if (hasRecordingPermission === false) {
+      Alert.alert(
+        "Permission Required",
+        "Please enable microphone access in settings"
+      );
+    }
+  }, [hasRecordingPermission]);
 
-  // Mark visible messages as read
-  const markVisibleAsRead = useCallback(async () => {
-    if (!chatId || !user) return;
+  // Stop and send recordingn
+  const stopAndSendRecording = async () => {
+    if (!isVoiceRecording) {
+      console.warn("⛔ No active recording to stop");
+      return;
+    }
 
-    const unreadIds = messagesRef.current
-      .filter((msg) => msg.sender_id !== user.id && !msg.is_read)
-      .map((msg) => msg.message_id);
-
-    if (unreadIds.length === 0) return;
+    if (!userId || !chatId) {
+      console.warn("⛔ Missing userId or chatId");
+      return;
+    }
 
     try {
-      await MessageService.markMessagesAsRead(chatId, unreadIds);
-      setMessages((prev) =>
-        prev.map((msg) => ({
-          ...msg,
-          is_read: unreadIds.includes(msg.message_id) ? true : msg.is_read,
-        }))
+      const result = await stopVoiceRecording();
+      console.log("🎤 Recording stopped:", result);
+
+      if (!result || !result.uri || !result.duration) {
+        console.warn("⛔ No recording result");
+        return;
+      }
+
+      if (result.duration < 0.5) {
+        console.warn("⛔ التسجيل قصير جدًا");
+        await FileSystem.deleteAsync(result.uri).catch(console.warn);
+        return;
+      }
+
+      const clientId = `audio-${Date.now()}`;
+      const audioUrl = await uploadAudioToCloudChat(result.uri);
+
+      await ChatService.sendMessage(
+        chatId,
+        userId,
+        "",
+        "audio",
+        clientId,
+        audioUrl,
+        result.uri,
+        result.duration
       );
+
+      loadMessages();
+      flatListRef.current?.scrollToEnd({ animated: true });
     } catch (error) {
-      console.error("Error marking messages as read:", error);
+      console.error("Error sending audio:", error);
     }
-  }, [chatId, user]);
+  };
 
-  // Fixed: Properly mark messages as read when entering chat
-  useFocusEffect(
-    useCallback(() => {
-      isScreenFocused.current = true;
+  // In your component
+  useEffect(() => {
+    return () => {
+      // Clean up any active recording when component unmounts
+      if (isVoiceRecording) {
+        stopVoiceRecording().catch(console.warn);
+      }
+    };
+  }, [isVoiceRecording]);
+  // Memoized time formatter
+  const formatTime = useCallback((dateString: string) => {
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleTimeString("ar-SA", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+    } catch {
+      return "";
+    }
+  }, []);
 
-      const markAsRead = async () => {
-        if (!chatId || !user) return;
+  // Optimized message handler
+  const handleNewMessage = useCallback((msg: any) => {
+    // Convert RealtimeMessagePayload & { sender_id: string } to LocalMessage
 
-        // 1. Mark messages as read
-        await MessageService.markChatMessagesAsRead(chatId, user.id);
+    OptimizedChatStorage.batchUpdate({
+      upsert: [
+        {
+          chat_id: msg.chat_id,
+          last_message: msg.content,
+          last_message_time:
+            msg.sent_at ?? msg.timestamp ?? new Date().toISOString(),
+          last_message_at: msg.sent_at,
+          unread_count: 0,
+        },
+      ],
+    });
 
-        // 2. Reset unread count for this chat
-        await MessageService.resetChatUnreadCount(chatId, user.id);
+    const localMsg: LocalMessage = {
+      ...msg,
+      message_id: msg.message_id,
+      sender_id: msg.sender_id,
+      message_type: msg.message_type as LocalMessage["message_type"],
+      content: msg.content,
+      sent_at: msg.sent_at ?? msg.timestamp ?? new Date().toISOString(),
+      is_read: msg.is_read ?? false,
+      is_deleted: msg.is_deleted ?? false,
+      status: "sent",
+      // Add any other necessary field mappings here
+    };
 
-        // 3. Update local messages
-        setMessages((prev) =>
-          prev.map((msg) => ({
-            ...msg,
-            is_read: msg.sender_id === user.id ? msg.is_read : true,
-          }))
-        );
-      };
+    setMessages((prev) => {
+      // Fast existence check using Map
+      const messageMap = new Map(prev.map((m) => [m.message_id, m]));
+      if (messageMap.has(localMsg.message_id)) return prev;
 
-      markAsRead();
+      // Optimized insertion (O(1) instead of O(n log n))
+      const lastMessage = prev[prev.length - 1];
+      const shouldAppend =
+        lastMessage &&
+        new Date(localMsg.sent_at || localMsg.timestamp || 0) >
+          new Date(lastMessage.sent_at || lastMessage.timestamp || 0);
 
-      return () => {
-        isScreenFocused.current = false;
-      };
-    }, [chatId, user])
+      return shouldAppend ? [...prev, localMsg] : [localMsg, ...prev];
+    });
+
+    requestAnimationFrame(() => {
+      flatListRef.current?.scrollToEnd({ animated: true });
+    });
+  }, []);
+
+  // Efficient state updaters
+  const updateMessage = useCallback((msg: any) => {
+    // Convert RealtimeMessagePayload & { sender_id: string } to LocalMessage
+    const localMsg: LocalMessage = {
+      ...msg,
+      message_id: msg.message_id,
+      sender_id: msg.sender_id,
+      message_type: msg.message_type as LocalMessage["message_type"],
+      content: msg.content,
+      sent_at: msg.sent_at ?? msg.timestamp ?? new Date().toISOString(),
+      is_read: msg.is_read ?? false,
+      is_deleted: msg.is_deleted ?? false,
+      status: "sent",
+    };
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.message_id === localMsg.message_id ? { ...m, ...localMsg } : m
+      )
+    );
+  }, []);
+
+  const deleteMessage = useCallback((messageId: string) => {
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.message_id === messageId ? { ...msg, is_deleted: true } : msg
+      )
+    );
+  }, []);
+
+  const markMessageRead = useCallback((messageId: string) => {
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.message_id === messageId ? { ...msg, is_read: true } : msg
+      )
+    );
+  }, []);
+
+  // Typing indicator optimization
+  const handleInputChange = useCallback(
+    (text: string) => {
+      setInput(text);
+
+      // Debounced typing indicator
+      if (text.length > 0 && !isTyping) {
+        setIsTyping(true);
+      }
+
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+
+      typingTimeoutRef.current = setTimeout(() => {
+        setIsTyping(false);
+      }, 1000) as unknown as number;
+    },
+    [isTyping]
   );
 
-  // Load messages
-  useEffect(() => {
-    if (!chatId || !user) return;
-
-    const loadChat = async () => {
-      setIsLoading(true);
-      try {
-        // Load cache and server in parallel
-        const [cachedMessages, serverData] = await Promise.all([
-          MessageService.getCachedMessages(chatId),
-          MessageService.getChatWithMessages(chatId),
-        ]);
-
-        // Use server data if available, else cache
-        const initialMessages = serverData?.messages || cachedMessages;
-        setMessages(initialMessages);
-
-        // Cache if we have server data
-        if (serverData) {
-          await MessageService.cacheMessages(chatId, initialMessages);
-        }
-
-        // Mark existing as read
-        await markVisibleAsRead();
-      } catch (error) {
-        console.error("Error loading chat:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadChat();
-  }, [chatId, user, markVisibleAsRead]);
-
-  // Realtime subscription
-  useEffect(() => {
-    if (!chatId || !user) return;
-
-    const handleNewMessage = async (newMessage: any) => {
-      if (newMessage.sender_id === user.id) return;
-
-      // Mark as read immediately if screen focused
-      if (isScreenFocused.current) {
-        await MessageService.markMessagesAsRead(chatId, [
-          newMessage.message_id,
-        ]);
-        newMessage.is_read = true;
-
-        // Also reset chat unread count
-        await MessageService.resetChatUnreadCount(chatId, user.id);
-      }
-
-      setMessages((prev) => {
-        const updated = [...prev, newMessage];
-        MessageService.cacheMessages(chatId, updated);
-        return updated;
-      });
-
-      setTimeout(
-        () => flatListRef.current?.scrollToEnd({ animated: true }),
-        100
-      );
-    };
-
-    const channel = MessageService.subscribeToChatRoom(
-      chatId,
-      user.id,
-      handleNewMessage
-    );
-
-    // Cleanup must be synchronous
-    return () => {
-      channel.unsubscribe();
-    };
-  }, [chatId, user]);
-
-  const handleSend = useCallback(async () => {
-    if (!messageInput.trim() || !user || !chatId || isSending) return;
-    setIsSending(true);
-
-    // Client-side ID for optimistic UI
-    const clientId = `client-${Date.now()}-${Math.random()
-      .toString(36)
-      .slice(2, 9)}`;
-    clientMessageIds.add(clientId);
-
-    // Optimistic message
-    const tempMessage = {
-      message_id: clientId,
-      chat_id: chatId,
-      sender_id: user.id,
-      content: messageInput,
-      is_read: false,
-      sent_at: new Date().toISOString(),
-      sender: {
-        full_name: user.name,
-        profile_image: user.profile?.profile_image,
-      },
-      __status: "sending",
-    };
-
-    setMessages((prev) => [...prev, tempMessage]);
-    setMessageInput("");
+  // Memoized message loader
+  const loadMessages = useCallback(async () => {
+    if (!chatId || !userId) return;
 
     try {
-      // Send to server
-      const sentMessage = await MessageService.sendMessage(
-        chatId,
-        user.id,
-        messageInput
-      );
-
-      if (sentMessage) {
-        // Replace optimistic message with server response
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.message_id === clientId
-              ? { ...sentMessage, __status: "delivered" }
-              : m
-          )
-        );
-        await MessageService.updateMessageInCache(chatId, sentMessage);
-      }
+      setIsLoading(true);
+      const localMessages = await ChatService.getChatMessages(chatId);
+      setMessages(localMessages);
     } catch (error) {
-      // Mark as failed
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.message_id === clientId ? { ...m, __status: "failed" } : m
-        )
-      );
+      console.error("Error loading messages:", error);
     } finally {
-      setIsSending(false);
-      clientMessageIds.delete(clientId);
-      setTimeout(
-        () => flatListRef.current?.scrollToEnd({ animated: true }),
-        100
-      );
+      setIsLoading(false);
     }
-  }, [messageInput, user, chatId, isSending]);
+  }, [chatId, userId]);
 
-  if (isLoading) {
+  // Effect optimizations
+  useEffect(() => {
+    if (!chatId || !userId) return;
+
+    loadMessages();
+
+    const interval = setInterval(() => {
+      ChatService.syncOfflineMessages();
+    }, 30000);
+
+    const subscription = EnhancedChatService.subscribeToUserChatsRealtime(
+      [chatId],
+      userId,
+      {
+        onNewMessage: handleNewMessage,
+        onMessageUpdated: updateMessage,
+        onMessageDeleted: deleteMessage,
+        onMessageRead: markMessageRead,
+        onTyping: (userId, chatId, isTyping) => {
+          setTypingUsers((prev) => {
+            const newSet = new Set(prev);
+            isTyping ? newSet.add(userId) : newSet.delete(userId);
+            return newSet;
+          });
+        },
+        onUserOnline: (userId, isOnline) => {
+          setOnlineUsers((prev) => {
+            const newSet = new Set(prev);
+            isOnline ? newSet.add(userId) : newSet.delete(userId);
+            return newSet;
+          });
+        },
+      }
+    );
+
+    return () => {
+      clearInterval(interval);
+      subscription.unsubscribe();
+      typingTimeoutRef.current && clearTimeout(typingTimeoutRef.current);
+    };
+  }, [
+    chatId,
+    userId,
+    handleNewMessage,
+    updateMessage,
+    deleteMessage,
+    markMessageRead,
+    loadMessages,
+  ]);
+
+  // Optimized unread messages handler
+  useEffect(() => {
+    if (!chatId || !userId || messages.length === 0) return;
+
+    const unreadMessageIds = messages
+      .filter(
+        (msg) => !msg.is_read && msg.sender_id !== userId && !msg.is_deleted
+      )
+      .map((msg) => msg.message_id);
+
+    if (unreadMessageIds.length > 0) {
+      EnhancedChatService.markMessagesAsRead(chatId, userId, unreadMessageIds);
+    }
+  }, [messages, chatId, userId]);
+
+  // Memoized send handler
+  const handleSend = useCallback(async () => {
+    if (!input.trim() || !userId) return;
+
+    const messageText = input.trim();
+    setInput("");
+
+    try {
+      await ChatService.sendMessage(chatId, userId, messageText, "text");
+      await loadMessages();
+
+      requestAnimationFrame(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      });
+    } catch (error) {
+      console.error("Error sending message:", error);
+      Alert.alert("خطأ", "فشل في إرسال الرسالة");
+    }
+  }, [input, chatId, userId, loadMessages]);
+
+  // Memoized delete handler
+  const handleDelete = useCallback(
+    async (message_id: string) => {
+      setDeletingId(message_id);
+      try {
+        const success = await ChatService.deleteMessage(
+          chatId,
+          message_id,
+          true
+        );
+        success
+          ? deleteMessage(message_id)
+          : Alert.alert("خطأ", "فشل في حذف الرسالة");
+      } catch (error) {
+        console.error("Error deleting message:", error);
+        Alert.alert("خطأ", "حدث خطأ أثناء حذف الرسالة");
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [chatId, deleteMessage]
+  );
+
+  // Memoized delete confirmation
+  const confirmDelete = useCallback(
+    (message_id: string) => {
+      handleDelete(message_id);
+    },
+    [handleDelete]
+  );
+
+  // Optimized render items
+  const renderItem = useCallback(
+    ({ item }: { item: LocalMessage }) => (
+      <MessageItem
+        item={item}
+        userId={userId}
+        deletingId={deletingId}
+        confirmDelete={confirmDelete}
+        formatTime={formatTime}
+      />
+    ),
+    [userId, deletingId, confirmDelete, formatTime]
+  );
+
+  // Memoized typing indicator
+  const typingIndicator = useMemo(() => {
+    if (typingUsers.size === 0) return null;
+
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" />
+      <View style={styles.typingIndicator}>
+        <View style={styles.typingDots}>
+          <View style={[styles.dot, styles.dot1]} />
+          <View style={[styles.dot, styles.dot2]} />
+          <View style={[styles.dot, styles.dot3]} />
+        </View>
+        <Text style={styles.typingText}>
+          {typingUsers.size === 1 ? "يكتب..." : `${typingUsers.size} يكتبون...`}
+        </Text>
       </View>
     );
-  }
+  }, [typingUsers.size]);
+  let pressStartTime = 0;
 
   return (
-    <View style={styles.container}>
-      <FlatList
-        ref={flatListRef}
-        data={messages}
-        keyExtractor={(item) => item.message_id}
-        renderItem={({ item }) => (
-          <MessageBubbleChat
-            message={item}
-            isCurrentUser={item.sender_id === user?.id}
-          />
-        )}
-        onContentSizeChange={() =>
-          flatListRef.current?.scrollToEnd({ animated: true })
-        }
-        contentContainerStyle={styles.messagesContainer}
-      />
-      <View style={styles.inputContainer}>
-        <TextInput
-          value={messageInput}
-          onChangeText={setMessageInput}
-          placeholder="Type a message..."
-          style={styles.input}
-          multiline
-          onSubmitEditing={handleSend}
-          editable={!isSending}
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "height" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+    >
+      <View style={styles.chatContainer}>
+        <Text style={{ display: "none" }}>
+          {isTyping ? "يكتب... hossin" : ""}
+        </Text>
+        <FlatList
+          ref={flatListRef}
+          data={messages}
+          keyExtractor={(item) => item.message_id}
+          renderItem={renderItem}
+          contentContainerStyle={styles.messagesList}
+          showsVerticalScrollIndicator={false}
+          onContentSizeChange={() => {
+            requestAnimationFrame(() => {
+              flatListRef.current?.scrollToEnd({ animated: true });
+            });
+          }}
+          initialNumToRender={15}
+          maxToRenderPerBatch={10}
+          windowSize={21}
+          removeClippedSubviews={true}
         />
-        {isSending ? (
-          <ActivityIndicator style={styles.sendButton} color="#007bff" />
-        ) : (
-          <Text style={styles.sendButton} onPress={handleSend}>
-            ➤
-          </Text>
-        )}
+
+        {typingIndicator}
+
+        <View style={styles.inputContainer}>
+          <View style={styles.inputWrapper}>
+            <TextInput
+              placeholder="اكتب رسالة..."
+              placeholderTextColor="#707070"
+              value={input}
+              onChangeText={handleInputChange}
+              style={styles.input}
+              multiline
+              maxLength={1000}
+              textAlignVertical="center"
+            />
+            <TouchableOpacity
+              onPressIn={() => {
+                pressStartTime = Date.now();
+                startVoiceRecording();
+              }}
+              onPressOut={async () => {
+                const duration = (Date.now() - pressStartTime) / 1000;
+                await stopAndSendRecording();
+
+                if (duration < 0.5) {
+                  console.warn("⛔ التسجيل قصير جدًا");
+                }
+              }}
+              style={styles.voiceButton}
+              disabled={!hasRecordingPermission}
+            >
+              <Ionicons
+                name={isVoiceRecording ? "stop" : "mic"}
+                size={24}
+                color="#fff"
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleSend}
+              disabled={!input.trim() || isLoading}
+              style={[
+                styles.sendButton,
+                (!input.trim() || isLoading) && styles.sendButtonDisabled,
+              ]}
+            >
+              <Ionicons
+                name="send"
+                size={20}
+                color={!input.trim() || isLoading ? "#999" : "#FFFFFF"}
+              />
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 12,
-    backgroundColor: "#f0f4f8",
+    backgroundColor: "#FAFAFA",
   },
-  loadingContainer: {
+  chatContainer: {
     flex: 1,
+  },
+  messagesList: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    flexGrow: 1,
+    justifyContent: "flex-end",
+  },
+  voiceButton: {
+    marginLeft: 8,
+    backgroundColor: "#4CAF50",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
+    elevation: 2,
   },
-  messagesContainer: {
-    paddingBottom: 16,
+
+  messageWrapper: {
+    marginVertical: 2,
+    width: "100%",
+    paddingHorizontal: 4,
+  },
+  myMessageWrapper: {
+    alignItems: "flex-end",
+  },
+  messageContainer: {
+    flexDirection: "row",
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    elevation: 1,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    maxWidth: width * 0.75,
+    minWidth: 80,
+  },
+  myMessage: {
+    backgroundColor: "#FF6E4E",
+    borderBottomRightRadius: 4,
+    alignSelf: "flex-end",
+  },
+  otherMessage: {
+    backgroundColor: "#FFFFFF",
+    borderBottomLeftRadius: 4,
+    alignSelf: "flex-start",
+  },
+  deletedMessageContainer: {
+    backgroundColor: "#f0f0f0",
+  },
+  messageContent: {
+    flex: 1,
+  },
+  messageText: {
+    fontSize: 16,
+    lineHeight: 20,
+    marginBottom: 4,
+  },
+  myMessageText: {
+    color: "#FFFFFF",
+  },
+  otherMessageText: {
+    color: "#000000",
+  },
+  deletedMessageText: {
+    color: "#707070",
+    fontStyle: "italic",
+  },
+  messageFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 2,
+  },
+  messageTime: {
+    fontSize: 11,
+    opacity: 0.7,
+  },
+  myMessageTime: {
+    color: "#FFFFFF",
+  },
+  otherMessageTime: {
+    color: "#707070",
+  },
+  messageStatusContainer: {
+    marginLeft: 4,
+  },
+  statusText: {
+    fontSize: 11,
+    color: "#707070",
+    marginTop: 2,
+  },
+  failedText: {
+    color: "#ff4444",
+  },
+  deleteButton: {
+    marginLeft: 8,
+    justifyContent: "center",
+    alignItems: "center",
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.2)",
   },
   inputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: "#e0e0e0",
-    paddingTop: 8,
-    backgroundColor: "#fff",
-    padding: 8,
-    borderRadius: 24,
-    marginTop: 8,
+    borderTopColor: "#E0E0E0",
+  },
+  inputWrapper: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    backgroundColor: "#FAFAFA",
+    borderRadius: 25,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: "#E0E0E0",
   },
   input: {
     flex: 1,
-    maxHeight: 120,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
     fontSize: 16,
+    color: "#000000",
+    maxHeight: 100,
+    minHeight: 40,
+    textAlignVertical: "center",
+    paddingVertical: 8,
   },
   sendButton: {
-    fontSize: 24,
-    padding: 8,
-    color: "#007bff",
+    marginLeft: 12,
+    backgroundColor: "#FF6E4E",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: "center",
+    alignItems: "center",
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+  },
+  sendButtonDisabled: {
+    backgroundColor: "#E0E0E0",
+    elevation: 0,
+    shadowOpacity: 0,
+  },
+  // Typing indicator styles
+  typingIndicator: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: "#FFFFFF",
+  },
+  typingDots: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginRight: 8,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#707070",
+    marginHorizontal: 1,
+  },
+  dot1: {
+    opacity: 0.4,
+  },
+  dot2: {
+    opacity: 0.6,
+  },
+  dot3: {
+    opacity: 0.8,
+  },
+  typingText: {
+    fontSize: 12,
+    color: "#707070",
+    fontStyle: "italic",
   },
 });
 

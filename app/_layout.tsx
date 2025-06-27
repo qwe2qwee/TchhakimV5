@@ -1,4 +1,5 @@
 import { useColorScheme } from "@/hooks/useColorScheme";
+import { cleanOldCache } from "@/lib/services/audioCache";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import React, { useCallback, useEffect } from "react";
@@ -59,6 +60,10 @@ function RootLayoutInner() {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [fontsLoaded] = useFonts(FONTS);
+
+  useEffect(() => {
+    cleanOldCache(7, 50).catch(console.warn);
+  }, []);
 
   if (!fontsLoaded) {
     return <LoadingScreen />;

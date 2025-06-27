@@ -1153,3 +1153,19 @@ export const formatViews = (views: number, lang: Language = "en"): string => {
 
   return views?.toString(); // Return raw number if below 1k
 };
+
+// في أعلى الملف (أو ملف خاص للثوابت)
+export const MESSAGE_STATUS = {
+  PENDING: "pending",
+  SENT: "sent",
+  FAILED: "failed",
+} as const;
+
+export const MESSAGE_TYPE = {
+  TEXT: "text",
+  IMAGE: "image",
+  VIDEO: "video",
+  AUDIO: "audio",
+} as const;
+
+export type MessageType = (typeof MESSAGE_TYPE)[keyof typeof MESSAGE_TYPE];

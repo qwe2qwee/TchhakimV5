@@ -12,13 +12,14 @@ import { icons } from "../../../constants";
 import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
 import { translationCardHome } from "@/constants/langs/HomeLang";
-import { MessageService } from "@/lib/messgaesServers2";
+import { ChatService } from "@/lib/services/chat-service";
 import {
   getProductLikesCount,
   getProductViewCount,
   trackProductViewOnce,
 } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { useChatListStore } from "@/stores/useChatListStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { useProductViewStore } from "@/stores/useProductViewStore";
@@ -130,11 +131,13 @@ const CardHome: React.FC<CardHomeProps> = ({
   setPhone,
   setModalVisible,
   isGuest,
-  currentUserId,
 }) => {
   const router = useRouter();
   const [loadingDetails, setLoadingDetails] = useState(false);
   const { user, lang: language } = useAuthStore();
+  const [loadingChat, setLoadingChat] = useState(false);
+
+  const setChats = useChatListStore((state) => state.setChats);
 
   const [likeCount, setLikeCount] = useState(0);
   const [viewsCount, setViewsCount] = useState(0);
@@ -218,19 +221,44 @@ const CardHome: React.FC<CardHomeProps> = ({
       Toast.show({ type: "error", text1: "Please log in to chat." });
       return;
     }
-    const threadId = await MessageService.getOrCreateChat(
-      item.product_id,
-      user.id
-    );
-    if (threadId) {
-      // Navigate to dynamic chat route; adjust path if needed:
-      router.push({
-        pathname: "screens/ChatRoom/[chatId]",
-        params: { chatId: threadId },
-      });
+
+    setLoadingChat(true);
+
+    try {
+      const thread = await ChatService.startChat(
+        item.product_id,
+        user.id || "",
+        productUserData.id || "",
+        {
+          name: productUserData.fullName || "Unknown User",
+          image: productUserData.profileImage || "",
+        }
+      );
+
+      if (thread?.success) {
+        // ✅ أعِد تحميل المحادثات بعد إنشاء واحدة جديدة
+
+        const { chats: updatedChats } = await ChatService.getChats(
+          user.id,
+          1,
+          20,
+          true
+        );
+        setChats(updatedChats); // ⬅️ ه
+
+        router.push({
+          pathname: "/screens/ChatRoom/[chatId]",
+          params: { chatId: thread.chatId },
+        });
+      } else {
+        Toast.show({ type: "error", text1: thread?.error || t.chatError });
+      }
+    } catch (err) {
+      Toast.show({ type: "error", text1: t.chatError });
+    } finally {
+      setLoadingChat(false);
     }
   };
-
   const handleCallPress = () => {
     const phoneNumber = userDisplayData.phone;
 
@@ -436,7 +464,10 @@ const CardHome: React.FC<CardHomeProps> = ({
                   resizeMode="contain"
                 />
                 <Text className="text-green-600 text-xs sm:text-sm font-semibold">
-                  {t.chat}
+                  {t.chat}{" "}
+                  {loadingChat && (
+                    <ActivityIndicator size="small" color="#4CAF50" />
+                  )}
                 </Text>
               </TouchableOpacity>
             )}

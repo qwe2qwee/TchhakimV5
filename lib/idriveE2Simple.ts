@@ -1,7 +1,8 @@
 import AWS from "aws-sdk";
-// Update your imports in idriveE2Simple.ts
-import "react-native-get-random-values"; // Add this at the top
-import { v4 as uuidv4 } from "uuid";
+import * as FileSystem from "expo-file-system";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import "react-native-get-random-values";
+import uuid from "react-native-uuid";
 
 // Environment variables
 const EXPO_PUBLIC_IDRIVEe2_endpoint = process.env.EXPO_PUBLIC_IDRIVEe2_endpoint;
@@ -18,34 +19,36 @@ export const s3 = new AWS.S3({
   region: "us-east-1",
   s3ForcePathStyle: true,
   signatureVersion: "v4",
-  logger: console, // Enable SDK logging
+  logger: console,
 });
+
+export interface UploadOptions {
+  quality?: number;
+  width?: number;
+  chunkSize?: number;
+  onProgress?: (progress: number) => void;
+}
 
 export const uploadImageToCloud = async (
   uri: string,
   folder: string = "images/"
 ): Promise<string> => {
   try {
-    // First verify credentials exist
     if (
       !EXPO_PUBLIC_IDRIVEe2_accessKeyId ||
       !EXPO_PUBLIC_IDRIVEe2_secretAccessKey
     ) {
       throw new Error("AWS credentials are not configured");
     }
-
-    // Verify endpoint exists
     if (!EXPO_PUBLIC_IDRIVEe2_endpoint) {
       throw new Error("IDrive endpoint is not configured");
     }
 
-    // Fetch the image
     const response = await fetch(uri);
     if (!response.ok)
       throw new Error(`Failed to fetch image (${response.status})`);
-
     const blob = await response.blob();
-    const fileName = `${uuidv4()}.jpg`;
+    const fileName = `${uuid.v4()}.jpg`;
 
     const uploadParams = {
       Bucket: "thakim11",
@@ -67,7 +70,6 @@ export const uploadImageToCloud = async (
   }
 };
 
-// Add delete function using AWS SDK
 export const deleteFromE2 = async (key: string): Promise<void> => {
   try {
     await s3
@@ -83,13 +85,11 @@ export const deleteFromE2 = async (key: string): Promise<void> => {
   }
 };
 
-// Key extraction utility
 export const extractKeyFromUrl = (url: string): string => {
   const bucketUrl = `${EXPO_PUBLIC_IDRIVEe2_endpoint}/thakim11/`;
   return url.replace(bucketUrl, "");
 };
 
-// Delete multiple images at once using AWS S3 batch delete
 export const deleteAllFromE2 = async (
   urls: string[]
 ): Promise<{
@@ -101,18 +101,14 @@ export const deleteAllFromE2 = async (
   }
 
   try {
-    // Convert URLs to keys
     const keys = urls.map((url) => extractKeyFromUrl(url));
-
-    // AWS S3 deleteObjects can handle up to 1000 objects at once
-    // If you have more than 1000, you'd need to batch them
     const objectsToDelete = keys.map((key) => ({ Key: key }));
 
     const deleteParams = {
       Bucket: "thakim11",
       Delete: {
         Objects: objectsToDelete,
-        Quiet: false, // Set to false to get detailed response
+        Quiet: false,
       },
     };
 
@@ -134,5 +130,89 @@ export const deleteAllFromE2 = async (
     } else {
       throw new Error("Failed to delete images: Unknown error");
     }
+  }
+};
+
+export const uploadImageToCloudChat = async (
+  uri: string,
+  quality: number = 0.8,
+  folder: string = "images/"
+): Promise<string> => {
+  try {
+    const compressedImage = await ImageManipulator.manipulateAsync(uri, [], {
+      compress: quality,
+      format: SaveFormat.WEBP,
+    });
+
+    const blob = await fetch(compressedImage.uri).then((res) => res.blob());
+    const fileName = `${uuid.v4()}.webp`;
+
+    const uploadParams = {
+      Bucket: "thakim11",
+      Key: `${folder}${fileName}`,
+      Body: blob,
+      ContentType: "image/webp",
+    };
+
+    const controller = new AbortController();
+    const uploadOptions = {
+      signal: controller.signal,
+      partSize: 256 * 1024,
+      queueSize: 3,
+    };
+
+    const upload = s3.upload(uploadParams, uploadOptions);
+
+    upload.on("httpUploadProgress", (progress) => {
+      if (progress.loaded > 1 * 1024 * 1024) {
+        controller.abort();
+      }
+    });
+
+    const uploadResult = await upload.promise();
+    return uploadResult.Location;
+  } catch (error: any) {
+    console.error("Upload error:", {
+      message: error.message,
+      code: error.code,
+      region: s3.config.region,
+      endpoint: s3.config.endpoint,
+    });
+    throw new Error("Failed to upload chat image");
+  }
+};
+
+export const uploadAudioToCloudChat = async (
+  uri: string,
+  folder: string = "audio/"
+): Promise<string> => {
+  try {
+    const fileName = `${uuid.v4()}.m4a`;
+    const fileInfo = await FileSystem.getInfoAsync(uri);
+
+    if (!fileInfo.exists) {
+      throw new Error("📁 الملف غير موجود");
+    }
+
+    const blob = await fetch(uri).then((res) => res.blob());
+
+    const uploadParams = {
+      Bucket: "thakim11",
+      Key: `${folder}${fileName}`,
+      Body: blob,
+      ContentType: "audio/m4a",
+    };
+
+    const upload = s3.upload(uploadParams);
+
+    upload.on("httpUploadProgress", (progress) => {
+      console.log("⏫ Progress:", progress.loaded, "/", progress.total);
+    });
+
+    const result = await upload.promise();
+    return result.Location;
+  } catch (error: any) {
+    console.error("❌ فشل رفع الملف الصوتي:", error);
+    throw new Error("فشل رفع الملف الصوتي");
   }
 };

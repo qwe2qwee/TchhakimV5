@@ -39,18 +39,6 @@ export async function getUserNameAndImageFilenameById(
   }
 }
 
-function extractFilenameFromUrl(url: string): string | null {
-  if (!url) return null;
-  if (!PUBLIC_URL_PATTERN.test(url)) return url;
-
-  try {
-    const parsedUrl = new URL(url);
-    return parsedUrl.pathname.split("/").pop() || null;
-  } catch {
-    return null;
-  }
-}
-
 export async function getImageUrl(
   imageFilenameOrUrl: string
 ): Promise<string | null> {
