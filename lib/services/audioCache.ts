@@ -30,16 +30,24 @@ async function withLock<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-// Initialize metadata cache
+// Initialize metadata cache - FIXED: Handle missing directory
 async function initMetadata(): Promise<void> {
   if (metaCache !== null) return;
 
   try {
+    // Ensure directory exists before checking file
+    await FileSystem.makeDirectoryAsync(AUDIO_CACHE_DIR, {
+      intermediates: true,
+    });
+
     const info = await FileSystem.getInfoAsync(METADATA_PATH);
     if (!info.exists) {
       metaCache = {};
+      // Create empty metadata file
+      await FileSystem.writeAsStringAsync(METADATA_PATH, "{}");
       return;
     }
+
     const json = await FileSystem.readAsStringAsync(METADATA_PATH);
     metaCache = JSON.parse(json);
   } catch (e) {
@@ -48,10 +56,15 @@ async function initMetadata(): Promise<void> {
   }
 }
 
-// Save metadata to memory and disk
+// Save metadata to memory and disk - FIXED: Ensure directory exists
 async function saveMetadata(data: CachedAudioMeta) {
   metaCache = data;
   try {
+    // Ensure directory exists before writing
+    await FileSystem.makeDirectoryAsync(AUDIO_CACHE_DIR, {
+      intermediates: true,
+    });
+
     await FileSystem.writeAsStringAsync(METADATA_PATH, JSON.stringify(data), {
       encoding: FileSystem.EncodingType.UTF8,
     });
@@ -60,7 +73,7 @@ async function saveMetadata(data: CachedAudioMeta) {
   }
 }
 
-// Cache and load audio file
+// Cache and load audio file - FIXED: Handle missing files
 export async function cacheAudio(url: string): Promise<string> {
   if (cacheMap.has(url)) return cacheMap.get(url)!;
   if (pendingMap.has(url)) return pendingMap.get(url)!;
@@ -72,17 +85,22 @@ export async function cacheAudio(url: string): Promise<string> {
     // Ensure metadata is initialized
     if (metaCache === null) await initMetadata();
 
-    const info = await FileSystem.getInfoAsync(localPath);
-    if (!info.exists) {
+    const fileInfo = await FileSystem.getInfoAsync(localPath);
+    if (!fileInfo.exists) {
       await FileSystem.makeDirectoryAsync(AUDIO_CACHE_DIR, {
         intermediates: true,
       });
 
-      const downloadResumable = FileSystem.createDownloadResumable(
-        url,
-        localPath
-      );
-      await downloadResumable.downloadAsync();
+      try {
+        const downloadResumable = FileSystem.createDownloadResumable(
+          url,
+          localPath
+        );
+        await downloadResumable.downloadAsync();
+      } catch (e) {
+        console.warn(`Failed to download ${url}:`, e);
+        throw e;
+      }
     }
 
     // Update metadata
@@ -98,43 +116,51 @@ export async function cacheAudio(url: string): Promise<string> {
   return task;
 }
 
-// Clean old cache files
+// Clean old cache files - FIXED: Handle missing files gracefully
 export async function cleanOldCache(maxAgeDays = 7, maxFiles = 50) {
-  await withLock(async () => {
-    if (metaCache === null) await initMetadata();
-    const now = Date.now();
-    const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
-    const entries = Object.entries(metaCache!);
+  try {
+    await withLock(async () => {
+      if (metaCache === null) await initMetadata();
+      const now = Date.now();
+      const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
+      const entries = Object.entries(metaCache!);
 
-    // Sort entries by timestamp (oldest first)
-    const sorted = entries.sort((a, b) => a[1].timestamp - b[1].timestamp);
-    const toDelete: Array<{ url: string; path: string }> = [];
-    let remainingCount = sorted.length;
+      // Sort entries by timestamp (oldest first)
+      const sorted = entries.sort((a, b) => a[1].timestamp - b[1].timestamp);
+      const toDelete: Array<{ url: string; path: string }> = [];
+      let remainingCount = sorted.length;
 
-    for (const [url, { path, timestamp }] of sorted) {
-      const shouldDelete =
-        now - timestamp > maxAgeMs || remainingCount > maxFiles;
+      for (const [url, { path, timestamp }] of sorted) {
+        const shouldDelete =
+          now - timestamp > maxAgeMs || remainingCount > maxFiles;
 
-      if (!shouldDelete) break;
+        if (!shouldDelete) break;
 
-      toDelete.push({ url, path });
-      remainingCount--;
-    }
-
-    for (const { url, path } of toDelete) {
-      try {
-        await FileSystem.deleteAsync(path, { idempotent: true });
-        delete metaCache![url];
-      } catch (e) {
-        console.warn(`Failed to delete ${path}:`, e);
+        toDelete.push({ url, path });
+        remainingCount--;
       }
-    }
 
-    await saveMetadata(metaCache!);
-  });
+      for (const { url, path } of toDelete) {
+        try {
+          // Check if file exists before deleting
+          const fileInfo = await FileSystem.getInfoAsync(path);
+          if (fileInfo.exists) {
+            await FileSystem.deleteAsync(path, { idempotent: true });
+          }
+          delete metaCache![url];
+        } catch (e) {
+          console.warn(`Failed to delete ${path}:`, e);
+        }
+      }
+
+      await saveMetadata(metaCache!);
+    });
+  } catch (e) {
+    console.warn("Cache cleanup failed:", e);
+  }
 }
 
-// Get cached audio list
+// Get cached audio list - FIXED: Initialize if needed
 export async function getCachedAudioList(): Promise<CachedAudioMeta> {
   if (metaCache === null) await initMetadata();
   return metaCache!;

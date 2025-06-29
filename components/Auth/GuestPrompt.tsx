@@ -150,46 +150,6 @@ export const GuestPrompt = ({
             {strings.signIn}
           </Text>
         </TouchableOpacity>
-
-        {/* Terms and Privacy */}
-
-        {/* <View style={{ flexDirection: isRTL ? "row-reverse" : "row" }}>
-          <TouchableOpacity>
-            <Text
-              style={{
-                textDecorationLine: "underline",
-                fontSize: 14,
-                fontFamily: "sans-arabic-regular",
-                color: "#222222",
-                marginHorizontal: 4,
-              }}
-            >
-              Terms of Service
-            </Text>
-          </TouchableOpacity>
-          <Text
-            style={{
-              fontSize: 14,
-              fontFamily: "sans-arabic-regular",
-              color: "#717171",
-            }}
-          >
-            •
-          </Text>
-          <TouchableOpacity>
-            <Text
-              style={{
-                textDecorationLine: "underline",
-                fontSize: 14,
-                fontFamily: "sans-arabic-regular",
-                color: "#222222",
-                marginHorizontal: 4,
-              }}
-            >
-              Privacy Policy
-            </Text>
-          </TouchableOpacity>
-        </View> */}
       </ScrollView>
     </SafeAreaView>
   );

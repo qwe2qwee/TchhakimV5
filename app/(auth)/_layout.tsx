@@ -1,9 +1,22 @@
 import { useAuthStore } from "@/stores/useAuthStore";
-import { Stack } from "expo-router";
-import React from "react";
+import { Stack, router } from "expo-router";
+import React, { useEffect } from "react";
 
 const AuthLayout = () => {
   const user = useAuthStore((state) => state.user);
+
+  // Redirect only non-guest authenticated users
+  useEffect(() => {
+    // Redirect only if user is logged in (non-guest)
+    if (user && !user.isGuest) {
+      router.replace("/(tabs)");
+    }
+  }, [user]);
+
+  // If we're redirecting non-guest users, don't render anything
+  if (user && !user.isGuest) {
+    return null;
+  }
 
   return (
     <>
@@ -17,5 +30,4 @@ const AuthLayout = () => {
   );
 };
 
-// Set displayName before export
 export default AuthLayout;

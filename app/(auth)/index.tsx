@@ -1,6 +1,7 @@
 import AuthSwitchButtons from "@/components/Auth/AuthSwitchButtons";
 import SignInForm from "@/components/Auth/SignInForm";
 import SignUpForm from "@/components/Auth/SignUpForm";
+import { useAuthStore } from "@/stores/useAuthStore";
 import React, { useState } from "react";
 import {
   Dimensions,
@@ -9,18 +10,20 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Text,
   TouchableWithoutFeedback,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { icons } from "../../constants";
 
-const { height, width } = Dimensions.get("window");
+const { height } = Dimensions.get("window");
 
 export default function AuthIndex() {
   const [activePage, setActivePage] = useState<"sign-in" | "sign-up">(
     "sign-in"
   );
+  const user = useAuthStore((state) => state.user);
 
   const handlePageSwitch = (page: "sign-in" | "sign-up") => {
     Keyboard.dismiss();
@@ -52,7 +55,7 @@ export default function AuthIndex() {
               showsVerticalScrollIndicator={false}
               bounces={true}
             >
-              {/* Logo Section - Optimized for mobile */}
+              {/* Logo Section */}
               <View
                 style={{
                   alignItems: "center",
@@ -92,7 +95,7 @@ export default function AuthIndex() {
                 />
               </View>
 
-              {/* Form Card - Mobile optimized */}
+              {/* Form Card */}
               <View
                 style={{
                   backgroundColor: "#fff",
@@ -111,6 +114,31 @@ export default function AuthIndex() {
               >
                 {activePage === "sign-in" ? <SignInForm /> : <SignUpForm />}
               </View>
+
+              {/* Guest notice banner */}
+              {user?.isGuest && (
+                <View
+                  style={{
+                    backgroundColor: "#e6f7ff",
+                    padding: 16,
+                    borderRadius: 12,
+                    marginTop: 20,
+                    borderWidth: 1,
+                    borderColor: "#91d5ff",
+                  }}
+                >
+                  <Text
+                    style={{
+                      textAlign: "center",
+                      color: "#0050b3",
+                      fontWeight: "500",
+                    }}
+                  >
+                    You're currently browsing as a guest. Sign up to access all
+                    features.
+                  </Text>
+                </View>
+              )}
 
               {/* Extra space for keyboard */}
               <View style={{ height: 100 }} />

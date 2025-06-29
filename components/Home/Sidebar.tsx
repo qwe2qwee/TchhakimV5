@@ -4,16 +4,10 @@ import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
+import { Image } from "expo-image";
 import { router } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Animated,
-  FlatList,
-  Image,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import { Animated, FlatList, Text, TouchableOpacity, View } from "react-native";
 import IsSideGuest from "./IsSideGuest";
 
 // Shape of messages used in the sidebar
@@ -51,106 +45,47 @@ export default function Sidebar() {
   const [messages, setMessages] = useState<SidebarMessage[]>([]);
   // Fetch unread messages for current user
   // 🟢 Supabase Realtime subscriptions (chat + product messages)
-  const senderCache = useRef(
-    new Map<string, { name: string; image: string }>()
-  ).current;
 
-  const fetchSenderInfo = async (senderId: string) => {
-    if (senderCache.has(senderId)) return senderCache.get(senderId);
+  const fetchSidebarMessages = async () => {
+    if (!user?.id) return;
+
     const { data, error } = await supabase
-      .from("users")
-      .select("full_name, profile_image")
-      .eq("user_id", senderId)
-      .single();
-    if (error || !data)
-      return { name: "مستخدم", image: "https://default-image.url" };
-    senderCache.set(senderId, {
-      name: data.full_name,
-      image: data.profile_image,
-    });
-    return { name: data.full_name, image: data.profile_image };
+      .from("uunread_sidebar_messages")
+      .select("*")
+      .order("time", { ascending: false });
+
+    if (error) {
+      console.error("Failed to fetch sidebar messages:", error);
+      return;
+    }
+
+    const allMsgs: SidebarMessage[] = [];
+
+    console.log(data);
+
+    for (const msg of data || []) {
+      allMsgs.push({
+        id: msg.id,
+        productId: msg.source_id,
+        message: msg.message,
+        time: formatRelativeTime(msg.time),
+        unread: !msg.is_read,
+        senderName: msg.sender_name ?? "مستخدم",
+        senderPhoto: msg.sender_image ?? "https://default-image.url",
+        sourceType: msg.is_product ? "product" : "chat",
+      });
+    }
+
+    setMessages(allMsgs);
   };
 
   useEffect(() => {
     if (!user?.id) return;
 
-    const channel = supabase.channel("sidebar_notifications");
-
-    channel
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-        },
-        async (payload) => {
-          const msg = payload.new;
-          if (msg.sender_id === user.id) return;
-
-          const sender = await fetchSenderInfo(msg.sender_id);
-          setMessages((prev) => {
-            const exists = prev.find(
-              (m) => m.sourceType === "chat" && m.productId === msg.chat_id
-            );
-            if (exists) return prev;
-
-            return [
-              {
-                id: msg.message_id,
-                productId: msg.chat_id,
-                message: msg.content,
-                time: formatRelativeTime(msg.sent_at),
-                unread: true,
-                senderName: sender?.name ?? "مستخدم",
-                senderPhoto: sender?.image ?? "https://default-image.url",
-                sourceType: "chat",
-              },
-              ...prev,
-            ];
-          });
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "product_thread_messages",
-        },
-        async (payload) => {
-          const msg = payload.new;
-          if (msg.sender_id === user.id) return;
-
-          const sender = await fetchSenderInfo(msg.sender_id);
-          setMessages((prev) => {
-            const exists = prev.find(
-              (m) => m.sourceType === "product" && m.productId === msg.thread_id
-            );
-            if (exists) return prev;
-
-            return [
-              {
-                id: msg.message_id,
-                productId: msg.thread_id,
-                message: msg.message,
-                time: formatRelativeTime(msg.created_at),
-                unread: true,
-                senderName: sender?.name ?? "مستخدم",
-                senderPhoto: sender?.image ?? "https://default-image.url",
-                sourceType: "product",
-              },
-              ...prev,
-            ];
-          });
-        }
-      )
-      .subscribe();
-
-    return () => {
-      channel.unsubscribe();
-    };
-  }, [user?.id]);
+    if (issidebarOpen) {
+      fetchSidebarMessages();
+    }
+  }, [user?.id, issidebarOpen]);
 
   // Animate sidebar when store state changes
   useEffect(() => {
@@ -247,8 +182,9 @@ export default function Sidebar() {
     >
       <View style={{ marginRight: 12 }}>
         <Image
-          source={{ uri: item.senderPhoto }}
           style={{ width: 48, height: 48, borderRadius: 24 }}
+          source={item.senderPhoto}
+          cachePolicy="memory-disk"
         />
         {item.unread && (
           <View

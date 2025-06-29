@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, Text, TouchableOpacity, View } from "react-native";
 import { GuestPrompt } from "../../components/Auth/GuestPrompt";
-import { getTotalViewsByUser, signOut } from "../../lib/supabase";
+import { getTotalViewsByUser } from "../../lib/supabase";
 import { useAuthStore } from "../../stores/useAuthStore";
 
 const Profile = () => {
@@ -13,6 +13,7 @@ const Profile = () => {
   const [veiws, setveiws] = useState(0);
   const router = useRouter();
   const zustandSignOut = useAuthStore((state) => state.signOut);
+  const loading = useAuthStore((state) => state.isLoading);
 
   useEffect(() => {
     if (!isGuest) {
@@ -22,14 +23,13 @@ const Profile = () => {
 
   const handleLogout = async () => {
     try {
-      await signOut();
-      zustandSignOut();
-      router.replace("/");
+      const result = await zustandSignOut();
+      if (result.success && !loading) {
+      }
     } catch (error) {
       Alert.alert("Logout failed", "Please try again.");
     }
   };
-
   if (isGuest) {
     return (
       <GuestPrompt

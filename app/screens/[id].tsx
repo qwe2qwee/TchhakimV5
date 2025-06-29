@@ -1,5 +1,5 @@
-import CardHome from "@/components/Home/CardHome";
 import BackButton from "@/components/Home/Details/Backbottun";
+import CardHome from "@/components/Home/Details/CardHome";
 import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
 import { categoryOptions, icons, uuidMap } from "@/constants";
 import { translationFilterPage } from "@/constants/lang";
@@ -260,6 +260,8 @@ const FilterPage = () => {
   const [currentOffset, setCurrentOffset] = useState(0);
   const ITEMS_PER_PAGE = 20;
 
+  const currentUserId = useMemo(() => user?.id, [user?.id]);
+
   // Load products function
   const loadProducts = useCallback(
     async (isRefresh: boolean = false, isLoadMore: boolean = false) => {
@@ -353,12 +355,13 @@ const FilterPage = () => {
     ({ item }: { item: ProductWithImages }) => (
       <View style={styles.productCardContainer}>
         <CardHome
+          key={item.product_id}
           item={item as any}
-          currentUserId={user?.id}
+          currentUserId={currentUserId}
           isGuest={isGuest}
           setModalVisible={() => setModalVisible(true)}
           setPhone={setPhone}
-          isOwnerProduct={item.user_id === user?.id}
+          isOwnerProduct={item.user_id === currentUserId}
         />
       </View>
     ),

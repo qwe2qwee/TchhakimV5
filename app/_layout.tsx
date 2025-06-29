@@ -1,11 +1,10 @@
 import { useColorScheme } from "@/hooks/useColorScheme";
 import { cleanOldCache } from "@/lib/services/audioCache";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { router, Stack, useSegments } from "expo-router";
 import React, { useCallback, useEffect } from "react";
 import { I18nManager } from "react-native";
 import "react-native-reanimated";
-import Toast from "react-native-toast-message";
 import LoadingScreen from "../components/Auth/LoadingScreen";
 import { useAuthStore } from "../stores/useAuthStore";
 
@@ -31,10 +30,13 @@ const configureRTL = () => {
   I18nManager.forceRTL(false);
 };
 
-function RootLayoutInner() {
-  const user = useAuthStore((state) => state.user);
+export default function RootLayout() {
+  const colorScheme = useColorScheme();
+  const [fontsLoaded, fontError] = useFonts(FONTS);
   const isAppFirstLoad = useAuthStore((state) => state.isAppFirstLoad);
   const initializeAuth = useAuthStore((state) => state.initializeAuth);
+  const user = useAuthStore((state) => state.user);
+  const segments = useSegments();
 
   // Memoized initialization
   const initApp = useCallback(async () => {
@@ -42,37 +44,66 @@ function RootLayoutInner() {
     await initializeAuth();
   }, [initializeAuth]);
 
+  // Initialize app once
   useEffect(() => {
     initApp();
   }, [initApp]);
 
-  if (isAppFirstLoad) {
-    return <LoadingScreen />;
-  }
-
-  return (
-    <Stack screenOptions={{ headerShown: false }}>
-      {!user ? <Stack.Screen name="(auth)" /> : <Stack.Screen name="(tabs)" />}
-    </Stack>
-  );
-}
-
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  const [fontsLoaded] = useFonts(FONTS);
-
+  // In your root component
   useEffect(() => {
     cleanOldCache(7, 50).catch(console.warn);
   }, []);
 
-  if (!fontsLoaded) {
-    return <LoadingScreen />;
+  // Route protection and redirection logic
+  useEffect(() => {
+    if (!fontsLoaded || isAppFirstLoad) return;
+
+    const inAuthGroup = segments[0] === "(auth)";
+    const inAppGroup = segments[0] === "(tabs)" || segments[0] === "screens";
+    const isRoot = (segments.length as number) === 0;
+
+    // Case 1: Unauthenticated user (null)
+    if (user === null) {
+      // Redirect to auth if trying to access app routes or root
+      if (inAppGroup || isRoot) {
+        router.replace("/(auth)");
+      }
+    }
+    // Case 2: Guest user (isGuest = true)
+    else if (user?.isGuest) {
+      // Redirect to tabs if at root
+      if (isRoot) {
+        router.replace("/(tabs)");
+      }
+    }
+    // Case 3: Authenticated user (isGuest = false)
+    else if (user && !user.isGuest) {
+      // Redirect to tabs if trying to access auth or root
+      if (inAuthGroup || isRoot) {
+        router.replace("/(tabs)");
+      }
+    }
+  }, [user, segments, fontsLoaded, isAppFirstLoad]);
+
+  // Handle font loading errors
+  if (fontError) {
+    console.error("Font loading error:", fontError);
   }
 
+  if (!fontsLoaded || isAppFirstLoad) {
+    return <LoadingScreen />;
+  }
   return (
     <>
-      <RootLayoutInner />
-      <Toast />
+      <Stack screenOptions={{ headerShown: false }}>
+        {/* فقط الضيوف يقدرون يشوفون (auth) */}
+        <Stack.Screen name="(auth)" />
+        {/* فقط المستخدمين الحقيقيين يشوفون (tabs) */}
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="screens" />
+        {/* تحويل فوري حسب الحالة */}
+        <Stack.Screen name="+not-found" />
+      </Stack>
     </>
   );
 }

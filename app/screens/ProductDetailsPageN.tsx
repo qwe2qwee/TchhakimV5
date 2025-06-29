@@ -33,6 +33,8 @@ export default function ProductDetailsPageN() {
     setCurrentProduct,
   } = useProductDetailsNStore();
 
+  console.log(productId);
+
   useEffect(() => {
     async function loadProduct() {
       useProductDetailsNStore.getState().setLoading(true);

@@ -56,7 +56,6 @@ const Chats = () => {
   const setChats = useChatListStore((state) => state.setChats);
 
   const prevUserIdRef = useRef<string | null>(null);
-  const realtimeSubRef = useRef<any>(null);
   const currentChatIdsRef = useRef<string[]>([]);
   const isScreenFocusedRef = useRef(true);
   const [page, setPage] = useState(1);
@@ -155,27 +154,34 @@ const Chats = () => {
     }
   }, [user, chats.length]);
 
+  // تحديث المحادثات في الخلفية
+  const refreshChatsInBackground = useCallback(async () => {
+    if (!user) return;
+    await fetchServerChats(true);
+  }, [user, fetchServerChats]);
+
+  // ✅ أهم التعديل داخل useFocusEffect
   useFocusEffect(
     useCallback(() => {
       isScreenFocusedRef.current = true;
-      setTimeout(() => {
-        refreshUnreadCounts();
-      }, 500);
+
+      // تحديث أولي عند فتح الشاشة
+      refreshChatsInBackground();
+
+      // ✅ تحديث كل دقيقة
+      const interval = setInterval(() => {
+        if (isScreenFocusedRef.current) {
+          refreshChatsInBackground();
+        }
+      }, 60000); // 60 ثانية
 
       return () => {
         isScreenFocusedRef.current = false;
-        // Close all swipeables when screen loses focus
+        clearInterval(interval);
         swipeableRefs.current.forEach((ref) => ref?.close());
       };
-    }, [refreshUnreadCounts])
+    }, [refreshChatsInBackground])
   );
-
-  useEffect(() => {
-    return () => {
-      realtimeSubRef.current?.unsubscribe();
-      realtimeSubRef.current = null;
-    };
-  }, []);
 
   useEffect(() => {
     if (!user || user.id === prevUserIdRef.current) return;
@@ -185,9 +191,6 @@ const Chats = () => {
 
   const handleChatPress = useCallback(
     (item: ChatSummary) => {
-      realtimeSubRef.current?.unsubscribe();
-      realtimeSubRef.current = null;
-
       if (item.unread_count > 0) {
         setChats((prev) =>
           prev.map((chat) =>
@@ -199,76 +202,6 @@ const Chats = () => {
     },
     [router]
   );
-
-  // تحديث المحادثات في الخلفية
-  const refreshChatsInBackground = useCallback(async () => {
-    if (!user) return;
-    await fetchServerChats(true);
-  }, [user, fetchServerChats]);
-
-  const handleRealtimeUpdate = useCallback(
-    (incomingMessage: {
-      chat_id: string;
-      content: string;
-      sent_at: string;
-      sender_id: string;
-    }) => {
-      setChats((prev) => {
-        const chatIndex = prev.findIndex(
-          (c) => c.chat_id === incomingMessage.chat_id
-        );
-
-        if (chatIndex > -1) {
-          const updated = [...prev];
-          const chatToUpdate = updated[chatIndex];
-          const unreadIncrement = isScreenFocusedRef.current ? 0 : 1;
-
-          updated[chatIndex] = {
-            ...chatToUpdate,
-            last_message: incomingMessage.content,
-            last_message_time: incomingMessage.sent_at,
-            unread_count: chatToUpdate.unread_count + unreadIncrement,
-          };
-
-          if (chatIndex > 0) {
-            const [movedChat] = updated.splice(chatIndex, 1);
-            return [movedChat, ...updated];
-          }
-          return updated;
-        } else {
-          setTimeout(() => refreshChatsInBackground(), 1000);
-        }
-        return prev;
-      });
-    },
-    [refreshChatsInBackground]
-  );
-
-  useEffect(() => {
-    if (!user || chats.length === 0) return;
-
-    const chatIds = chats.map((chat) => chat.chat_id);
-
-    if (
-      chatIds.length === currentChatIdsRef.current.length &&
-      chatIds.every((id) => currentChatIdsRef.current.includes(id))
-    ) {
-      return;
-    }
-
-    realtimeSubRef.current?.unsubscribe();
-    currentChatIdsRef.current = chatIds;
-
-    realtimeSubRef.current = ChatService.subscribeToUserChatsRealtime(
-      chatIds,
-      user.id,
-      handleRealtimeUpdate
-    );
-
-    return () => {
-      realtimeSubRef.current?.unsubscribe();
-    };
-  }, [user, chats, handleRealtimeUpdate]);
 
   // تحميل المزيد من المحادثات مع دعم التقسيم الصفحي
   const loadMoreChats = useCallback(async () => {
