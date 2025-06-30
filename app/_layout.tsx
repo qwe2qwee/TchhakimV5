@@ -1,4 +1,5 @@
 import { useColorScheme } from "@/hooks/useColorScheme";
+import { setupLastSeenTracking } from "@/lib/lastSeenTracker";
 import { cleanOldCache } from "@/lib/services/audioCache";
 import { useFonts } from "expo-font";
 import { router, Stack, useSegments } from "expo-router";
@@ -48,6 +49,12 @@ export default function RootLayout() {
   useEffect(() => {
     initApp();
   }, [initApp]);
+
+  useEffect(() => {
+    if (user?.id) {
+      setupLastSeenTracking().startTracking(user.id);
+    }
+  }, [user?.id]);
 
   // In your root component
   useEffect(() => {

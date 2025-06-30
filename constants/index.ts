@@ -1,5 +1,7 @@
 import { Language } from "@/types";
 import { Translations } from "@/types/product";
+import { useMemo } from "react";
+import { Dimensions } from "react-native";
 import icons from "./icons";
 
 export { icons };
@@ -1169,3 +1171,51 @@ export const MESSAGE_TYPE = {
 } as const;
 
 export type MessageType = (typeof MESSAGE_TYPE)[keyof typeof MESSAGE_TYPE];
+
+export const THEME = {
+  COLORS: {
+    primary: "#FF6E4E",
+    secondary: "#FF8A70",
+    accent: "#FFA692",
+    background: "#FAFAFA",
+    textDark: "#010035",
+    textLight: "#707070",
+    white: "#FFFFFF",
+    border: "#E0E0E0",
+  },
+  SPACING: {
+    xs: 2,
+    sm: 4,
+    md: 8,
+    lg: 12,
+    xl: 16,
+    xxl: 24,
+  },
+  FONT_SIZE: {
+    sm: 14,
+    md: 16,
+    lg: 18,
+    xl: 24,
+  },
+  BORDER_RADIUS: {
+    sm: 4,
+    md: 8,
+    lg: 12,
+    xl: 16,
+  },
+};
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+
+// Responsive dimension helpers (memoized)
+export const useResponsive = () => {
+  return useMemo(
+    () => ({
+      width: (percentage: number) => SCREEN_WIDTH * (percentage / 100),
+      height: (percentage: number) => SCREEN_HEIGHT * (percentage / 100),
+      fontSize: (size: number) =>
+        Math.min(SCREEN_WIDTH, SCREEN_HEIGHT) * (size / 375),
+    }),
+    []
+  );
+};

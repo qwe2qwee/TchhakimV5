@@ -6,8 +6,6 @@ import {
 } from "@/types";
 import { supabase } from "./supabase";
 
-// Supabase functions
-
 export class MessageService {
   // Create a new thread
 

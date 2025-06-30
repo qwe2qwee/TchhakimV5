@@ -1,4 +1,4 @@
-// تحسين أداء صفحة الدردشات
+// تحسين أداء صفحة الدردشات - نسخة محسنة
 import NotfoundPage from "@/components/ui/NotfoundPage";
 import { translationChats } from "@/constants/langs/ChatsLang";
 import { ChatService } from "@/lib/services/chat-service";
@@ -12,6 +12,7 @@ import {
   Alert,
   FlatList,
   Image,
+  InteractionManager,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -42,6 +43,130 @@ const formatChatTime = (dateString?: string) => {
   return date.toLocaleDateString([], { month: "short", day: "numeric" });
 };
 
+// مكون منفصل لعنصر المحادثة لتحسين الأداء
+const ChatListItem = React.memo(
+  ({
+    item,
+    onPress,
+    onDelete,
+    deleteText,
+    onSwipeableRef,
+    onSwipeableWillOpen,
+  }: {
+    item: ChatSummary;
+    onPress: (item: ChatSummary) => void;
+    onDelete: (chatId: string) => void;
+    deleteText: string;
+    onSwipeableRef: (chatId: string, ref: Swipeable | null) => void;
+    onSwipeableWillOpen: (chatId: string) => void;
+  }) => {
+    const renderRightActions = useCallback(
+      () => (
+        <RectButton
+          style={styles.deleteButton}
+          onPress={() => onDelete(item.chat_id)}
+        >
+          <Text style={styles.deleteButtonText}>{deleteText}</Text>
+        </RectButton>
+      ),
+      [item.chat_id, onDelete, deleteText]
+    );
+
+    const handleSwipeableRef = useCallback(
+      (ref: Swipeable | null) => {
+        onSwipeableRef(item.chat_id, ref);
+      },
+      [item.chat_id, onSwipeableRef]
+    );
+
+    const handleSwipeableWillOpen = useCallback(() => {
+      onSwipeableWillOpen(item.chat_id);
+    }, [item.chat_id, onSwipeableWillOpen]);
+
+    const handlePress = useCallback(() => {
+      onPress(item);
+    }, [item, onPress]);
+
+    return (
+      <Swipeable
+        ref={handleSwipeableRef}
+        friction={2}
+        rightThreshold={40}
+        renderRightActions={renderRightActions}
+        onSwipeableWillOpen={handleSwipeableWillOpen}
+      >
+        <TouchableOpacity
+          onPress={handlePress}
+          className="flex-row items-center p-4 border-b border-gray-100"
+          activeOpacity={0.7}
+        >
+          {item.other_profile_image ? (
+            <View className="w-12 h-12 rounded-full overflow-hidden mr-3">
+              <Image
+                source={{ uri: item.other_profile_image }}
+                style={{ width: "100%", height: "100%" }}
+                resizeMode="cover"
+                defaultSource={require("@/assets/icons/lprofile.png")}
+              />
+            </View>
+          ) : (
+            <View className="w-12 h-12 rounded-full bg-gray-300 justify-center items-center mr-3">
+              <Text className="text-lg font-bold text-gray-600">
+                {item.other_full_name?.charAt(0)?.toUpperCase() || "?"}
+              </Text>
+            </View>
+          )}
+          <View className="flex-1">
+            <Text
+              className="font-semibold text-base text-gray-900"
+              numberOfLines={1}
+            >
+              {item.other_full_name || "Unknown User"}
+            </Text>
+            <Text
+              className="text-sm mt-1 text-gray-500"
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {item.last_message || "No messages yet"}
+            </Text>
+          </View>
+          <View className="items-end">
+            <Text className="text-xs text-gray-400 mb-1">
+              {formatChatTime(item.last_message_time)}
+            </Text>
+            {item.unread_count > 0 && (
+              <View className="bg-red-500 rounded-full w-6 h-6 justify-center items-center">
+                <Text className="text-white text-xs font-medium">
+                  {Math.min(item.unread_count, 99)}
+                </Text>
+              </View>
+            )}
+          </View>
+        </TouchableOpacity>
+      </Swipeable>
+    );
+  }
+);
+
+ChatListItem.displayName = "ChatListItem";
+
+// مكون Skeleton للتحميل الأولي
+const ChatSkeleton = React.memo(() => (
+  <View className="flex-row items-center p-4 border-b border-gray-100">
+    <View className="w-12 h-12 rounded-full bg-gray-200 mr-3 animate-pulse" />
+    <View className="flex-1">
+      <View className="h-4 bg-gray-200 rounded w-3/4 mb-2 animate-pulse" />
+      <View className="h-3 bg-gray-200 rounded w-1/2 animate-pulse" />
+    </View>
+    <View className="items-end">
+      <View className="h-3 bg-gray-200 rounded w-12 mb-1 animate-pulse" />
+    </View>
+  </View>
+));
+
+ChatSkeleton.displayName = "ChatSkeleton";
+
 const Chats = () => {
   const user = useAuthStore((state) => state.user);
   const isGuest = !user || user.isGuest;
@@ -56,21 +181,48 @@ const Chats = () => {
   const setChats = useChatListStore((state) => state.setChats);
 
   const prevUserIdRef = useRef<string | null>(null);
-  const currentChatIdsRef = useRef<string[]>([]);
   const isScreenFocusedRef = useRef(true);
+  const lastRefreshRef = useRef(0);
+  const onEndReachedCalledDuringMomentum = useRef(false);
+
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 20;
   const [hasMore, setHasMore] = useState(true);
   const swipeableRefs = useRef<Map<string, Swipeable | null>>(new Map());
 
+  // تحسين keyExtractor
+  const keyExtractor = useCallback((item: ChatSummary) => item.chat_id, []);
+
+  // تحسين getItemLayout
+  const getItemLayout = useCallback(
+    (data: any, index: number) => ({
+      length: 76,
+      offset: 76 * index,
+      index,
+    }),
+    []
+  );
+
   // Close all swipeable items except current
-  const closeOtherSwipeables = (currentChatId: string) => {
+  const closeOtherSwipeables = useCallback((currentChatId: string) => {
     swipeableRefs.current.forEach((ref, chatId) => {
       if (ref && chatId !== currentChatId) {
         ref.close();
       }
     });
-  };
+  }, []);
+
+  // تحسين إدارة Swipeable refs
+  const handleSwipeableRef = useCallback(
+    (chatId: string, ref: Swipeable | null) => {
+      if (ref) {
+        swipeableRefs.current.set(chatId, ref);
+      } else {
+        swipeableRefs.current.delete(chatId);
+      }
+    },
+    []
+  );
 
   // تحميل المحادثات المخبأة أولاً
   const loadCachedChatsFirst = useCallback(async () => {
@@ -93,12 +245,19 @@ const Chats = () => {
       console.error("❌ Failed to load cached chats:", error);
       setInitialLoading(false);
     }
-  }, [user]);
+  }, [user, setChats]);
 
-  // جلب أحدث البيانات من الخادم
+  // جلب أحدث البيانات من الخادم مع تحسين التوقيت
   const fetchServerChats = useCallback(
     async (forceRefresh = true) => {
       if (!user) return;
+
+      // تجنب الطلبات المتكررة
+      const now = Date.now();
+      if (!forceRefresh && now - lastRefreshRef.current < 30000) {
+        return; // أقل من 30 ثانية من آخر طلب
+      }
+      lastRefreshRef.current = now;
 
       try {
         setRefreshing(true);
@@ -122,7 +281,7 @@ const Chats = () => {
         setRefreshing(false);
       }
     },
-    [user]
+    [user, setChats]
   );
 
   // التهيئة الأولية للمحادثات
@@ -132,9 +291,9 @@ const Chats = () => {
     await loadCachedChatsFirst();
 
     // جلب البيانات الحديثة من الخادم في الخلفية
-    setTimeout(() => {
+    InteractionManager.runAfterInteractions(() => {
       fetchServerChats();
-    }, 100);
+    });
   }, [user, loadCachedChatsFirst, fetchServerChats]);
 
   // تحديث عدد الرسائل غير المقروءة
@@ -152,15 +311,15 @@ const Chats = () => {
     } catch (error) {
       console.error("Failed to refresh unread counts:", error);
     }
-  }, [user, chats.length]);
+  }, [user, chats.length, setChats]);
 
-  // تحديث المحادثات في الخلفية
+  // تحديث المحادثات في الخلفية مع تحسين التوقيت
   const refreshChatsInBackground = useCallback(async () => {
     if (!user) return;
-    await fetchServerChats(true);
+    await fetchServerChats(false); // استخدام التحقق من التوقيت
   }, [user, fetchServerChats]);
 
-  // ✅ أهم التعديل داخل useFocusEffect
+  // تحسين useFocusEffect
   useFocusEffect(
     useCallback(() => {
       isScreenFocusedRef.current = true;
@@ -168,12 +327,12 @@ const Chats = () => {
       // تحديث أولي عند فتح الشاشة
       refreshChatsInBackground();
 
-      // ✅ تحديث كل دقيقة
+      // تحديث كل دقيقة مع تحسين
       const interval = setInterval(() => {
         if (isScreenFocusedRef.current) {
           refreshChatsInBackground();
         }
-      }, 60000); // 60 ثانية
+      }, 60000);
 
       return () => {
         isScreenFocusedRef.current = false;
@@ -200,10 +359,10 @@ const Chats = () => {
       }
       router.push(`/screens/ChatRoom/${item.chat_id}`);
     },
-    [router]
+    [router, setChats]
   );
 
-  // تحميل المزيد من المحادثات مع دعم التقسيم الصفحي
+  // تحسين تحميل المزيد من المحادثات
   const loadMoreChats = useCallback(async () => {
     if (!user || loading || !hasMore) return;
 
@@ -229,7 +388,19 @@ const Chats = () => {
     } finally {
       setLoading(false);
     }
-  }, [user, page, hasMore, loading]);
+  }, [user, page, hasMore, loading, setChats]);
+
+  // تحسين handleEndReached لتجنب التكرار
+  const handleEndReached = useCallback(() => {
+    if (!onEndReachedCalledDuringMomentum.current) {
+      loadMoreChats();
+      onEndReachedCalledDuringMomentum.current = true;
+    }
+  }, [loadMoreChats]);
+
+  const handleMomentumScrollBegin = useCallback(() => {
+    onEndReachedCalledDuringMomentum.current = false;
+  }, []);
 
   // حذف محادثة
   const handleDeleteChat = useCallback(
@@ -250,109 +421,40 @@ const Chats = () => {
         refreshChatsInBackground();
       }
     },
-    [user]
+    [user, setChats, refreshChatsInBackground]
   );
 
-  // Render swipeable delete button
-  const renderRightActions = (chatId: string) => (
-    <RectButton
-      style={styles.deleteButton}
-      onPress={() => handleDeleteChat(chatId)}
-    >
-      <Text style={styles.deleteButtonText}>{t.delete || "Delete"}</Text>
-    </RectButton>
+  // تحسين renderItem
+  const renderItem = useCallback(
+    ({ item }: { item: ChatSummary }) => (
+      <ChatListItem
+        item={item}
+        onPress={handleChatPress}
+        onDelete={handleDeleteChat}
+        deleteText={t.delete || "Delete"}
+        onSwipeableRef={handleSwipeableRef}
+        onSwipeableWillOpen={closeOtherSwipeables}
+      />
+    ),
+    [
+      handleChatPress,
+      handleDeleteChat,
+      t.delete,
+      handleSwipeableRef,
+      closeOtherSwipeables,
+    ]
   );
 
-  const ChatListItem = React.memo(({ item }: { item: ChatSummary }) => (
-    <Swipeable
-      ref={(ref) => {
-        if (ref) {
-          swipeableRefs.current.set(item.chat_id, ref);
-        } else {
-          swipeableRefs.current.delete(item.chat_id);
-        }
-      }}
-      friction={2}
-      rightThreshold={40}
-      renderRightActions={() => renderRightActions(item.chat_id)}
-      onSwipeableWillOpen={() => closeOtherSwipeables(item.chat_id)}
-    >
-      <TouchableOpacity
-        onPress={() => handleChatPress(item)}
-        className="flex-row items-center p-4 border-b border-gray-100"
-        activeOpacity={0.7}
-      >
-        {item.other_profile_image ? (
-          <View className="w-12 h-12 rounded-full overflow-hidden mr-3">
-            <Image
-              source={{ uri: item.other_profile_image }}
-              style={{ width: "100%", height: "100%" }}
-              resizeMode="cover"
-              defaultSource={require("@/assets/icons/lprofile.png")}
-            />
-          </View>
-        ) : (
-          <View className="w-12 h-12 rounded-full bg-gray-300 justify-center items-center mr-3">
-            <Text className="text-lg font-bold text-gray-600">
-              {item.other_full_name?.charAt(0)?.toUpperCase() || "?"}
-            </Text>
-          </View>
-        )}
-        <View className="flex-1">
-          <Text
-            className="font-semibold text-base text-gray-900"
-            numberOfLines={1}
-          >
-            {item.other_full_name || "Unknown User"}
-          </Text>
-          <Text
-            className="text-sm mt-1 text-gray-500"
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {item.last_message || "No messages yet"}
-          </Text>
-        </View>
-        <View className="items-end">
-          <Text className="text-xs text-gray-400 mb-1">
-            {formatChatTime(item.last_message_time)}
-          </Text>
-          {item.unread_count > 0 && (
-            <View className="bg-red-500 rounded-full w-6 h-6 justify-center items-center">
-              <Text className="text-white text-xs font-medium">
-                {Math.min(item.unread_count, 99)}
-              </Text>
-            </View>
-          )}
-        </View>
-      </TouchableOpacity>
-    </Swipeable>
-  ));
-
-  // تحسين شاشة التحميل الأولي
+  // تحسين شاشة التحميل الأولي مع Skeleton
   if (initialLoading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: "#FAFAFA" }}>
-        <View
-          style={{
-            flex: 1,
-            justifyContent: "center",
-            alignItems: "center",
-            padding: 20,
-          }}
-        >
-          <ActivityIndicator size="large" color="#3b82f6" />
-          <Text
-            style={{
-              marginTop: 12,
-              fontSize: 16,
-              color: "#6b7280",
-              textAlign: "center",
-            }}
-          >
-            {lang === "ar" ? "جاري تحميل المحادثات..." : "Loading chats..."}
-          </Text>
-        </View>
+      <SafeAreaView style={{ flex: 1, backgroundColor: "#ffffff" }}>
+        <FlatList
+          data={Array(8).fill(null)}
+          keyExtractor={(_, index) => `skeleton-${index}`}
+          renderItem={() => <ChatSkeleton />}
+          showsVerticalScrollIndicator={false}
+        />
       </SafeAreaView>
     );
   }
@@ -370,25 +472,24 @@ const Chats = () => {
       <SafeAreaView style={{ flex: 1, backgroundColor: "#ffffff" }}>
         <FlatList
           data={chats}
-          keyExtractor={(item) => item.chat_id}
-          renderItem={({ item }) => <ChatListItem item={item} />}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          getItemLayout={getItemLayout}
           initialNumToRender={10}
           maxToRenderPerBatch={5}
           windowSize={10}
           removeClippedSubviews={true}
-          getItemLayout={(_, index) => ({
-            length: 76,
-            offset: 76 * index,
-            index,
-          })}
           refreshing={refreshing}
           onRefresh={refreshChatsInBackground}
-          onEndReached={loadMoreChats}
+          onEndReached={handleEndReached}
           onEndReachedThreshold={0.2}
+          onMomentumScrollBegin={handleMomentumScrollBegin}
           showsVerticalScrollIndicator={false}
           ListFooterComponent={
             loading ? (
-              <ActivityIndicator size="small" color="#3b82f6" />
+              <View style={{ padding: 16 }}>
+                <ActivityIndicator size="small" color="#3b82f6" />
+              </View>
             ) : !hasMore && chats.length > 0 ? (
               <Text className="text-center py-4 text-gray-500">
                 {lang === "ar" ? "تم عرض جميع المحادثات" : "All chats loaded"}

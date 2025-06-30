@@ -3,7 +3,6 @@ import { CustomCancelModal } from "@/components/Create/CustomCancelModal";
 import CustomPickerV2 from "@/components/Create/CustomPickerV2";
 import PhotoPicker from "@/components/Create/PhotoPicker";
 import ProductForm from "@/components/Create/ProductForm";
-import { ProductBuyModal } from "@/components/Create/SmartBuyModal";
 import SafeAreaScrollView from "@/components/ui/SafeAreaScrollView";
 import { categoryOptions, chadCities } from "@/constants";
 import {
@@ -12,12 +11,19 @@ import {
   validationTranslations,
 } from "@/constants/langs/CreateLang";
 import { deleteAllFromE2 } from "@/lib/idriveE2Simple";
-import { createProduct, getCurrentUser } from "@/lib/supabase";
-import { useProductModal } from "@/stores/modalStore";
+import { getCurrentUser } from "@/lib/supabaseAPIS/Auth";
+import { createProduct } from "@/lib/supabaseAPIS/Products";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useCreateProductStore } from "@/stores/useCreatePorduct";
 import { ProductData } from "@/types";
-import React, { useEffect } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   ActivityIndicator,
@@ -35,11 +41,26 @@ const getTranslations = (lang: string) => {
   );
 };
 
-const Create = () => {
+interface ProductPayload {
+  title: string;
+  description: string;
+  price: number;
+  is_negotiable: boolean;
+  condition: "new";
+  main_category_id: string;
+  sub_category_id?: string;
+  sub_sub_category_id?: string;
+  location: string;
+  images: string[];
+  tag_ids: string[];
+}
+
+const Create = ({ navigation }: any) => {
   const lang = useAuthStore((state) => state.lang);
   const user = useAuthStore((state) => state.user);
   const isGuest = !user || user.isGuest;
 
+  // Use the enhanced store with image methods
   const {
     name,
     description,
@@ -53,368 +74,345 @@ const Create = () => {
     category3,
     setField,
     reset,
+    handlePhotosChange,
+    addDescriptionPhoto,
+    removeDescriptionPhoto,
+    getAllPhotos,
+    clearAllImages,
   } = useCreateProductStore();
 
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [isDeletingImages, setIsDeletingImages] = React.useState(false);
-  const [isDirty, setIsDirty] = React.useState(false);
-  const [showCancelModal, setShowCancelModal] = React.useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isDeletingImages, setIsDeletingImages] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
 
   // Track initial images to know what to delete on cancel
-  const [initialImages, setInitialImages] = React.useState<{
+  const [initialImages, setInitialImages] = useState<{
     mainPhoto: string;
     descriptionPhotos: string[];
   }>({ mainPhoto: "", descriptionPhotos: [] });
 
-  const { trackProductView, trackCartAction, trackWishlistAction } =
-    useProductModal();
+  const translations = useMemo(() => getTranslations(lang), [lang]);
+  const validationTrans = useMemo(
+    () =>
+      validationTranslations[lang as keyof typeof validationTranslations] ||
+      validationTranslations.en,
+    [lang]
+  );
 
+  const photoPickerRef = useRef<any>(null);
+
+  // Enhanced dirty state tracking - includes all relevant fields
   useEffect(() => {
-    // Track product view when screen loads
-    trackProductView("create");
-    // Simulate loading product data
-  }, []);
+    setIsDirty(
+      !!(
+        name ||
+        description ||
+        price ||
+        mainPhoto ||
+        city ||
+        category1 ||
+        category2 ||
+        descriptionPhotos.length
+      )
+    );
+  }, [
+    name,
+    description,
+    price,
+    mainPhoto,
+    city,
+    category1,
+    category2,
+    descriptionPhotos,
+  ]);
 
-  const translations = getTranslations(lang);
-  const validationTrans =
-    validationTranslations[lang as keyof typeof validationTranslations] ||
-    validationTranslations.en;
-  const photoPickerRef = React.useRef<any>(null);
+  // Use useFocusEffect instead of useEffect for better navigation handling
+  useFocusEffect(
+    useCallback(() => {
+      setInitialImages({
+        mainPhoto,
+        descriptionPhotos: [...descriptionPhotos],
+      });
+    }, [mainPhoto, descriptionPhotos])
+  );
 
-  // Track if form has been modified
-  React.useEffect(() => {
-    const hasData =
-      name || description || price || mainPhoto || city || category1;
-    setIsDirty(!!hasData);
-  }, [name, description, price, mainPhoto, city, category1]);
+  // Memoized category options
+  const category2Options = useMemo(() => {
+    return category1 ? categoryOptions.category2[category1] || [] : [];
+  }, [category1]);
 
-  // Set initial images when component mounts
-  React.useEffect(() => {
-    setInitialImages({
-      mainPhoto: mainPhoto,
-      descriptionPhotos: [...descriptionPhotos],
-    });
-  }, []); // Only run on mount
+  const category3Options = useMemo(() => {
+    return category2 ? categoryOptions.category3[category2] || [] : [];
+  }, [category2]);
 
-  // Get category 2 options based on selected category 1
-  const getCategory2Options = () => {
-    if (!category1) return [];
-    return categoryOptions.category2[category1] || [];
-  };
-
-  // Get category 3 options based on selected category 2
-  const getCategory3Options = () => {
-    if (!category2) return [];
-    return categoryOptions.category3[category2] || [];
-  };
+  // Memoized photo data to avoid unnecessary re-renders
+  const allPhotos = useMemo(
+    () => getAllPhotos(),
+    [getAllPhotos, mainPhoto, descriptionPhotos]
+  );
 
   // Validation function - stops at first error
-  const validateRequiredFields = () => {
-    if (!name?.trim()) {
-      return validationTrans.productName;
-    }
-    if (!description?.trim()) {
-      return validationTrans.description;
-    }
-    if (!price || isNaN(parseFloat(price)) || parseFloat(price) <= 0) {
+  const validateRequiredFields = useCallback(() => {
+    if (!name?.trim()) return validationTrans.productName;
+    if (!description?.trim()) return validationTrans.description;
+    if (!price || isNaN(parseFloat(price)) || parseFloat(price) <= 0)
       return validationTrans.price;
-    }
-    if (!mainPhoto) {
-      return validationTrans.mainPhoto;
-    }
-    if (!city) {
-      return validationTrans.city;
-    }
-    if (!category1) {
-      return validationTrans.mainCategory;
-    }
-
+    if (!mainPhoto) return validationTrans.mainPhoto;
+    if (!city) return validationTrans.city;
+    if (!category1) return validationTrans.mainCategory;
     return null; // All fields are valid
-  };
+  }, [name, description, price, mainPhoto, city, category1, validationTrans]);
 
-  const deleteUploadedImages = async () => {
+  // Helper function to build product payload
+  const buildProductPayload = useCallback(
+    (): ProductPayload => ({
+      title: name.trim(),
+      description: description.trim(),
+      price: parseFloat(price),
+      is_negotiable: false,
+      condition: "new" as const,
+      main_category_id: category1 as string,
+      sub_category_id: category2 ? (category2 as string) : undefined,
+      sub_sub_category_id: category3 ? (category3 as string) : undefined,
+      location: city as string,
+      images: allPhotos,
+      tag_ids: [],
+    }),
+    [name, description, price, category1, category2, category3, city, allPhotos]
+  );
+
+  // Optimized image deletion with Set for O(1) lookups
+  const deleteUploadedImages = useCallback(async () => {
+    const initialSet = new Set(initialImages.descriptionPhotos);
     const imagesToDelete: string[] = [];
 
-    // Check main photo
     if (mainPhoto && mainPhoto !== initialImages.mainPhoto) {
       imagesToDelete.push(mainPhoto);
     }
 
-    // Check description photos
-    descriptionPhotos.forEach((photo) => {
-      if (!initialImages.descriptionPhotos.includes(photo)) {
+    for (const photo of descriptionPhotos) {
+      if (!initialSet.has(photo)) {
         imagesToDelete.push(photo);
       }
-    });
+    }
 
-    // Delete all images at once using batch delete
     if (imagesToDelete.length > 0) {
       setIsDeletingImages(true);
       try {
-        const result = await deleteAllFromE2(imagesToDelete);
-        console.log(`Successfully deleted ${result.deleted.length} images`);
-
-        if (result.failed.length > 0) {
-          console.warn(
-            `Failed to delete ${result.failed.length} images:`,
-            result.failed
-          );
-        }
+        await deleteAllFromE2(imagesToDelete);
       } catch (error) {
         console.error("Error deleting images:", error);
       } finally {
         setIsDeletingImages(false);
       }
     }
-  };
+  }, [mainPhoto, descriptionPhotos, initialImages]);
 
-  // Handle photo changes from PhotoPicker
-  const handlePhotosChange = (photoInfo: {
-    mainPhoto: string;
-    descriptionPhotos: string[];
-    totalPhotos: number;
-    hasMainPhoto: boolean;
-    allPhotos: string[];
-    isComplete: boolean;
-  }) => {
-    // Track wishlist action - this may trigger the modal
-    trackWishlistAction(isDirty ? "create" : "edit");
-
-    setField("mainPhoto", photoInfo.mainPhoto);
-    setField("descriptionPhotos", photoInfo.descriptionPhotos);
-  };
-
-  const handleSaveProduct = async (formData?: ProductData) => {
-    // Validate required fields - stops at first error
-    const missingField = validateRequiredFields();
-
-    if (missingField) {
-      Toast.show({
-        type: "error",
-        text1: validationTrans.validationError,
-        text2: `${validationTrans.pleaseFillIn}: ${missingField}`,
-        visibilityTime: 4000,
-      });
-      return;
-    }
-
-    try {
-      setIsLoading(true);
-
-      // Get current authenticated user
-      const { user, error: userError } = await getCurrentUser();
-
-      if (userError || !user) {
-        Toast.show({
-          type: "error",
-          text1: translations.error || "Error",
-          text2:
-            translations.pleaseLoginFirst ||
-            "Please login first to create a product",
-          visibilityTime: 4000,
-        });
-        return;
-      }
-
-      const completeProductData = {
-        ...formData,
-        name: name.trim(),
-        description: description.trim(),
-        price: parseFloat(price),
-        mainPhoto,
-        descriptionPhotos,
-        allPhotos: [mainPhoto, ...descriptionPhotos],
-        city,
-        category1,
-        category2,
-        category3,
-      };
-
-      // Prepare product data for Supabase
-      const productPayload = {
-        title: completeProductData.name,
-        description: completeProductData.description,
-        price: completeProductData.price,
-        is_negotiable: false, // Add this field to your form if not present
-        condition: "new", // Use one of: "new" | "like_new" | "good" | "fair" | "poor"
-        main_category_id: completeProductData.category1 as string, // Ensure it's a string
-        sub_category_id: completeProductData.category2
-          ? (completeProductData.category2 as string)
-          : undefined,
-        sub_sub_category_id: completeProductData.category3
-          ? (completeProductData.category3 as string)
-          : undefined,
-        location: completeProductData.city as string,
-        images: completeProductData.allPhotos.filter(
-          (photo) => photo && photo.trim() !== ""
-        ), // Filter out empty photos
-        tag_ids: [], // Add tags if you have them in your form
-      };
-
-      // Validate required IDs
-      if (!productPayload.main_category_id) {
+  const handleSaveProduct = useCallback(
+    async (formData?: ProductData) => {
+      const missingField = validateRequiredFields();
+      if (missingField) {
         Toast.show({
           type: "error",
           text1: validationTrans.validationError,
-          text2:
-            translations.pleaseSelectCategory ||
-            "Please select a main category",
+          text2: `${validationTrans.pleaseFillIn}: ${missingField}`,
           visibilityTime: 4000,
         });
         return;
       }
 
-      // Create the product in Supabase
-      const { product, error: createError } = await createProduct(
-        user.id,
-        productPayload
-      );
+      try {
+        setIsLoading(true);
+        const { user: currentUser, error: userError } = await getCurrentUser();
 
-      if (createError) {
-        console.error("Error creating product:", createError);
+        if (userError || !currentUser) {
+          Toast.show({
+            type: "error",
+            text1: translations.error || "Error",
+            text2:
+              translations.pleaseLoginFirst ||
+              "Please login first to create a product",
+            visibilityTime: 4000,
+          });
+          return;
+        }
 
-        // Handle specific error cases
+        const productPayload = buildProductPayload();
+
+        if (!productPayload.main_category_id) {
+          Toast.show({
+            type: "error",
+            text1: validationTrans.validationError,
+            text2:
+              translations.pleaseSelectCategory ||
+              "Please select a main category",
+            visibilityTime: 4000,
+          });
+          return;
+        }
+
+        const { product, error: createError } = await createProduct(
+          currentUser.id,
+          productPayload
+        );
+
+        if (createError) {
+          let errorMessage =
+            translations.failedToSaveProduct ||
+            "Failed to save product. Please try again.";
+          if (createError.code === "23503") {
+            errorMessage =
+              translations.invalidCategorySelected ||
+              "Invalid category selected. Please choose a valid category.";
+          } else if (createError.code === "23514") {
+            errorMessage =
+              translations.invalidProductData ||
+              "Invalid product data. Please check your inputs.";
+          }
+
+          Toast.show({
+            type: "error",
+            text1: translations.error || "Error",
+            text2: errorMessage,
+            visibilityTime: 4000,
+          });
+          return;
+        }
+
+        if (!product) {
+          Toast.show({
+            type: "error",
+            text1: translations.error || "Error",
+            text2:
+              translations.failedToSaveProduct ||
+              "Failed to save product. Please try again.",
+            visibilityTime: 4000,
+          });
+          return;
+        }
+
+        // Success handling with navigation option
+        Alert.alert(
+          translations.success || "Success",
+          translations.productSavedSuccessfully ||
+            "Product saved successfully!",
+          [
+            {
+              text: translations.viewProduct || "View Product",
+              onPress: () =>
+                navigation?.navigate("ProductDetails", {
+                  id: product.product_id,
+                }),
+            },
+            {
+              text: translations.ok || "OK",
+              style: "default",
+            },
+          ]
+        );
+
+        reset();
+        setInitialImages({ mainPhoto: "", descriptionPhotos: [] });
+        setIsDirty(false);
+      } catch (error) {
         let errorMessage =
           translations.failedToSaveProduct ||
           "Failed to save product. Please try again.";
-
-        if (createError.code === "23503") {
-          // Foreign key constraint error
+        if (error instanceof Error && error.message.includes("network")) {
           errorMessage =
-            translations.invalidCategorySelected ||
-            "Invalid category selected. Please choose a valid category.";
-        } else if (createError.code === "23514") {
-          // Check constraint error (like negative price)
-          errorMessage =
-            translations.invalidProductData ||
-            "Invalid product data. Please check your inputs.";
+            translations.networkError ||
+            "Network error. Please check your connection and try again.";
         }
-
-        Toast.show({
-          type: "error",
-          text1: translations.error || "Error",
-          text2: errorMessage,
-          visibilityTime: 4000,
-        });
-        return;
+        Alert.alert(translations.error || "Error", errorMessage, [
+          { text: translations.ok || "OK" },
+        ]);
+      } finally {
+        setIsLoading(false);
       }
+    },
+    [
+      validateRequiredFields,
+      validationTrans,
+      translations,
+      buildProductPayload,
+      reset,
+      navigation,
+    ]
+  );
 
-      if (!product) {
-        Toast.show({
-          type: "error",
-          text1: translations.error || "Error",
-          text2:
-            translations.failedToSaveProduct ||
-            "Failed to save product. Please try again.",
-          visibilityTime: 4000,
-        });
-        return;
-      }
-
-      console.log("Product created successfully:", product);
-
-      Toast.show({
-        type: "success",
-        text1:
-          translations.productSavedSuccessfully ||
-          "Product saved successfully!",
-        text2:
-          translations.productCreatedWithId ||
-          `Product created with ID: ${product.product_id}`,
-        visibilityTime: 3000,
-      });
-
-      // Track cart action - this may trigger the modal
-      trackCartAction("add", completeProductData.name);
-
-      // Reset form and update initial images to current state
-      reset();
-      setInitialImages({
-        mainPhoto: "",
-        descriptionPhotos: [],
-      });
-      setIsDirty(false);
-
-      // Optional: Navigate to product details or products list
-      // navigation.navigate('ProductDetails', { productId: product.product_id });
-      // or
-      // navigation.navigate('MyProducts');
-    } catch (error) {
-      console.error("Error saving product:", error);
-
-      let errorMessage =
-        translations.failedToSaveProduct ||
-        "Failed to save product. Please try again.";
-
-      // Handle network errors
-      if (
-        typeof error === "object" &&
-        error !== null &&
-        "message" in error &&
-        typeof (error as any).message === "string" &&
-        ((error as any).message.includes("network") ||
-          (error as any).message.includes("fetch"))
-      ) {
-        errorMessage =
-          translations.networkError ||
-          "Network error. Please check your connection and try again.";
-      }
-
-      Alert.alert(translations.error || "Error", errorMessage, [
-        { text: translations.ok || "OK" },
-      ]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleCancel = () => {
-    trackCartAction("add", "unsaved product");
-
+  // Enhanced cancel handling with better UX
+  const handleCancel = useCallback(() => {
     if (!isDirty) {
-      // No changes made, just go back
       reset();
-      return;
-    }
-
-    // Track cart action
-    trackCartAction("remove", name || "unsaved product");
-
-    // Show custom modal instead of Alert
-    setShowCancelModal(true);
-  };
-
-  const handleConfirmCancel = async () => {
-    setShowCancelModal(false);
-    setIsDeletingImages(true);
-
-    try {
-      // Delete uploaded images before resetting
-      await deleteUploadedImages();
       Toast.show({
         type: "info",
-        text1: "Cancelled successfully!",
-        text2: "All changes have been discarded.",
+        text1: translations.cancelled || "Cancelled",
+        text2: translations.noChangesMade || "No changes were made.",
+        visibilityTime: 2000,
       });
-      // Reset form state
+      return;
+    }
+    setShowCancelModal(true);
+  }, [isDirty, reset, translations]);
+
+  const handleConfirmCancel = useCallback(async () => {
+    setShowCancelModal(false);
+    setIsDeletingImages(true);
+    try {
+      await deleteUploadedImages();
       reset();
       setIsDirty(false);
+      Toast.show({
+        type: "success",
+        text1: translations.cancelled || "Cancelled",
+        text2:
+          translations.changesDiscarded || "All changes have been discarded.",
+        visibilityTime: 2000,
+      });
     } catch (error) {
       console.error("Error during cancel:", error);
     } finally {
       setIsDeletingImages(false);
     }
-  };
-  const handlePurchaseAction = () => {
-    // Handle when user clicks purchase from modal
-    console.log("User clicked purchase from modal");
-    // You could navigate to checkout, open payment, etc.
-  };
+  }, [deleteUploadedImages, reset, translations]);
 
-  // Simple field change handler
-  const handleFieldChange = (fieldName: string, value: any) => {
-    setField(fieldName as any, value);
-  };
+  const handleFieldChange = useCallback(
+    (fieldName: string, value: any) => {
+      setField(fieldName as any, value);
+    },
+    [setField]
+  );
+
+  const handleManualPhotoAdd = useCallback(
+    (imageUrl: string) => {
+      addDescriptionPhoto(imageUrl);
+    },
+    [addDescriptionPhoto]
+  );
+
+  const handleManualPhotoRemove = useCallback(
+    (index: number) => {
+      removeDescriptionPhoto(index);
+    },
+    [removeDescriptionPhoto]
+  );
+
+  const handleClearAllPhotos = useCallback(() => {
+    Alert.alert(
+      translations.confirmClear || "Clear All Photos",
+      translations.confirmClearMessage ||
+        "Are you sure you want to remove all additional photos?",
+      [
+        { text: translations.cancel || "Cancel", style: "cancel" },
+        {
+          text: translations.clear || "Clear",
+          onPress: clearAllImages,
+          style: "destructive",
+        },
+      ]
+    );
+  }, [clearAllImages, translations]);
 
   if (isGuest) {
     return (
@@ -447,6 +445,20 @@ const Create = () => {
         />
       </View>
 
+      {/* Enhanced Manual Image Management Section */}
+      {descriptionPhotos.length > 0 && (
+        <View className="mb-4 p-4 bg-gray-50 rounded-lg">
+          <TouchableOpacity
+            className="mt-2 py-2 px-4 bg-red-100 rounded-lg"
+            onPress={handleClearAllPhotos}
+          >
+            <Text className="text-red-600 text-center font-medium">
+              {lang === "ar" ? "مسح جميع الصور" : "Clear All Photos"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Product Form */}
       <ProductForm
         language={lang as "ar" | "en" | "fr"}
@@ -455,7 +467,7 @@ const Create = () => {
         saveButtonColor="#10B981"
         showClearButton={true}
         showCancelButton={false}
-        disabled={isLoading}
+        disabled={isLoading || isDeletingImages || isUploadingImage}
         onFieldChange={handleFieldChange}
         onSave={handleSaveProduct}
         onCancel={handleCancel}
@@ -481,11 +493,7 @@ const Create = () => {
             label={formLabels[lang].category1}
             items={categoryOptions.category1}
             value={category1}
-            onValueChange={(value) => {
-              handleFieldChange("category1", value);
-              setField("category2", null);
-              setField("category3", null);
-            }}
+            onValueChange={(value) => handleFieldChange("category1", value)}
             language={lang}
             placeholder={formLabels[lang].category1}
           />
@@ -496,12 +504,9 @@ const Create = () => {
           <View className="mb-4">
             <CustomPickerV2
               label={formLabels[lang].category2}
-              items={getCategory2Options()}
+              items={category2Options}
               value={category2}
-              onValueChange={(value) => {
-                setField("category2", value);
-                setField("category3", null);
-              }}
+              onValueChange={(value) => handleFieldChange("category2", value)}
               language={lang}
               placeholder={formLabels[lang].category2}
             />
@@ -509,13 +514,13 @@ const Create = () => {
         )}
 
         {/* Specific Item */}
-        {category2 && getCategory3Options().length > 0 && (
+        {category2 && category3Options.length > 0 && (
           <View className="mb-4">
             <CustomPickerV2
               label={formLabels[lang].category3}
-              items={getCategory3Options()}
+              items={category3Options}
               value={category3}
-              onValueChange={(value) => setField("category3", value)}
+              onValueChange={(value) => handleFieldChange("category3", value)}
               language={lang}
               placeholder={formLabels[lang].category3}
             />
@@ -567,7 +572,7 @@ const Create = () => {
             <>
               <ActivityIndicator color="gray" size="small" />
               <Text className="text-gray-500 font-semibold text-base ml-2">
-                {"Cleaning up..."}
+                {translations.cleaningUp || "Cleaning up..."}
               </Text>
             </>
           ) : (
@@ -585,8 +590,27 @@ const Create = () => {
       {/* Form Status Indicator */}
       {isDirty && (
         <View className="px-4 pb-4">
-          <Text className="text-center text-sm text-gray-500">
+          <Text className="text-center text-sm text-amber-600 font-medium">
             {translations.unsavedChanges || "You have unsaved changes"}
+          </Text>
+        </View>
+      )}
+
+      {/* Image Status Indicators */}
+      {mainPhoto && (
+        <View className="px-4 pb-2">
+          <Text className="text-center text-sm text-green-600">
+            {lang === "ar" ? "تم رفع الصورة الرئيسية" : "Main photo uploaded"}
+          </Text>
+        </View>
+      )}
+
+      {descriptionPhotos.length > 0 && (
+        <View className="px-4 pb-2">
+          <Text className="text-center text-sm text-blue-600">
+            {lang === "ar"
+              ? `${descriptionPhotos.length} صور إضافية`
+              : `${descriptionPhotos.length} additional photos`}
           </Text>
         </View>
       )}
@@ -595,7 +619,7 @@ const Create = () => {
       {isDeletingImages && (
         <View className="px-4 pb-4">
           <Text className="text-center text-sm text-orange-600">
-            {"Deleting uploaded images..."}
+            {translations.deletingImages || "Deleting uploaded images..."}
           </Text>
         </View>
       )}
@@ -607,10 +631,6 @@ const Create = () => {
         onConfirm={handleConfirmCancel}
         lang={lang}
         isDeleting={isDeletingImages}
-      />
-      <ProductBuyModal
-        language={lang}
-        onPurchaseAction={handlePurchaseAction}
       />
     </SafeAreaScrollView>
   );

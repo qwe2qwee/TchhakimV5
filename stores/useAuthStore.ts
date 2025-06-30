@@ -1,3 +1,4 @@
+import { cleanupLastSeenTracking } from "@/lib/lastSeenTracker";
 import { UserProfile } from "@/types/product";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
@@ -17,7 +18,7 @@ import {
   signOut as supabaseSignOut,
   updateUserProfile,
   verifyOtp,
-} from "../lib/supabase";
+} from "../lib/supabaseAPIS/Auth";
 
 interface User {
   id: string;
@@ -381,6 +382,8 @@ export const useAuthStore = create<AuthState>()(
 
         try {
           const currentUser = get().user;
+
+          await cleanupLastSeenTracking();
 
           // If it's a regular user (not guest), sign out from Supabase
           if (currentUser && !currentUser.isGuest) {

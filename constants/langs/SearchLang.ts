@@ -50,4 +50,45 @@ export const translationsSearch = {
     en: "Try different words or check spelling",
     fr: "Essayez des mots différents ou vérifiez l'orthographe",
   },
+
+  searchTooShort: {
+    ar: "الرجاء كتابة حرفين على الأقل",
+    en: "Please type at least 2 characters",
+    fr: "Veuillez taper au moins 2 caractères",
+  },
+  searchError: {
+    ar: "حدث خطأ أثناء البحث",
+    en: "An error occurred during the search",
+    fr: "Une erreur s'est produite lors de la recherche",
+  },
+  searchFailed: {
+    ar: "فشل في تنفيذ البحث. حاول مرة أخرى لاحقاً",
+    en: "Search failed. Please try again later",
+    fr: "La recherche a échoué. Veuillez réessayer plus tard",
+  },
+  searchTimeout: {
+    ar: "انتهت مهلة البحث. تحقق من اتصالك وحاول مجددًا",
+    en: "Search timed out. Check your connection and try again",
+    fr: "Délai de recherche dépassé. Vérifiez votre connexion et réessayez",
+  },
+  retry: {
+    ar: "إعادة المحاولة",
+    en: "Retry",
+    fr: "Réessayer",
+  },
+  error: {
+    ar: "خطأ",
+    en: "Error",
+    fr: "Erreur",
+  },
+  maxResultsShown: {
+    ar: (n: number) => `تم عرض أول ${n} فقط من النتائج`,
+    en: (n: number) => `Showing only the first ${n} results`,
+    fr: (n: number) => `Affichage des ${n} premiers résultats uniquement`,
+  },
+  typeMoreChars: {
+    ar: "اكتب ما لا يقل عن حرفين للبحث",
+    en: "Type at least 2 characters to search",
+    fr: "Tapez au moins 2 caractères pour rechercher",
+  },
 };

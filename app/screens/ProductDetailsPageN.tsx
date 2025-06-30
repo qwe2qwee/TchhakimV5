@@ -6,7 +6,7 @@ import UserTopHome from "@/components/Home/UserTopHome";
 import ReusableSafeAreaView from "@/components/ReusableSafeAreaView";
 import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
-import { getProductById } from "@/lib/supabase";
+import { getProductById } from "@/lib/supabaseAPIS/Products";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useEffect, useState } from "react";

@@ -89,7 +89,7 @@ const ProductCategories: React.FC = () => {
   const handleCategoryPress = useMemo(
     () => (item: Category) => {
       router.push({
-        pathname: "/screens/[id]",
+        pathname: "/screens/Categories",
         params: {
           category: item.category,
           title: item.title[lang],

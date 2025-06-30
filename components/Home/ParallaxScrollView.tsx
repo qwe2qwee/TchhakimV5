@@ -1,9 +1,4 @@
-import {
-  ActivityIndicator,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, {
   interpolate,
   useAnimatedRef,
@@ -98,17 +93,6 @@ export default function ParallaxScrollView({
     []
   );
 
-  // Virtualized list footer
-  const ListFooter = useMemo(
-    () =>
-      loadingMore ? (
-        <View style={styles.loadingFooter}>
-          <ActivityIndicator size="small" />
-        </View>
-      ) : null,
-    [loadingMore]
-  );
-
   // Virtualized list header
   const ListHeader = useMemo(
     () =>
@@ -155,20 +139,13 @@ export default function ParallaxScrollView({
         windowSize={11}
         updateCellsBatchingPeriod={50}
         ListHeaderComponent={ListHeader}
-        ListFooterComponent={ListFooter}
-        refreshing={refreshing}
+        refreshing={false}
         onRefresh={onRefresh}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
         progressViewOffset={HEADER_HEIGHT}
         showsVerticalScrollIndicator={false}
       />
-
-      {refreshing && (
-        <View style={styles.refreshOverlay}>
-          <ActivityIndicator size="large" />
-        </View>
-      )}
     </SafeAreaView>
   );
 }

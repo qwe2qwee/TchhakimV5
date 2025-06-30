@@ -1,9 +1,9 @@
 import LanguageSwitcher from "@/components/Auth/LanguageSwitcher";
+import { getTotalViewsByUser } from "@/lib/supabaseAPIS/Products";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, Text, TouchableOpacity, View } from "react-native";
 import { GuestPrompt } from "../../components/Auth/GuestPrompt";
-import { getTotalViewsByUser } from "../../lib/supabase";
 import { useAuthStore } from "../../stores/useAuthStore";
 
 const Profile = () => {

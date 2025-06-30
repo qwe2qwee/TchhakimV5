@@ -12,7 +12,10 @@ import {
 } from "react-native";
 import Toast from "react-native-toast-message";
 import { icons } from "../../constants";
-import { isProductLikedByUser, toggleLike } from "../../lib/supabase";
+import {
+  isProductLikedByUser,
+  toggleLike,
+} from "../../lib/supabaseAPIS/Products";
 
 interface UserTopHomeProps {
   lang: "ar" | "en" | "fr";

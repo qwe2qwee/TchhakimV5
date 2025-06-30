@@ -17,7 +17,7 @@ import {
   getProductLikesCount,
   getProductViewCount,
   trackProductViewOnce,
-} from "@/lib/supabase";
+} from "@/lib/supabaseAPIS/Products";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatListStore } from "@/stores/useChatListStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";

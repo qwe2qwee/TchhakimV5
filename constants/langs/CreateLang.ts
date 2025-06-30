@@ -29,6 +29,7 @@ export const translationsProdut = {
     delete: "حذف",
     saving: "جاري الحفظ...",
     loading: "جاري التحميل...",
+    goBack: "الرجوع",
 
     // Status messages
     success: "نجح",
@@ -38,6 +39,20 @@ export const translationsProdut = {
     ok: "موافق",
     yes: "نعم",
     no: "لا",
+    mainPhotoUploaded: "تم رفع الصورة الرئيسية",
+    additionalPhotosCount: (count: number) => `${count} صور إضافية`,
+    deletingImages: "جاري حذف الصور...",
+    cleaningUp: "جاري التنظيف...",
+    changesDiscarded: "تم تجاهل جميع التغييرات.",
+    noChangesMade: "لم يتم إجراء أي تغييرات.",
+    cancelled: "تم الإلغاء",
+    confirmClear: "مسح جميع الصور",
+    confirmClearMessage: "هل أنت متأكد أنك تريد إزالة جميع الصور الإضافية؟",
+    clear: "مسح",
+    guestPrompt: {
+      createProduct: "يرجى تسجيل الدخول لإنشاء منتج جديد.",
+    },
+    viewProduct: "عرض المنتج",
 
     // Form actions
     productSavedSuccessfully: "تم حفظ المنتج بنجاح!",
@@ -138,6 +153,7 @@ export const translationsProdut = {
     characters: "حرف",
     charactersLeft: "حرف متبقي",
     maxPhotos: "الحد الأقصى للصور",
+    noProductData: "بيانات المنتج غير صالحة",
 
     // Units
     currency: "ريال",
@@ -153,7 +169,7 @@ export const translationsProdut = {
     delete: "Delete",
     saving: "Saving...",
     loading: "Loading...",
-
+    goBack: "Go Back",
     // Status messages
     success: "Success",
     error: "Error",
@@ -162,6 +178,22 @@ export const translationsProdut = {
     ok: "OK",
     yes: "Yes",
     no: "No",
+
+    mainPhotoUploaded: "Main photo uploaded",
+    additionalPhotosCount: (count: number) => `${count} additional photos`,
+    deletingImages: "Deleting uploaded images...",
+    cleaningUp: "Cleaning up...",
+    changesDiscarded: "All changes have been discarded.",
+    noChangesMade: "No changes were made.",
+    cancelled: "Cancelled",
+    confirmClear: "Clear All Photos",
+    confirmClearMessage:
+      "Are you sure you want to remove all additional photos?",
+    clear: "Clear",
+    guestPrompt: {
+      createProduct: "Please login to create a new product.",
+    },
+    viewProduct: "View Product",
 
     // Form actions
     productSavedSuccessfully: "Product saved successfully!",
@@ -263,6 +295,7 @@ export const translationsProdut = {
     characters: "characters",
     charactersLeft: "characters left",
     maxPhotos: "Max photos",
+    noProductData: "No product data",
 
     // Units
     currency: "SAR",
@@ -286,7 +319,25 @@ export const translationsProdut = {
     info: "Information",
     ok: "OK",
     yes: "Oui",
+    goBack: "Retour",
     no: "Non",
+    noProductData: "Aucune données de produit",
+
+    mainPhotoUploaded: "Photo principale téléchargée",
+    additionalPhotosCount: (count: number) => `${count} photos supplémentaires`,
+    deletingImages: "Suppression des images...",
+    cleaningUp: "Nettoyage...",
+    changesDiscarded: "Toutes les modifications ont été ignorées.",
+    noChangesMade: "Aucune modification n'a été apportée.",
+    cancelled: "Annulé",
+    confirmClear: "Supprimer toutes les photos",
+    confirmClearMessage:
+      "Voulez-vous vraiment supprimer toutes les photos supplémentaires ?",
+    clear: "Supprimer",
+    guestPrompt: {
+      createProduct: "Veuillez vous connecter pour créer un nouveau produit.",
+    },
+    viewProduct: "Voir le produit",
 
     // Form actions
     productSavedSuccessfully: "Produit enregistré avec succès!",

@@ -1,8 +1,9 @@
+import CardHomeSkeleton from "@/components/Home/CardHomeSkeleton";
 import CardHome from "@/components/Home/Details/CardHome";
 import NavTopH from "@/components/Home/NavTopH";
 import ParallaxScrollView from "@/components/Home/ParallaxScrollView";
 import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
-import { getAllProductsWithUser } from "@/lib/supabase";
+import { getAllProductsWithUser } from "@/lib/supabaseAPIS/Products";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { ProductList } from "@/types/product";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -14,7 +15,7 @@ export default function HomeScreen() {
 
   const [products, setProducts] = useState<ProductList[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   const [phone, setPhone] = useState<string>("");
   const [isModalVisible, setModalVisible] = useState(false);
   const [nextOffset, setNextOffset] = useState<number | null>(0);
@@ -112,9 +113,18 @@ export default function HomeScreen() {
       refreshing={refreshing}
       onRefresh={handleRefresh}
       onEndReached={loadMore}
-      loadingMore={loadingMore}
+      loadingMore={false}
     >
-      {productCards}
+      {refreshing || (loadingMore && products.length === 0) ? (
+        <>
+          {/* عرض 3 Skeletons أثناء التحميل */}
+          <CardHomeSkeleton />
+          <CardHomeSkeleton />
+          <CardHomeSkeleton />
+        </>
+      ) : (
+        productCards
+      )}
 
       <PhoneNumberModal
         phoneNumber={phone}

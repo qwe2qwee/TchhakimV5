@@ -19,3 +19,29 @@ export const translationPorducts = {
     errorDeleting: "Échec de la suppression du produit. Veuillez réessayer.",
   },
 };
+
+export const translationDelModal = {
+  en: {
+    title: "Are you sure?",
+    subtitle:
+      "This action cannot be undone. Do you want to delete this product?",
+    confirm: "Delete",
+    cancel: "Cancel",
+    loading: "Deleting...",
+  },
+  ar: {
+    title: "هل أنت متأكد؟",
+    subtitle: "لا يمكن التراجع عن هذا الإجراء. هل تريد حذف هذا المنتج؟",
+    confirm: "حذف",
+    cancel: "إلغاء",
+    loading: "جار الحذف...",
+  },
+  fr: {
+    title: "Êtes-vous sûr ?",
+    subtitle:
+      "Cette action ne peut pas être annulée. Voulez-vous supprimer ce produit ?",
+    confirm: "Supprimer",
+    cancel: "Annuler",
+    loading: "Suppression...",
+  },
+};

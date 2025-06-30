@@ -12,12 +12,12 @@ import { icons } from "../../constants";
 import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
 import { translationCardHome } from "@/constants/langs/HomeLang";
+import { getUserNameAndImageFilenameById } from "@/lib/supabaseAPIS/Auth";
 import {
   getProductLikesCount,
   getProductViewCount,
-  getUserNameAndImageFilenameById,
   trackProductViewOnce,
-} from "@/lib/supabase";
+} from "@/lib/supabaseAPIS/Products";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { useProductViewStore } from "@/stores/useProductViewStore";

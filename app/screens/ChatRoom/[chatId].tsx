@@ -31,6 +31,7 @@ const { width } = Dimensions.get("window");
 
 import { useVoiceRecorder } from "@/components/Chats/Recording";
 import { uploadAudioToCloudChat } from "@/lib/idriveE2Simple";
+import { trackUserActivity } from "@/lib/lastSeenTracker";
 import { EnhancedChatService } from "@/lib/services/EnhancedChatService";
 import { Database } from "@/supaDb/types/supabase";
 
@@ -452,6 +453,7 @@ const ChatRoom = () => {
       chatServiceRef.current.subscribeToUserChatsRealtime([chatId], {
         onNewMessage: (msg) => {
           console.log("🔥 Realtime: New message event triggered", msg);
+          trackUserActivity("MESSAGE_SENT");
           handleNewMessage(msg);
         },
         onMessageUpdate: (msg) => {

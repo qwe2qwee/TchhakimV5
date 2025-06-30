@@ -171,9 +171,9 @@ export interface ProductStructure1 extends ProductBase {
   owner_phone: string;
   owner_profile_image: string;
   images: string[];
-  main_category_id: string;
-  sub_category_id: string;
-  sub_sub_category_id: string;
+  main_category_id?: string;
+  sub_category_id?: string;
+  sub_sub_category_id?: string;
 }
 
 // Define the second structure (nested owner object)
@@ -196,6 +196,9 @@ export interface ProductStructure2 extends ProductBase {
     user_id: string;
   };
   images?: string[]; // Some items might have both
+  main_category_id?: string;
+  sub_category_id?: string;
+  sub_sub_category_id?: string;
 }
 
 // Union type for all possible product structures
