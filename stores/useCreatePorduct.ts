@@ -120,7 +120,7 @@ export const useCreateProductStore = create<CreateProductState>((set, get) => ({
   getAllPhotos: () => {
     const state = get();
     return [state.mainPhoto, ...state.descriptionPhotos].filter(
-      (photo) => photo && photo.trim() !== ""
+      (photo) => typeof photo === "string" && photo.trim() !== ""
     );
   },
 

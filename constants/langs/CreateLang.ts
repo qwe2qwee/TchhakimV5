@@ -471,6 +471,15 @@ export const photoPickerTranslations = {
     options: "Options",
     photoOptions: "Photo Options",
     chooseAction: "Choose an action",
+    uploadFailed: "Upload Failed",
+    failedToUploadImage: "Failed to upload image. Please try again.",
+    error: "Error",
+    failedToPickImage: "Failed to pick image",
+    permissionRequired: "Permission required",
+    allowPhotosAccess: "Please allow access to your photos",
+    retry: "Retry",
+    settings: "Settings",
+    disabled: "Disabled",
   },
   ar: {
     addPhoto: "أضف صورة",
@@ -488,6 +497,15 @@ export const photoPickerTranslations = {
     options: "خيارات",
     photoOptions: "خيارات الصورة",
     chooseAction: "اختر إجراءً",
+    uploadFailed: "فشل في التحميل",
+    failedToUploadImage: "فشل في تحميل الصورة، حاول مرة أخرى.",
+    error: "خطأ",
+    failedToPickImage: "فشل في اختيار الصورة",
+    permissionRequired: "يتطلب إذنًا",
+    allowPhotosAccess: "يرجى السماح بالوصول إلى الصور",
+    retry: "إعادة المحاولة",
+    settings: "الإعدادات",
+    disabled: "معطّل",
   },
   fr: {
     addPhoto: "Ajouter une photo",
@@ -505,6 +523,16 @@ export const photoPickerTranslations = {
     options: "Options",
     photoOptions: "Options de photo",
     chooseAction: "Choisissez une action",
+    uploadFailed: "Échec du téléchargement",
+    failedToUploadImage:
+      "Échec du téléchargement de l'image. Veuillez réessayer.",
+    error: "Erreur",
+    failedToPickImage: "Échec de la sélection de l'image",
+    permissionRequired: "Autorisation requise",
+    allowPhotosAccess: "Veuillez autoriser l'accès à vos photos",
+    retry: "Réessayer",
+    settings: "Paramètres",
+    disabled: "Désactivé",
   },
 };
 
@@ -598,19 +626,3 @@ export const modalTranslations = {
     deleting: "Suppression...",
   },
 };
-
-// Usage example:
-// const currentLang = 'ar'; // or 'en', 'fr'
-// const translations = modalTranslations[currentLang] || modalTranslations.en;
-//
-// <CustomCancelModal
-//   visible={showModal}
-//   lang={currentLang}
-//   translations={translations}
-//   onClose={handleClose}
-//   onConfirm={handleConfirm}
-//   isDeleting={isDeleting}
-// />
-
-// Usage with dynamic detection:
-// const translations = getModalTranslations(userLanguage);

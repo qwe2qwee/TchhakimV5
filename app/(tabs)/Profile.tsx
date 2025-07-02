@@ -1,66 +1,121 @@
-import LanguageSwitcher from "@/components/Auth/LanguageSwitcher";
-import { getTotalViewsByUser } from "@/lib/supabaseAPIS/Products";
-import { useRouter } from "expo-router";
+import { useAuthStore } from "@/stores/useAuthStore";
 import React, { useEffect, useState } from "react";
-import { Alert, Text, TouchableOpacity, View } from "react-native";
-import { GuestPrompt } from "../../components/Auth/GuestPrompt";
-import { useAuthStore } from "../../stores/useAuthStore";
+import { View } from "react-native";
+
+import NavTop from "@/components/Products/NavTop";
+import CardP from "@/components/Profile/CardP";
+import ProfileStats from "@/components/Profile/ProfileStats";
+import ProfileTop from "@/components/Profile/ProfileTop";
+import CustomButton from "@/components/ui/CustomButton";
+import SafeAreaScrollView from "@/components/ui/SafeAreaScrollView";
+import { countFollowers, countFollowing } from "@/lib/supabaseAPIS/Auth";
+import { router } from "expo-router";
+
+// Translations
+const translations = {
+  ar: {
+    accountInfo: "معلومات حسابي",
+    signOut: "تسجيل الخروج",
+    signOutError: "حدث خطأ أثناء تسجيل الخروج. يرجى المحاولة مرة أخرى.",
+    confirmSignOut: "تأكيد تسجيل الخروج",
+    confirmMessage: "هل أنت متأكد أنك تريد تسجيل الخروج؟",
+    yes: "نعم",
+    no: "لا",
+  },
+  en: {
+    accountInfo: "My Account Information",
+    signOut: "Sign Out",
+    signOutError: "Error signing out. Please try again.",
+    confirmSignOut: "Confirm Sign Out",
+    confirmMessage: "Are you sure you want to sign out?",
+    yes: "Yes",
+    no: "No",
+  },
+  fr: {
+    accountInfo: "Informations de mon compte",
+    signOut: "Se déconnecter",
+    signOutError: "Erreur lors de la déconnexion. Veuillez réessayer.",
+    confirmSignOut: "Confirmer la déconnexion",
+    confirmMessage: "Êtes-vous sûr de vouloir vous déconnecter ?",
+    yes: "Oui",
+    no: "Non",
+  },
+};
 
 const Profile = () => {
   const user = useAuthStore((state) => state.user);
+  const [isLoading, setIsLoading] = useState(false);
+
   const isGuest = !user || user.isGuest;
+  const signOut = useAuthStore((state) => state.signOut);
   const lang = useAuthStore((state) => state.lang);
-  const [veiws, setveiws] = useState(0);
-  const router = useRouter();
-  const zustandSignOut = useAuthStore((state) => state.signOut);
-  const loading = useAuthStore((state) => state.isLoading);
+
+  const t = translations[lang] || translations.en; // Fallback to English
+
+  const [followersCount, setFollowersCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
 
   useEffect(() => {
-    if (!isGuest) {
-      getTotalViewsByUser(user.id, isGuest).then(setveiws);
-    }
-  }, []);
+    if (!user?.id) return;
+
+    const fetchCounts = async () => {
+      const { count: f1 } = await countFollowers(user.id);
+      const { count: f2 } = await countFollowing(user.id);
+      setFollowersCount(f1);
+      setFollowingCount(f2);
+    };
+
+    fetchCounts();
+  }, [user]);
 
   const handleLogout = async () => {
     try {
-      const result = await zustandSignOut();
-      if (result.success && !loading) {
-      }
-    } catch (error) {
-      Alert.alert("Logout failed", "Please try again.");
+      setIsLoading(true);
+      await signOut();
+    } catch (e) {
+      console.error("Error logging out", e);
+    } finally {
+      setIsLoading(false);
     }
   };
-  if (isGuest) {
-    return (
-      <GuestPrompt
-        messageKey="viewProfile"
-        icon="person-circle-outline"
-        lang={lang}
-      />
-    );
-  }
 
   return (
-    <View className="bg-bgcolor flex-1 justify-center items-center">
-      {/* Regular user profile content here */}
-      <TouchableOpacity
-        onPress={handleLogout}
-        style={{
-          backgroundColor: "#FF6E4E",
-          paddingVertical: 14,
-          paddingHorizontal: 32,
-          borderRadius: 12,
-          marginTop: 32,
+    <SafeAreaScrollView className="flex-1 bg-white px-4 py-6">
+      <NavTop
+        title={t.accountInfo}
+        containerS="h-14 w-14 mr-0 mt-2 bg-bgcolor"
+        logo
+      />
+      <ProfileTop />
+      {!isGuest && (
+        <ProfileStats
+          followers={followersCount}
+          following={followingCount}
+          language={lang}
+          rating={user?.profile?.rating_avg || 0}
+        />
+      )}
+
+      <CardP
+        UserId={user?.id}
+        language={lang}
+        hiddenItems={isGuest ? ["myInfo", "address", "likes"] : []}
+        showFutureItems={true} // Enable for testing
+        onItemPress={(itemId, to) => {
+          router.push(to as any);
         }}
-      >
-        <Text style={{ color: "#fff", fontWeight: "bold", fontSize: 18 }}>
-          Log Out
-        </Text>
-      </TouchableOpacity>
-      {/* Language Switcher */}
-      <Text>my views: {veiws}</Text>
-      <LanguageSwitcher />
-    </View>
+      />
+      {!isGuest && (
+        <View className="items-center justify-center mb-10">
+          <CustomButton
+            title={t.signOut}
+            loguot
+            handlePress={handleLogout}
+            isLoading={isLoading}
+          />
+        </View>
+      )}
+    </SafeAreaScrollView>
   );
 };
 

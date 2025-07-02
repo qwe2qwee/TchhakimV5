@@ -1,6 +1,7 @@
+import { ProfileImage } from "@/types";
 import AWS from "aws-sdk";
 import * as FileSystem from "expo-file-system";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import * as ImageManipulator from "expo-image-manipulator";
 import "react-native-get-random-values";
 import uuid from "react-native-uuid";
 
@@ -29,6 +30,72 @@ export interface UploadOptions {
   onProgress?: (progress: number) => void;
 }
 
+// ✅ دالة مساعدة لضغط الصورة حتى تصل لحجم أقل من 1 ميجا
+const compressImageToSize = async (
+  uri: string,
+  maxSizeBytes: number = 1024 * 1024, // 1 MB
+  maxWidth: number = 1920
+): Promise<{ uri: string; size: number }> => {
+  let quality = 0.9;
+  let currentWidth = maxWidth;
+
+  let compressedImage = await ImageManipulator.manipulateAsync(
+    uri,
+    [{ resize: { width: currentWidth } }],
+    {
+      compress: quality,
+      format: ImageManipulator.SaveFormat.WEBP,
+    }
+  );
+
+  // قياس حجم الصورة
+  let fileInfo = await FileSystem.getInfoAsync(compressedImage.uri);
+  let currentSize =
+    fileInfo.exists && "size" in fileInfo && typeof fileInfo.size === "number"
+      ? fileInfo.size
+      : 0;
+
+  console.log(`🔍 الحجم الأولي: ${(currentSize / 1024 / 1024).toFixed(2)} MB`);
+
+  // إذا كان الحجم أكبر من المطلوب، قلل الجودة والأبعاد تدريجياً
+  while (currentSize > maxSizeBytes && (quality > 0.1 || currentWidth > 400)) {
+    if (quality > 0.1) {
+      quality -= 0.1;
+    } else if (currentWidth > 400) {
+      currentWidth = Math.max(400, currentWidth * 0.8);
+      quality = 0.5; // إعادة تعيين الجودة عند تقليل الأبعاد
+    }
+
+    compressedImage = await ImageManipulator.manipulateAsync(
+      uri,
+      [{ resize: { width: Math.round(currentWidth) } }],
+      {
+        compress: Math.max(0.1, quality),
+        format: ImageManipulator.SaveFormat.WEBP,
+      }
+    );
+
+    fileInfo = await FileSystem.getInfoAsync(compressedImage.uri);
+    currentSize =
+      fileInfo.exists && "size" in fileInfo && typeof fileInfo.size === "number"
+        ? fileInfo.size
+        : 0;
+
+    console.log(
+      `🔄 جودة: ${quality.toFixed(1)}, عرض: ${Math.round(
+        currentWidth
+      )}, حجم: ${(currentSize / 1024 / 1024).toFixed(2)} MB`
+    );
+  }
+
+  console.log(`✅ الحجم النهائي: ${(currentSize / 1024 / 1024).toFixed(2)} MB`);
+
+  return {
+    uri: compressedImage.uri,
+    size: currentSize,
+  };
+};
+
 export const uploadImageToCloud = async (
   uri: string,
   folder: string = "images/"
@@ -44,17 +111,20 @@ export const uploadImageToCloud = async (
       throw new Error("IDrive endpoint is not configured");
     }
 
-    const response = await fetch(uri);
+    // ✅ ضغط الصورة لأقل من 1 ميجا
+    const { uri: compressedUri } = await compressImageToSize(uri);
+
+    const response = await fetch(compressedUri);
     if (!response.ok)
       throw new Error(`Failed to fetch image (${response.status})`);
     const blob = await response.blob();
-    const fileName = `${uuid.v4()}.jpg`;
+    const fileName = `${uuid.v4()}.webp`; // تغيير إلى webp
 
     const uploadParams = {
       Bucket: "thakim11",
       Key: `${folder}${fileName}`,
       Body: blob,
-      ContentType: "image/jpeg",
+      ContentType: "image/webp", // تغيير إلى webp
     };
 
     const uploadResult = await s3.upload(uploadParams).promise();
@@ -139,12 +209,10 @@ export const uploadImageToCloudChat = async (
   folder: string = "images/"
 ): Promise<string> => {
   try {
-    const compressedImage = await ImageManipulator.manipulateAsync(uri, [], {
-      compress: quality,
-      format: SaveFormat.WEBP,
-    });
+    // ✅ ضغط الصورة لأقل من 1 ميجا
+    const { uri: compressedUri } = await compressImageToSize(uri);
 
-    const blob = await fetch(compressedImage.uri).then((res) => res.blob());
+    const blob = await fetch(compressedUri).then((res) => res.blob());
     const fileName = `${uuid.v4()}.webp`;
 
     const uploadParams = {
@@ -164,7 +232,9 @@ export const uploadImageToCloudChat = async (
     const upload = s3.upload(uploadParams, uploadOptions);
 
     upload.on("httpUploadProgress", (progress) => {
-      if (progress.loaded > 1 * 1024 * 1024) {
+      // ✅ زيادة الحد المسموح لأن الصور أصبحت مضغوطة
+      if (progress.loaded > 2 * 1024 * 1024) {
+        // 2 MB بدلاً من 1 MB
         controller.abort();
       }
     });
@@ -214,5 +284,46 @@ export const uploadAudioToCloudChat = async (
   } catch (error: any) {
     console.error("❌ فشل رفع الملف الصوتي:", error);
     throw new Error("فشل رفع الملف الصوتي");
+  }
+};
+
+// Profile
+export const uploadProfileToIdrivee2 = async (
+  file: ProfileImage,
+  quality: number = 0.8,
+  folder: string = "Profiles/"
+): Promise<string> => {
+  try {
+    // ✅ ضغط الصورة لأقل من 1 ميجا
+    const { uri: compressedUri } = await compressImageToSize(file.uri);
+
+    // ✅ تحويل الصورة إلى Blob
+    const blob = await fetch(compressedUri).then((res) => res.blob());
+    const fileName = `${uuid.v4()}.webp`;
+
+    // ✅ إعدادات الرفع
+    const uploadParams = {
+      Bucket: "thakim11",
+      Key: `${folder}${fileName}`,
+      Body: blob,
+      ContentType: "image/webp",
+    };
+
+    const upload = s3.upload(uploadParams);
+
+    upload.on("httpUploadProgress", (progress) => {
+      console.log("⏫ Progress:", progress.loaded, "/", progress.total);
+    });
+
+    const uploadResult = await upload.promise();
+    return uploadResult.Location;
+  } catch (error: any) {
+    console.error("Upload error:", {
+      message: error.message,
+      code: error.code,
+      region: s3.config.region,
+      endpoint: s3.config.endpoint,
+    });
+    throw new Error("Failed to upload profile image");
   }
 };

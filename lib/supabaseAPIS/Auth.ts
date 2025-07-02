@@ -240,37 +240,23 @@ export const createUserProfile = async (
 
 export const updateUserProfile = async (
   userId: string,
-  updates: Partial<
-    Omit<UserProfile, "user_id" | "created_at" | "updated_at" | "password_hash">
-  >
-): Promise<{ profile: UserProfile | null; error: any | null }> => {
-  try {
-    const cleanUpdates = Object.fromEntries(
-      Object.entries(updates).filter(([_, value]) => value !== undefined)
-    );
+  updates: Partial<{
+    full_name: string;
+    city: string;
+    bio: string;
+    profile_image: string;
+    gender: "male" | "female";
+    birth_day: string; // "YYYY-MM-DD"
+  }>
+) => {
+  const { data, error } = await supabase
+    .from("users")
+    .update(updates)
+    .eq("user_id", userId)
+    .select("*")
+    .single();
 
-    delete cleanUpdates.password_hash;
-    delete cleanUpdates.user_id;
-    delete cleanUpdates.created_at;
-    delete cleanUpdates.updated_at;
-
-    const { data, error } = await supabase
-      .from("users")
-      .update(cleanUpdates)
-      .eq("user_id", userId)
-      .select("*")
-      .single();
-
-    if (error) {
-      console.error("Error updating user profile:", error);
-      return { profile: null, error };
-    }
-
-    return { profile: data as UserProfile, error: null };
-  } catch (error) {
-    console.error("Exception updating user profile:", error);
-    return { profile: null, error };
-  }
+  return { profile: data, error };
 };
 
 export const updateUserStats = async (
@@ -452,4 +438,29 @@ export const countFollowing = async (userId: string) => {
     user_id: userId,
   });
   return { count: data ?? 0, error };
+};
+
+// لتحديث بيانات المستخدم
+export const updateUserInfo = async (
+  userId: string,
+  data: {
+    full_name?: string;
+    city?: string;
+    gender?: "male" | "female";
+    birth_day?: string; // مثال: "1998-12-25"
+    bio?: string;
+    profile_image?: string;
+  }
+) => {
+  const { error } = await supabase
+    .from("users")
+    .update(data)
+    .eq("user_id", userId);
+
+  if (error) {
+    console.error("Failed to update user:", error);
+    throw error;
+  }
+
+  return { success: true };
 };

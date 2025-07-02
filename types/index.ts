@@ -90,3 +90,10 @@ export interface MessageWithSender extends ProductThreadMessage {
     avatar_url?: string;
   };
 }
+
+export interface ProfileImage {
+  uri: string;
+  mimeType: string;
+  name: string;
+  size: number;
+}

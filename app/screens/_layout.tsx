@@ -15,6 +15,16 @@ export default function StackLayout() {
       />
       <Stack.Screen name="ChatRoom/[chatId]" options={{ headerShown: false }} />
       <Stack.Screen name="[edit]" options={{ headerShown: false }} />
+      <Stack.Screen name="EditProfile" options={{ headerShown: false }} />
+      <Stack.Screen name="Likes" options={{ headerShown: false }} />
+      <Stack.Screen name="ChangeLang" options={{ headerShown: false }} />
+      <Stack.Screen name="TermsPage" options={{ headerShown: false }} />
+      <Stack.Screen name="Support" options={{ headerShown: false }} />
+      <Stack.Screen name="TchackimIntroPage" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="CityNeighborhoodPicker"
+        options={{ headerShown: false }}
+      />
     </Stack>
   );
 }

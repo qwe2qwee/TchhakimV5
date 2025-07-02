@@ -1178,3 +1178,75 @@ export async function searchProductsByTerm(
     return { products: [], error };
   }
 }
+
+// If you need to add a new function to Products.ts for fetching liked products
+export const getLikedProductsByUser = async (
+  userId: string,
+  limit: number = 20,
+  offset: number = 0
+): Promise<{
+  products: (ProductWithRelations & { likedAt: string })[];
+  total: number;
+  nextOffset: number | null;
+  error: any | null;
+}> => {
+  try {
+    const {
+      data: likedData,
+      count,
+      error,
+    } = await supabase
+      .from("wishlists")
+      .select(
+        `
+          added_at,
+          products!inner (
+            *,
+            product_images (
+              image_url
+            ),
+            users!products_user_id_fkey (
+              user_id,
+              full_name,
+              profile_image
+            )
+          )
+        `,
+        { count: "exact" }
+      )
+      .eq("user_id", userId)
+      .order("added_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (error) {
+      console.error("Error fetching liked products:", error);
+      return { products: [], total: count || 0, nextOffset: null, error };
+    }
+
+    const products = (likedData || []).map((like: any) => {
+      const product = like.products;
+      return {
+        ...product,
+        images: product.product_images?.map((img: any) => img.image_url) || [],
+        owner: {
+          id: product.users.user_id,
+          fullName: product.users.full_name,
+          profileImage: product.users.profile_image,
+        },
+        likedAt: like.added_at,
+      };
+    });
+
+    const nextOffset = likedData?.length === limit ? offset + limit : null;
+
+    return {
+      products,
+      total: count || 0,
+      nextOffset,
+      error: null,
+    };
+  } catch (err) {
+    console.error("Exception fetching liked products:", err);
+    return { products: [], total: 0, nextOffset: null, error: err };
+  }
+};

@@ -9,6 +9,8 @@ export interface UserProfile {
   profile_image?: string;
   city?: string;
   bio?: string;
+  birth_day: string; // e.g. "1999-08-12"
+  gender: "male" | "female";
   verified: boolean;
   rating_avg: number;
   followers_count: number;
@@ -171,6 +173,12 @@ export interface ProductStructure1 extends ProductBase {
   owner_phone: string;
   owner_profile_image: string;
   images: string[];
+  owner?: {
+    fullName: string;
+    profileImage: string;
+    phone: string;
+    id?: string;
+  };
   main_category_id?: string;
   sub_category_id?: string;
   sub_sub_category_id?: string;
@@ -203,3 +211,26 @@ export interface ProductStructure2 extends ProductBase {
 
 // Union type for all possible product structures
 export type ProductList = ProductStructure1 | ProductStructure2;
+
+export interface WishlistItem {
+  added_at: string;
+  products: {
+    product_id: string;
+    title: string;
+    description: string;
+    price: number;
+    condition: string;
+    location: string;
+    status: string;
+    created_at: string;
+    updated_at: string;
+    user_id: string;
+    // Add other product fields as needed
+    product_images: Array<{ image_url: string }>;
+    users: {
+      user_id: string;
+      full_name: string;
+      profile_image: string;
+    };
+  };
+}

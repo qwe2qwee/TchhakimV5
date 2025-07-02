@@ -20,6 +20,7 @@ interface BackButtonProps {
   disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;
+  go?: "l" | "r";
 }
 
 interface SizeConfig {
@@ -42,6 +43,7 @@ const BackButton: React.FC<BackButtonProps> = ({
   size = "medium",
   disabled = false,
   accessibilityLabel = "Go back",
+  go = "l",
   testID = "back-button",
 }) => {
   const sizeConfigs: Record<string, SizeConfig> = {
@@ -139,7 +141,7 @@ const BackButton: React.FC<BackButtonProps> = ({
         testID={testID}
       >
         <Image
-          source={icons.backArrow}
+          source={go === "l" ? icons.leftArrow : icons.backArrow}
           style={[
             styles.icon,
             currentSize.icon,
