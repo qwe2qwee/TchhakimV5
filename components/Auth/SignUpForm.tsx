@@ -1,42 +1,71 @@
-// Enhanced SignUpForm.tsx - Complete (No Animations)
+// Updated SignUpForm with Expo Router Modal Integration
+import { useAuthStoreStatuss } from "@/stores/useModal";
 import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Dimensions,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import Toast from "react-native-toast-message";
-import "react-toastify/dist/ReactToastify.css";
 import { z } from "zod";
 import { translationSignUp } from "../../constants/langs/AuthLang";
 import { useAuthStore } from "../../stores/useAuthStore";
-import CodeModal from "./CodeModal";
 import { FormField } from "./FormField";
+import { PasswordStrengthIndicator } from "./PasswordStrengthIndicator";
+import { ProgressBar } from "./ProgressBar";
 
+const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
+
+// Responsive breakpoints
+const isSmallDevice = screenWidth < 350;
+const isMediumDevice = screenWidth >= 350 && screenWidth < 400;
+const isLargeDevice = screenWidth >= 400;
+
+// Dynamic sizing based on device
+const getDynamicSize = (small: number, medium: number, large: number) => {
+  if (isSmallDevice) return small;
+  if (isMediumDevice) return medium;
+  return large;
+};
+
+// Enhanced Schema validation with better error messages
 const SignUpSchema = z.object({
   name: z
     .string()
     .min(2, "Name must be at least 2 characters")
-    .max(50, "Name is too long"),
-  email: z.string().email("Please enter a valid email address").toLowerCase(),
+    .max(50, "Name cannot exceed 50 characters")
+    .regex(
+      /^[a-zA-Z\s\u0600-\u06FF]+$/,
+      "Name can only contain letters and spaces"
+    ),
+  email: z
+    .string()
+    .min(1, "Email is required")
+    .email("Please enter a valid email address")
+    .toLowerCase()
+    .refine((email) => email.includes("@") && email.includes("."), {
+      message: "Please enter a valid email address",
+    }),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
+    .max(128, "Password cannot exceed 128 characters")
     .regex(
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
-      "Password must contain uppercase, lowercase, and number"
+      "Password must contain uppercase, lowercase, number, and special character"
     ),
+
   phone: z
     .string()
-    .min(6, "Phone number is required")
-    .regex(/^[\d\s\-\+\(\)]+$/, "Please enter a valid phone number"),
+    .min(6, "Phone number must be at least 6 digits")
+    .max(15, "Phone number cannot exceed 15 digits")
+    .regex(/^[\d\s\-\+\(\)]+$/, "Please enter a valid phone number")
+    .transform((phone) => phone.replace(/\s+/g, "")), // Remove spaces
 });
 
 type SignUpFormType = z.infer<typeof SignUpSchema>;
@@ -52,38 +81,89 @@ interface SignUpFormProps {
   onSubmit?: (data: SignUpFormType) => void;
 }
 
+// Enhanced Toast Utility Hook
+const useToast = () => {
+  const showToast = (
+    type: "success" | "error" | "info" | "warning",
+    title: string,
+    message?: string
+  ) => {
+    const visibilityTime = type === "error" ? 4000 : 3000;
+
+    Toast.show({
+      type,
+      text1: title,
+      text2: message,
+      position: "top",
+      visibilityTime,
+      topOffset: getDynamicSize(40, 50, 60),
+      swipeable: true,
+    });
+  };
+
+  return {
+    showSuccessToast: (title: string, message?: string) =>
+      showToast("success", title, message),
+    showErrorToast: (title: string, message?: string) =>
+      showToast("error", title, message),
+    showInfoToast: (title: string, message?: string) =>
+      showToast("info", title, message),
+    showWarningToast: (title: string, message?: string) =>
+      showToast("warning", title, message),
+  };
+};
+
+// Main SignUpForm Component
 export default function SignUpForm({ onSubmit }: SignUpFormProps) {
   const [form, setForm] = useState<SignUpFormType>(initialState);
   const [errors, setErrors] = useState<
     Partial<Record<keyof SignUpFormType, string>>
   >({});
   const [loading, setLoading] = useState(false);
-  const [codeModal, setCodeModal] = useState(false); // This controls modal visibility
-  const [codeError, setCodeError] = useState<string | null>(null);
-  const [otpLoading, setOtpLoading] = useState(false);
-  const [currentFieldIndex, setCurrentFieldIndex] = useState(0);
+  const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
   // Get Zustand store functions
   const lang = useAuthStore((state) => state.lang);
+
   const signUp = useAuthStore((state) => state.signUp);
-  const verifyEmailOtp = useAuthStore((state) => state.verifyEmailOtp);
-  const sendVerificationOtp = useAuthStore(
-    (state) => state.sendVerificationOtp
+
+  const setAuthError = useAuthStoreStatuss((state) => state.setAuthError);
+  const setPendingUserData = useAuthStoreStatuss(
+    (state) => state.setPendingUserData
   );
-  const setAuthError = useAuthStore((state) => state.setAuthError);
+  const supabaseError = useAuthStoreStatuss((state) => state.authError);
 
-  // Get authError directly without destructuring
-  const supabaseError = useAuthStore((state) => state.authError);
+  const t = translationSignUp[lang];
 
-  // Add this inside the component
-  React.useEffect(() => {
+  // Toast functions
+  const { showSuccessToast, showErrorToast, showInfoToast, showWarningToast } =
+    useToast();
+
+  // Keyboard listeners
+  useEffect(() => {
+    const keyboardDidShowListener = Keyboard.addListener(
+      "keyboardDidShow",
+      () => setKeyboardVisible(true)
+    );
+    const keyboardDidHideListener = Keyboard.addListener(
+      "keyboardDidHide",
+      () => setKeyboardVisible(false)
+    );
+
     return () => {
-      // Clear auth errors when component unmounts
-      setAuthError(null);
+      keyboardDidHideListener?.remove();
+      keyboardDidShowListener?.remove();
     };
   }, []);
 
-  // Properly typed refs for field navigation
+  // Clear auth errors when component unmounts
+  useEffect(() => {
+    return () => {
+      setAuthError(null);
+    };
+  }, [setAuthError]);
+
+  // Field refs for navigation
   const fieldRefs = {
     name: useRef<TextInput>(null),
     email: useRef<TextInput>(null),
@@ -99,19 +179,31 @@ export default function SignUpForm({ onSubmit }: SignUpFormProps) {
   ];
 
   const handleChange = (key: keyof SignUpFormType, value: string) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-    setErrors((prev) => ({ ...prev, [key]: undefined }));
+    // Trim whitespace for name and email
+    const processedValue =
+      key === "password" || key === "email" ? value.trim() : value;
 
-    // Real-time validation for better UX
-    try {
-      SignUpSchema.shape[key].parse(value);
-    } catch (error) {
-      if (error instanceof z.ZodError && value.length > 0) {
-        const fieldError = error.errors[0]?.message;
-        if (fieldError) {
-          setErrors((prev) => ({ ...prev, [key]: fieldError }));
+    setForm((prev) => ({ ...prev, [key]: processedValue }));
+
+    // Clear error for this field
+    if (errors[key]) {
+      setErrors((prev) => ({ ...prev, [key]: undefined }));
+    }
+
+    // Real-time validation for better UX (debounced)
+    if (processedValue.length > 0) {
+      setTimeout(() => {
+        try {
+          SignUpSchema.shape[key].parse(processedValue);
+        } catch (error) {
+          if (error instanceof z.ZodError) {
+            const errorMessage = error.errors[0]?.message;
+            if (errorMessage) {
+              setErrors((prev) => ({ ...prev, [key]: errorMessage }));
+            }
+          }
         }
-      }
+      }, 500); // Debounce validation
     }
   };
 
@@ -122,16 +214,15 @@ export default function SignUpForm({ onSubmit }: SignUpFormProps) {
 
     if (nextIndex < fieldOrder.length) {
       const nextField = fieldOrder[nextIndex];
-      setCurrentFieldIndex(nextIndex);
-      // Focus next field after a short delay
       setTimeout(() => {
         fieldRefs[nextField].current?.focus();
       }, 100);
     } else {
-      // Last field, submit form
       Keyboard.dismiss();
-      // if you want to handle form submission here, uncomment the next line
-      // handleSubmit();
+      // Auto-submit if form is valid
+      if (isFormReady) {
+        handleSubmit();
+      }
     }
   };
 
@@ -142,13 +233,23 @@ export default function SignUpForm({ onSubmit }: SignUpFormProps) {
       return true;
     } catch (error) {
       if (error instanceof z.ZodError) {
+        const fieldErrors = error.flatten().fieldErrors;
         const newErrors: Partial<Record<keyof SignUpFormType, string>> = {};
-        error.errors.forEach((err) => {
-          if (err.path[0]) {
-            newErrors[err.path[0] as keyof SignUpFormType] = err.message;
+
+        Object.entries(fieldErrors).forEach(([key, messages]) => {
+          if (messages && messages.length > 0) {
+            newErrors[key as keyof SignUpFormType] = messages[0];
           }
         });
+
         setErrors(newErrors);
+
+        // Show validation error toast
+        const firstError = error.errors[0];
+        showErrorToast(
+          t.signUpFailed,
+          firstError?.message || t.signUpFailedMessage
+        );
 
         // Focus first field with error
         const firstErrorField = fieldOrder.find((field) => newErrors[field]);
@@ -163,7 +264,16 @@ export default function SignUpForm({ onSubmit }: SignUpFormProps) {
   };
 
   const handleSubmit = async () => {
+    // Dismiss keyboard first
+    Keyboard.dismiss();
+
     if (!validateForm()) return;
+
+    // Double-check for existing user (optional client-side check)
+    if (form.email.length === 0 || form.password.length === 0) {
+      showWarningToast(t.fieldError, "Please fill in all required fields");
+      return;
+    }
 
     setLoading(true);
     setAuthError(null);
@@ -175,73 +285,64 @@ export default function SignUpForm({ onSubmit }: SignUpFormProps) {
       });
 
       if (!result.success) {
+        // Handle specific error types
+        const errorMessage =
+          result.error || "Failed to create account. Please try again.";
+
+        if (errorMessage.toLowerCase().includes("email")) {
+          showErrorToast(t.emailExists, "This email is already registered");
+        } else if (errorMessage.toLowerCase().includes("phone")) {
+          showErrorToast(
+            t.phoneExists,
+            "This phone number is already registered"
+          );
+        } else {
+          showErrorToast(t.signUpFailed, errorMessage);
+        }
+
         setLoading(false);
         return;
       }
 
       if (result.needsVerification) {
-        Toast.show({
-          type: "success",
-          text1: "OTP sent successfully!",
-          text2: "showing modal.",
+        // Store user data in Zustand for the modal
+        setPendingUserData({
+          email: form.email,
+          name: form.name,
+          phone: form.phone,
         });
+
         setLoading(false);
-        setCodeModal(true);
+
+        // Show success toast
+        showSuccessToast(
+          t.verificationCodeSent || "Verification Code Sent",
+          `${
+            t.checkEmailForCode || "Check your email for verification code"
+          } (${form.email})`
+        );
+
+        // Navigate to modal using Expo Router
+        router.push("/modal");
+      } else {
+        showSuccessToast(t.AccountCreated, t.signupWelcome);
+        setLoading(false);
+
+        // Clear form on successful signup
+        setForm(initialState);
+
+        // Navigate after a short delay
+        setTimeout(() => {
+          router.replace("/(tabs)");
+        }, 1000);
       }
     } catch (error) {
       console.error("Sign up error:", error);
+      const errorMessage =
+        error instanceof Error ? error.message : "An unexpected error occurred";
+
+      showErrorToast(t.unexpectedError || "Unexpected Error", errorMessage);
       setLoading(false);
-    }
-  };
-
-  const handleVerifyCode = async (enteredCode: string) => {
-    if (!enteredCode || enteredCode.length !== 6) {
-      setCodeError("Please enter a valid 6-digit code");
-      return;
-    }
-
-    setOtpLoading(true);
-    setCodeError(null);
-
-    try {
-      const result = await verifyEmailOtp(form.email, enteredCode, {
-        name: form.name,
-        phone: form.phone,
-      });
-
-      if (!result.success) {
-        setCodeError(result.error || "Verification failed");
-        return;
-      }
-
-      setCodeModal(false);
-
-      Toast.show({
-        type: "success",
-        text1: "Account Created!",
-        text2: "Welcome! Your account has been created successfully.",
-      });
-
-      router.replace("/(tabs)");
-    } catch (error) {
-      console.error("Verification error:", error);
-      setCodeError("An unexpected error occurred. Please try again.");
-    } finally {
-      setOtpLoading(false);
-    }
-  };
-  const handleCloseModal = () => {
-    setCodeModal(false);
-    setCodeError(null);
-    setOtpLoading(false);
-  };
-
-  const handleResendCode = async () => {
-    try {
-      await sendVerificationOtp(form.email);
-      console.log("Code resent successfully");
-    } catch (error) {
-      console.error("Failed to resend code:", error);
     }
   };
 
@@ -252,7 +353,7 @@ export default function SignUpForm({ onSubmit }: SignUpFormProps) {
   const completionPercentage = (filledFields / 4) * 100;
 
   // Check if form is valid for submission
-  const isFormValid = (() => {
+  const isFormReady = (() => {
     try {
       SignUpSchema.parse(form);
       return true;
@@ -261,176 +362,144 @@ export default function SignUpForm({ onSubmit }: SignUpFormProps) {
     }
   })();
 
-  // Password strength calculation
-  const getPasswordStrength = (password: string) => {
-    let strength = 0;
-    const checks = [
-      password.length >= 8,
-      /[a-z]/.test(password),
-      /[A-Z]/.test(password),
-      /\d/.test(password),
-      /[!@#$%^&*(),.?":{}|<>]/.test(password),
-    ];
-    strength = checks.filter(Boolean).length;
-    return Math.min(strength, 4);
-  };
-
-  const passwordStrength = getPasswordStrength(form.password);
-  const strengthColors = ["#ef4444", "#f97316", "#eab308", "#22c55e"];
-  const strengthLabels = ["Weak", "Fair", "Good", "Strong"];
+  // Dynamic styling based on screen size
+  const containerPadding = getDynamicSize(12, 16, 20);
+  const titleFontSize = getDynamicSize(20, 22, 24);
+  const buttonHeight = getDynamicSize(48, 52, 56);
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={{ flex: 1 }}
+    <View
+      className="bg-white rounded-3xl shadow-strong self-center"
+      style={{
+        padding: containerPadding,
+        width: "100%",
+        maxWidth: getDynamicSize(340, 380, 420),
+        minHeight: isKeyboardVisible ? "auto" : screenHeight * 0.7,
+        marginVertical: getDynamicSize(10, 15, 20),
+      }}
     >
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="bg-white rounded-3xl p-6 shadow-strong max-w-xl w-full self-center">
-          {/* Progress indicator */}
-          <View className="mb-4">
-            <View className="flex-row justify-between items-center mb-2 w-4/5 m-auto">
-              <Text className="text-gray-600 text-sm">Account Setup</Text>
-              <Text className="text-gray-600 text-sm">
-                {Math.round(completionPercentage)}%
-              </Text>
-            </View>
-            <View className="h-2 bg-gray-200 rounded-full w-4/5 m-auto">
-              <View
-                className="h-2 bg-primary rounded-full"
-                style={{ width: `${completionPercentage}%` }}
-              />
-            </View>
-          </View>
-
-          <Text className="text-textDark2 text-2xl font-sans-arabic-bold text-center mb-6">
-            {translationSignUp[lang].signUp}
-          </Text>
-
-          <FormField
-            title="Name"
-            value={form.name}
-            placeholder={translationSignUp[lang].namePlaceholder}
-            handleChangeText={(v) => handleChange("name", v)}
-            error={!!errors.name}
-            errorMessage={errors.name}
-            otherStyles="mb-2"
-            returnKeyType="next"
-            onSubmitEditing={() => handleNextField("name")}
-            autoFocus={true}
-          />
-
-          <FormField
-            title="Email"
-            value={form.email}
-            placeholder={translationSignUp[lang].emailPlaceholder}
-            handleChangeText={(v) => handleChange("email", v)}
-            error={!!errors.email}
-            errorMessage={errors.email}
-            otherStyles="mb-2"
-            returnKeyType="next"
-            onSubmitEditing={() => handleNextField("email")}
-          />
-
-          <FormField
-            title="Phone"
-            value={form.phone}
-            placeholder={translationSignUp[lang].phonePlaceholder}
-            handleChangeText={(v) => handleChange("phone", v)}
-            error={!!errors.phone}
-            errorMessage={errors.phone}
-            otherStyles="mb-2"
-            returnKeyType="next"
-            onSubmitEditing={() => handleNextField("phone")}
-          />
-
-          <FormField
-            title="Password"
-            value={form.password}
-            placeholder={translationSignUp[lang].passwordPlaceholder}
-            handleChangeText={(v) => handleChange("password", v)}
-            error={!!errors.password}
-            errorMessage={errors.password}
-            otherStyles="mb-2"
-            returnKeyType="done"
-            onSubmitEditing={() => handleNextField("password")}
-          />
-
-          {/* Password strength indicator */}
-          {form.password.length > 0 && (
-            <View className="mx-6 mb-4">
-              <Text className="text-xs text-gray-600 mb-1">
-                Password Strength
-              </Text>
-              <View className="flex-row space-x-1">
-                {[1, 2, 3, 4].map((level) => (
-                  <View
-                    key={level}
-                    className="flex-1 h-2 rounded-full"
-                    style={{
-                      backgroundColor:
-                        passwordStrength >= level
-                          ? strengthColors[passwordStrength - 1]
-                          : "#e5e7eb",
-                    }}
-                  />
-                ))}
-              </View>
-              {passwordStrength > 0 && (
-                <Text
-                  className="text-xs mt-1"
-                  style={{
-                    color: strengthColors[passwordStrength - 1],
-                  }}
-                >
-                  {strengthLabels[passwordStrength - 1]}
-                </Text>
-              )}
-            </View>
-          )}
-
-          {/* Error Display */}
-          {supabaseError && (
-            <View className="mx-6 mb-4 p-3 bg-red-50 rounded-lg border border-red-200">
-              <Text className="text-red-600 text-sm text-center">
-                {supabaseError}
-              </Text>
-            </View>
-          )}
-
-          {/* Submit Button */}
-          <TouchableOpacity
-            className={`mx-6 mt-4 p-4 rounded-2xl ${
-              isFormValid && !loading ? "bg-primary" : "bg-gray-300"
-            }`}
-            onPress={handleSubmit}
-            disabled={!isFormValid || loading}
-          >
-            {loading ? (
-              <ActivityIndicator color="white" size="small" />
-            ) : (
-              <Text className="text-white text-lg font-semibold text-center">
-                {translationSignUp[lang].signUp}
-              </Text>
-            )}
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-
-      {/* OTP Verification Modal */}
-      <CodeModal
-        visible={codeModal}
-        onClose={handleCloseModal}
-        onSubmit={handleVerifyCode}
-        onResend={handleResendCode}
-        email={form.email}
-        loading={otpLoading}
-        error={codeError}
-        lang={lang}
+      {/* Progress Indicator */}
+      <ProgressBar
+        percentage={completionPercentage}
+        height={getDynamicSize(6, 8, 8)}
+        title={t.accountSetup || "Account Setup"}
+        animated={true}
       />
-    </KeyboardAvoidingView>
+
+      {/* Form Fields */}
+      <FormField
+        ref={fieldRefs.name}
+        title="Name"
+        value={form.name}
+        placeholder={t.namePlaceholder}
+        handleChangeText={(v) => handleChange("name", v)}
+        error={!!errors.name}
+        errorMessage={errors.name}
+        returnKeyType="next"
+        onSubmitEditing={() => handleNextField("name")}
+        autoFocus={true}
+        autoCapitalize="words"
+        maxLength={50}
+      />
+
+      <FormField
+        ref={fieldRefs.email}
+        title="Email"
+        value={form.email}
+        placeholder={t.emailPlaceholder}
+        handleChangeText={(v) => handleChange("email", v)}
+        error={!!errors.email}
+        errorMessage={errors.email}
+        returnKeyType="next"
+        onSubmitEditing={() => handleNextField("email")}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        maxLength={100}
+      />
+
+      <FormField
+        ref={fieldRefs.phone}
+        title="Phone"
+        value={form.phone}
+        placeholder={t.phonePlaceholder}
+        handleChangeText={(v) => handleChange("phone", v)}
+        error={!!errors.phone}
+        errorMessage={errors.phone}
+        returnKeyType="next"
+        onSubmitEditing={() => handleNextField("phone")}
+        keyboardType="phone-pad"
+        maxLength={15}
+      />
+
+      <FormField
+        ref={fieldRefs.password}
+        title="Password"
+        value={form.password}
+        placeholder={t.passwordPlaceholder}
+        handleChangeText={(v) => handleChange("password", v)}
+        error={!!errors.password}
+        errorMessage={errors.password}
+        returnKeyType="done"
+        onSubmitEditing={() => handleNextField("password")}
+        isPassword={true}
+        maxLength={128}
+      />
+
+      {/* Password Strength Indicator */}
+      <PasswordStrengthIndicator password={form.password} lang={lang} />
+
+      {/* Error Display */}
+      {supabaseError && (
+        <View className="mb-4 p-3 bg-red-50 rounded-lg border border-red-200">
+          <Text
+            className="text-red-600 text-center"
+            style={{ fontSize: getDynamicSize(12, 13, 14) }}
+          >
+            {supabaseError}
+          </Text>
+        </View>
+      )}
+
+      {/* Submit Button */}
+      <TouchableOpacity
+        className={`mt-6 rounded-2xl ${
+          isFormReady && !loading ? "bg-primary" : "bg-gray-300"
+        }`}
+        style={{ height: buttonHeight }}
+        onPress={handleSubmit}
+        disabled={!isFormReady || loading}
+        activeOpacity={0.8}
+      >
+        <View className="flex-1 items-center justify-center">
+          {loading ? (
+            <View className="flex-row items-center">
+              <ActivityIndicator color="white" size="small" />
+              <Text
+                className="text-white font-semibold ml-2"
+                style={{ fontSize: getDynamicSize(14, 16, 18) }}
+              >
+                Creating Account...
+              </Text>
+            </View>
+          ) : (
+            <Text
+              className="text-white font-semibold"
+              style={{ fontSize: getDynamicSize(14, 16, 18) }}
+            >
+              {t.signUp}
+            </Text>
+          )}
+        </View>
+      </TouchableOpacity>
+
+      {/* Privacy Policy Agreement */}
+      <Text
+        className="text-gray-500 text-center mt-4"
+        style={{ fontSize: getDynamicSize(11, 12, 13) }}
+      >
+        {t.agreeText} <Text className="text-primary">{t.policiesText}</Text>
+      </Text>
+    </View>
   );
 }

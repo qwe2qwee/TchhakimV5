@@ -1,4 +1,9 @@
+import {
+  profileErrorMessages,
+  signInErrorMessages,
+} from "@/constants/langs/AuthLang";
 import { cleanupLastSeenTracking } from "@/lib/lastSeenTracker";
+import { Language } from "@/types";
 import { UserProfile } from "@/types/product";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
@@ -9,6 +14,7 @@ import {
   type GuestUser,
 } from "../lib/guestTracking";
 import {
+  checkUserStatus,
   createUserProfile,
   getCurrentUser,
   getUserProfile,
@@ -56,12 +62,14 @@ interface AuthState {
   }>;
   signIn: (
     email: string,
-    password: string
+    password: string,
+    lang: "ar" | "en" | "fr"
   ) => Promise<{ success: boolean; error?: string }>;
   verifyEmailOtp: (
     email: string,
     otp: string,
-    userData?: { name: string; phone: string }
+    userData?: { name: string; phone: string },
+    lang?: "ar" | "en" | "fr"
   ) => Promise<{ success: boolean; error?: string }>;
   sendVerificationOtp: (
     email: string
@@ -124,37 +132,56 @@ export const useAuthStore = create<AuthState>()(
         set({ authError: null });
 
         try {
+          const {
+            exists,
+            confirmed,
+            error: checkError,
+          } = await checkUserStatus(email);
+
+          if (checkError) {
+            set({ authError: "Failed to check user status", isLoading: false });
+            return { success: false, error: "Failed to check user status" };
+          }
+
+          // ✅ حالة: المستخدم موجود ومفعل
+          if (exists) {
+            set({
+              authError: "Email already registered and verified",
+              isLoading: false,
+            });
+            return {
+              success: false,
+              error: "Email already registered and verified",
+            };
+          }
+
+          // ✅ حالة: المستخدم موجود لكن لم يتم التحقق
+          if (exists && !confirmed) {
+            const resendResult = await sendOtpToEmail(email);
+
+            if (resendResult.error) {
+              set({
+                authError:
+                  typeof resendResult.error === "object" &&
+                  "message" in resendResult.error
+                    ? (resendResult.error as { message: string }).message
+                    : "Failed to resend verification code",
+                isLoading: false,
+              });
+              return {
+                success: false,
+                error: "Failed to resend verification code",
+              };
+            }
+
+            set({ isLoading: false });
+            return { success: true, needsVerification: true };
+          }
+
+          // ✅ حالة: المستخدم غير موجود — نسوي signUp
           const { data, error } = await signUpWithEmail(email, password);
 
           if (error) {
-            // If user already exists, send OTP for verification
-            if (error.message?.includes("already registered")) {
-              const otpResult = await sendOtpToEmail(email);
-              if (otpResult.error) {
-                set({
-                  authError:
-                    (typeof otpResult.error === "object" &&
-                    otpResult.error &&
-                    "message" in otpResult.error
-                      ? (otpResult.error as { message: string }).message
-                      : undefined) || "Failed to send verification code",
-                  isLoading: false,
-                });
-                return {
-                  success: false,
-                  error:
-                    typeof otpResult.error === "object" &&
-                    otpResult.error &&
-                    "message" in otpResult.error
-                      ? (otpResult.error as { message: string }).message
-                      : undefined,
-                };
-              }
-              await getCurrentUser();
-              set({ isLoading: false });
-              return { success: true, needsVerification: true };
-            }
-
             set({
               authError: error.message || "Sign up failed",
               isLoading: false,
@@ -162,48 +189,54 @@ export const useAuthStore = create<AuthState>()(
             return { success: false, error: error.message };
           }
 
-          // Sign up successful, but needs email verification
           set({ isLoading: false });
           return { success: true, needsVerification: true };
         } catch (error) {
           const errorMessage =
             error instanceof Error ? error.message : "Sign up failed";
-          set({
-            authError: errorMessage,
-            isLoading: false,
-          });
+          set({ authError: errorMessage, isLoading: false });
           return { success: false, error: errorMessage };
         }
       },
 
-      signIn: async (email, password) => {
+      signIn: async (email, password, lang) => {
         set({ isLoading: true, authError: null });
 
         try {
-          const { data, error } = await signInWithEmail(email, password);
+          const { data, error, errorType } = await signInWithEmail(
+            email,
+            password
+          );
 
           if (error || !data?.user) {
-            const errorMessage = error?.message || "Sign in failed";
+            const message =
+              signInErrorMessages[
+                (errorType as keyof typeof signInErrorMessages) || "default"
+              ][lang] || signInErrorMessages["default"][lang];
+
             set({
-              authError: errorMessage,
+              authError: message,
               isLoading: false,
             });
-            return { success: false, error: errorMessage };
+            return { success: false, error: message };
           }
 
-          // Get user profile from database
           const { profile, error: profileError } = await getUserProfile(
             data.user.id
           );
 
           if (profileError || !profile) {
-            // User might not have a profile yet, sign them out
             await supabaseSignOut();
+
+            const profileMsg =
+              profileErrorMessages["invalid_user_data"]?.[lang] ||
+              profileErrorMessages["insert_error"]?.[lang];
+
             set({
-              authError: "User profile not found. Please contact support.",
+              authError: profileMsg,
               isLoading: false,
             });
-            return { success: false, error: "User profile not found" };
+            return { success: false, error: profileMsg };
           }
 
           const user: User = {
@@ -223,21 +256,24 @@ export const useAuthStore = create<AuthState>()(
 
           return { success: true };
         } catch (error) {
+          const fallback = signInErrorMessages["default"][lang];
           const errorMessage =
-            error instanceof Error ? error.message : "Sign in failed";
+            error instanceof Error ? error.message : fallback;
+
           set({
             authError: errorMessage,
             isLoading: false,
           });
+
           return { success: false, error: errorMessage };
         }
       },
 
-      verifyEmailOtp: async (email, otp, userData) => {
+      verifyEmailOtp: async (email, otp, userData, lang: Language = "en") => {
         set({ isLoading: true, authError: null });
 
         try {
-          const { data, error } = await verifyOtp(email, otp);
+          const { data, error } = await verifyOtp(email, otp, lang);
 
           if (error || !data?.user) {
             const errorMessage =
@@ -253,7 +289,11 @@ export const useAuthStore = create<AuthState>()(
 
           // Create user profile if userData is provided
           if (userData) {
-            const profileResult = await createUserProfile(data.user, userData);
+            const profileResult = await createUserProfile(
+              data.user,
+              userData,
+              lang
+            );
             if (profileResult.error) {
               console.error("Profile creation failed:", profileResult.error);
               // Continue with authentication even if profile creation fails

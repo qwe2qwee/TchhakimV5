@@ -1,4 +1,3 @@
-import { useColorScheme } from "@/hooks/useColorScheme";
 import { setupLastSeenTracking } from "@/lib/lastSeenTracker";
 import { cleanOldCache } from "@/lib/services/audioCache";
 import { useFonts } from "expo-font";
@@ -6,6 +5,7 @@ import { router, Stack, useSegments } from "expo-router";
 import React, { useCallback, useEffect } from "react";
 import { I18nManager } from "react-native";
 import "react-native-reanimated";
+import Toast from "react-native-toast-message";
 import LoadingScreen from "../components/Auth/LoadingScreen";
 import { useAuthStore } from "../stores/useAuthStore";
 
@@ -32,7 +32,6 @@ const configureRTL = () => {
 };
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   const [fontsLoaded, fontError] = useFonts(FONTS);
   const isAppFirstLoad = useAuthStore((state) => state.isAppFirstLoad);
   const initializeAuth = useAuthStore((state) => state.initializeAuth);
@@ -108,9 +107,17 @@ export default function RootLayout() {
         {/* فقط المستخدمين الحقيقيين يشوفون (tabs) */}
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="screens" />
+
         {/* تحويل فوري حسب الحالة */}
         <Stack.Screen name="+not-found" />
+        <Stack.Screen
+          name="modal"
+          options={{
+            presentation: "modal",
+          }}
+        />
       </Stack>
+      <Toast />
     </>
   );
 }

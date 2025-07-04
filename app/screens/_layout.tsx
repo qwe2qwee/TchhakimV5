@@ -25,6 +25,18 @@ export default function StackLayout() {
         name="CityNeighborhoodPicker"
         options={{ headerShown: false }}
       />
+      <Stack.Screen
+        name="ForgotPasswordScreen"
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="SetNewPasswordScreen"
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="VerifyResetOtpScreen"
+        options={{ headerShown: false }}
+      />
     </Stack>
   );
 }

@@ -1182,6 +1182,8 @@ export const THEME = {
     textLight: "#707070",
     white: "#FFFFFF",
     border: "#E0E0E0",
+    success: "#22C55E",
+    error: "#EF4444",
   },
   SPACING: {
     xs: 2,

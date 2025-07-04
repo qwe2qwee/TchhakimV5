@@ -2,12 +2,13 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import Toast from "react-native-toast-message";
+
 import {
   translationLogin,
   translationSignUp,
@@ -39,6 +40,35 @@ export default function SignInForm() {
     };
   }, []);
 
+  const showSuccessMessage = (message: string) => {
+    Toast.show({
+      type: "success",
+      text1: message,
+      position: "top",
+      visibilityTime: 2500,
+    });
+  };
+
+  const showErrorMessage = (title: string, message?: string) => {
+    Toast.show({
+      type: "error",
+      text1: title,
+      text2: message,
+      position: "top",
+      visibilityTime: 3000,
+    });
+  };
+
+  const showInfoMessage = (title: string, message?: string) => {
+    Toast.show({
+      type: "info",
+      text1: title,
+      text2: message,
+      position: "top",
+      visibilityTime: 2500,
+    });
+  };
+
   const handleChange = (key: "email" | "password", value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
@@ -50,12 +80,16 @@ export default function SignInForm() {
     let newErrors: { email?: string; password?: string } = {};
 
     if (!form.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) {
-      newErrors.email = "Please enter a valid email address";
+      newErrors.email =
+        translationLogin[lang].invalidEmail ||
+        "Please enter a valid email address";
       valid = false;
     }
 
     if (!form.password || form.password.length < 6) {
-      newErrors.password = "Password must be at least 6 characters";
+      newErrors.password =
+        translationLogin[lang].invalidPassword ||
+        "Password must be at least 6 characters";
       valid = false;
     }
 
@@ -63,11 +97,9 @@ export default function SignInForm() {
     return valid;
   };
 
-  const showSuccessMessage = (message: string) => {
-    Alert.alert("Success", message, [{ text: "OK" }]);
-  };
-
   const redirectToApp = () => {
+    // Clear form after successful login
+    setForm({ email: "", password: "" });
     // Small delay to ensure state is updated
     setTimeout(() => {
       router.replace("/(tabs)");
@@ -82,34 +114,53 @@ export default function SignInForm() {
     setAuthError(null);
 
     try {
-      const result = await signIn(form.email, form.password);
+      const result = await signIn(form.email, form.password, lang);
 
       if (!result.success) {
         // Handle specific error cases with user-friendly messages
-        let errorMessage = result.error || "Login failed. Please try again.";
+        let errorMessage =
+          result.error ||
+          translationLogin[lang].loginFailed ||
+          "Login failed. Please try again.";
 
         if (errorMessage.includes("Invalid login credentials")) {
           errorMessage =
+            translationLogin[lang].invalidCredentials ||
             "Invalid email or password. Please check your credentials.";
         } else if (errorMessage.includes("Email not confirmed")) {
-          errorMessage = "Please verify your email address before signing in.";
+          errorMessage =
+            translationLogin[lang].emailNotConfirmed ||
+            "Please verify your email address before signing in.";
         } else if (errorMessage.includes("too many requests")) {
           errorMessage =
+            translationLogin[lang].tooManyRequests ||
             "Too many login attempts. Please wait a moment and try again.";
         }
 
+        // Show error toast instead of setting form errors
+        showErrorMessage(
+          translationLogin[lang].loginFailed || "Login Failed",
+          errorMessage
+        );
         setErrors({ email: errorMessage });
         return;
       }
 
       // Show success message
-      showSuccessMessage("Welcome back!");
+      showSuccessMessage(translationLogin[lang].welcomeBack || "Welcome back!");
 
       // Navigate to main app
       redirectToApp();
     } catch (error) {
       console.error("Sign in exception:", error);
-      const errorMessage = "An unexpected error occurred. Please try again.";
+      const errorMessage =
+        translationLogin[lang].unexpectedError ||
+        "An unexpected error occurred. Please try again.";
+
+      showErrorMessage(
+        translationLogin[lang].loginFailed || "Login Failed",
+        errorMessage
+      );
       setErrors({ email: errorMessage });
     } finally {
       setLoading(false);
@@ -125,15 +176,33 @@ export default function SignInForm() {
       const result = await signInAsGuest();
 
       if (result.success) {
-        showSuccessMessage("Welcome! You're browsing as a guest.");
+        showSuccessMessage(
+          translationLogin[lang].guestWelcome ||
+            "Welcome! You're browsing as a guest."
+        );
         redirectToApp();
       } else {
-        const errorMessage = result.error || "Failed to create guest session";
+        const errorMessage =
+          result.error ||
+          translationLogin[lang].guestSessionFailed ||
+          "Failed to create guest session";
+
+        showErrorMessage(
+          translationLogin[lang].guestSessionError || "Guest Sign In Failed",
+          errorMessage
+        );
         setErrors({ email: errorMessage });
       }
     } catch (error) {
       console.error("Guest sign in error:", error);
-      const errorMessage = "Failed to create guest session. Please try again.";
+      const errorMessage =
+        translationLogin[lang].guestSessionError ||
+        "Failed to create guest session. Please try again.";
+
+      showErrorMessage(
+        translationLogin[lang].guestSessionError || "Guest Sign In Failed",
+        errorMessage
+      );
       setErrors({ email: errorMessage });
     } finally {
       setGuestLoading(false);
@@ -141,30 +210,7 @@ export default function SignInForm() {
   };
 
   const handleForgotPassword = () => {
-    if (form.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) {
-      Alert.alert(
-        "Reset Password",
-        `Send password reset link to ${form.email}?`,
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Send",
-            onPress: () => {
-              // TODO: Implement password reset
-              Alert.alert(
-                "Info",
-                "Password reset functionality will be implemented soon."
-              );
-            },
-          },
-        ]
-      );
-    } else {
-      Alert.alert(
-        "Email Required",
-        "Please enter your email address first, then try forgot password."
-      );
-    }
+    router.push("/screens/ForgotPasswordScreen");
   };
 
   const isLoading = loading || guestLoading;
@@ -172,9 +218,14 @@ export default function SignInForm() {
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1 }} className="">
       <View className="bg-white rounded-3xl p-6 shadow-strong max-w-xl w-full self-center">
-        <Text className="text-textDark2 text-2xl font-sans-arabic-bold text-center mb-6">
-          {translationLogin[lang].login}
-        </Text>
+        {/* Show global auth error at the top */}
+        {authError && (
+          <View className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
+            <Text className="text-red-600 text-sm text-center font-medium">
+              {authError}
+            </Text>
+          </View>
+        )}
 
         <FormField
           title="Email"
@@ -182,32 +233,27 @@ export default function SignInForm() {
           placeholder={translationSignUp[lang].emailPlaceholder}
           handleChangeText={(v) => handleChange("email", v)}
           error={!!errors.email}
-          otherStyles="mb-2"
           editable={!isLoading}
         />
         {errors.email && (
           <Text className="text-red-500 text-xs mb-2 ml-6">{errors.email}</Text>
         )}
 
-        <FormField
-          title="Password"
-          value={form.password}
-          placeholder={translationLogin[lang].passwordPlaceholder}
-          handleChangeText={(v) => handleChange("password", v)}
-          error={!!errors.password}
-          otherStyles="mb-2"
-          editable={!isLoading}
-        />
+        <View className="relative">
+          <FormField
+            title="Password"
+            value={form.password}
+            placeholder={translationLogin[lang].passwordPlaceholder}
+            handleChangeText={(v) => handleChange("password", v)}
+            error={!!errors.password}
+            editable={!isLoading}
+            returnKeyType="go"
+          />
+        </View>
+
         {errors.password && (
           <Text className="text-red-500 text-xs mb-2 ml-6">
             {errors.password}
-          </Text>
-        )}
-
-        {/* Show global auth error */}
-        {authError && (
-          <Text className="text-red-500 text-xs mb-2 ml-6 text-center">
-            {authError}
           </Text>
         )}
 
@@ -234,6 +280,9 @@ export default function SignInForm() {
           {loading ? (
             <View className="flex-row items-center justify-center">
               <ActivityIndicator color="#fff" size="small" />
+              <Text className="text-white font-sans-arabic-semibold text-lg tracking-wide ml-2">
+                {translationLogin[lang].signingIn || "Signing in..."}
+              </Text>
             </View>
           ) : (
             <Text className="text-white font-sans-arabic-semibold text-lg tracking-wide">
@@ -254,6 +303,10 @@ export default function SignInForm() {
           {guestLoading ? (
             <View className="flex-row items-center justify-center">
               <ActivityIndicator color="#666" size="small" />
+              <Text className="text-[#666] font-sans-arabic-semibold text-lg tracking-wide ml-2">
+                {translationLogin[lang].connectingAsGuest ||
+                  "Connecting as guest..."}
+              </Text>
             </View>
           ) : (
             <Text className="text-[#666] font-sans-arabic-semibold text-lg tracking-wide">
