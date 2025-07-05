@@ -10,8 +10,8 @@ import ProductSummary from "@/components/Home/ProductSummary";
 import { categoryOptions, THEME, useResponsive } from "@/constants";
 import { translationFilterPage } from "@/constants/lang";
 import { styles } from "@/constants/styles/categoriesStyles";
+import { useAuth, useAuthLang } from "@/hooks/useAuth";
 import { fetchFilteredProducts } from "@/lib/services/productService";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { CategoryLevel, ProductWithImages } from "@/types/category";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
@@ -31,8 +31,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 const Categories = () => {
-  const { user, lang: language } = useAuthStore();
-
+  const language = useAuthLang();
+  const { user } = useAuth();
   // Memoize translations
   const t = useMemo(() => translationFilterPage[language || "ar"], [language]);
   const responsive = useResponsive();
@@ -187,7 +187,7 @@ const Categories = () => {
       <View style={styles.productCardContainer}>
         <CardHome
           key={item.product_id}
-          item={item} // Removed 'as any' - fix CardHome props type instead
+          item={item as any} // Removed 'as any' - fix CardHome props type instead
           currentUserId={currentUserId}
           isGuest={isGuest}
           setModalVisible={() => setModalVisible(true)}

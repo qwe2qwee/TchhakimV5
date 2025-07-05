@@ -12,13 +12,13 @@ import { icons } from "../../constants";
 import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
 import { translationCardHome } from "@/constants/langs/HomeLang";
-import { getUserNameAndImageFilenameById } from "@/lib/supabaseAPIS/Auth";
+import { useAuth, useAuthData } from "@/hooks/useAuth";
 import {
   getProductLikesCount,
   getProductViewCount,
   trackProductViewOnce,
 } from "@/lib/supabaseAPIS/Products";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { getUserNameAndImageFilenameById } from "@/lib/supabaseMssagesUserInfo";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { useProductViewStore } from "@/stores/useProductViewStore";
 import { ProductList } from "@/types/product";
@@ -51,7 +51,8 @@ const CardHome: React.FC<CardHomeProps> = ({
 }) => {
   const router = useRouter();
   const [loadingDetails, setLoadingDetails] = useState(false);
-  const { user, lang: language } = useAuthStore();
+  const { user } = useAuth();
+  const { lang: language } = useAuthData();
 
   const [likeCount, setLikeCount] = useState(0);
   const [viewsCount, setViewsCount] = useState(0);

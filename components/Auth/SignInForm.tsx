@@ -1,22 +1,17 @@
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
 import Toast from "react-native-toast-message";
 
+import { useAuthActions, useAuthData, useAuthError } from "@/hooks/useAuth";
 import {
   translationLogin,
   translationSignUp,
 } from "../../constants/langs/AuthLang";
-import { useAuthStore } from "../../stores/useAuthStore";
 import { FormField } from "./FormField";
 
-export default function SignInForm() {
+// تحسين 1: استخدام React.memo لتجنب إعادة الرسم غير الضرورية
+export default React.memo(function SignInForm() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState<{ email?: string; password?: string }>(
     {}
@@ -26,30 +21,39 @@ export default function SignInForm() {
 
   const router = useRouter();
 
-  // Proper Zustand store access - individual selectors
-  const lang = useAuthStore((state) => state.lang);
-  const signIn = useAuthStore((state) => state.signIn);
-  const signInAsGuest = useAuthStore((state) => state.signInAsGuest);
-  const setAuthError = useAuthStore((state) => state.setAuthError);
-  const authError = useAuthStore((state) => state.authError);
+  // ✅ استبدله بـ
+  const { lang } = useAuthData();
+  const { signIn, signInAsGuest, setAuthError } = useAuthActions();
+  const authError = useAuthError();
 
-  // Clear errors when component unmounts
+  // تحسين 3: تنظيف الموارد بشكل صحيح
   useEffect(() => {
     return () => {
       setAuthError(null);
+      // تنظيف أي timers أو listeners أخرى
     };
-  }, []);
+  }, [setAuthError]);
 
-  const showSuccessMessage = (message: string) => {
+  // تحسين 4: استخدام useMemo للحسابات المكلفة
+  const translations = useMemo(
+    () => ({
+      login: translationLogin[lang],
+      signUp: translationSignUp[lang],
+    }),
+    [lang]
+  );
+
+  // تحسين 5: تخزين دوال Toast في useCallback
+  const showSuccessMessage = useCallback((message: string) => {
     Toast.show({
       type: "success",
       text1: message,
       position: "top",
       visibilityTime: 2500,
     });
-  };
+  }, []);
 
-  const showErrorMessage = (title: string, message?: string) => {
+  const showErrorMessage = useCallback((title: string, message?: string) => {
     Toast.show({
       type: "error",
       text1: title,
@@ -57,9 +61,9 @@ export default function SignInForm() {
       position: "top",
       visibilityTime: 3000,
     });
-  };
+  }, []);
 
-  const showInfoMessage = (title: string, message?: string) => {
+  const showInfoMessage = useCallback((title: string, message?: string) => {
     Toast.show({
       type: "info",
       text1: title,
@@ -67,46 +71,83 @@ export default function SignInForm() {
       position: "top",
       visibilityTime: 2500,
     });
-  };
+  }, []);
 
-  const handleChange = (key: "email" | "password", value: string) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-    setErrors((prev) => ({ ...prev, [key]: undefined }));
-    setAuthError(null); // Clear global auth error
-  };
+  // تحسين 6: تحسين دالة handleChange
+  const handleChange = useCallback(
+    (key: "email" | "password", value: string) => {
+      setForm((prev) => ({ ...prev, [key]: value }));
+      // تنظيف الأخطاء فقط إذا كانت موجودة
+      setErrors((prev) => {
+        if (prev[key]) {
+          return { ...prev, [key]: undefined };
+        }
+        return prev;
+      });
+      setAuthError(null);
+    },
+    [setAuthError]
+  );
 
-  const validate = () => {
-    let valid = true;
-    let newErrors: { email?: string; password?: string } = {};
+  // تحسين 7: تحسين دالة التحقق
+  const validate = useCallback(() => {
+    const newErrors: { email?: string; password?: string } = {};
 
     if (!form.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) {
       newErrors.email =
-        translationLogin[lang].invalidEmail ||
-        "Please enter a valid email address";
-      valid = false;
+        translations.login.invalidEmail || "Please enter a valid email address";
     }
 
     if (!form.password || form.password.length < 6) {
       newErrors.password =
-        translationLogin[lang].invalidPassword ||
+        translations.login.invalidPassword ||
         "Password must be at least 6 characters";
-      valid = false;
     }
 
     setErrors(newErrors);
-    return valid;
-  };
+    return Object.keys(newErrors).length === 0;
+  }, [form.email, form.password, translations.login]);
 
-  const redirectToApp = () => {
-    // Clear form after successful login
+  // تحسين 8: تحسين دالة التوجيه
+  const redirectToApp = useCallback(() => {
     setForm({ email: "", password: "" });
-    // Small delay to ensure state is updated
-    setTimeout(() => {
+    // استخدام requestAnimationFrame بدلاً من setTimeout
+    requestAnimationFrame(() => {
       router.replace("/(tabs)");
-    }, 100);
-  };
+    });
+  }, [router]);
 
-  const handleSignIn = async () => {
+  // تحسين 9: تحسين معالجة الأخطاء
+  const getErrorMessage = useCallback(
+    (error: string) => {
+      if (error.includes("Invalid login credentials")) {
+        return (
+          translations.login.invalidCredentials ||
+          "Invalid email or password. Please check your credentials."
+        );
+      }
+      if (error.includes("Email not confirmed")) {
+        return (
+          translations.login.emailNotConfirmed ||
+          "Please verify your email address before signing in."
+        );
+      }
+      if (error.includes("too many requests")) {
+        return (
+          translations.login.tooManyRequests ||
+          "Too many login attempts. Please wait a moment and try again."
+        );
+      }
+      return (
+        error ||
+        translations.login.loginFailed ||
+        "Login failed. Please try again."
+      );
+    },
+    [translations.login]
+  );
+
+  const handleSignIn = useCallback(async () => {
     if (!validate()) return;
 
     setLoading(true);
@@ -117,57 +158,45 @@ export default function SignInForm() {
       const result = await signIn(form.email, form.password, lang);
 
       if (!result.success) {
-        // Handle specific error cases with user-friendly messages
-        let errorMessage =
-          result.error ||
-          translationLogin[lang].loginFailed ||
-          "Login failed. Please try again.";
-
-        if (errorMessage.includes("Invalid login credentials")) {
-          errorMessage =
-            translationLogin[lang].invalidCredentials ||
-            "Invalid email or password. Please check your credentials.";
-        } else if (errorMessage.includes("Email not confirmed")) {
-          errorMessage =
-            translationLogin[lang].emailNotConfirmed ||
-            "Please verify your email address before signing in.";
-        } else if (errorMessage.includes("too many requests")) {
-          errorMessage =
-            translationLogin[lang].tooManyRequests ||
-            "Too many login attempts. Please wait a moment and try again.";
-        }
-
-        // Show error toast instead of setting form errors
+        const errorMessage = getErrorMessage(result.error || "");
         showErrorMessage(
-          translationLogin[lang].loginFailed || "Login Failed",
+          translations.login.loginFailed || "Login Failed",
           errorMessage
         );
         setErrors({ email: errorMessage });
         return;
       }
 
-      // Show success message
-      showSuccessMessage(translationLogin[lang].welcomeBack || "Welcome back!");
-
-      // Navigate to main app
+      showSuccessMessage(translations.login.welcomeBack || "Welcome back!");
       redirectToApp();
     } catch (error) {
       console.error("Sign in exception:", error);
       const errorMessage =
-        translationLogin[lang].unexpectedError ||
+        translations.login.unexpectedError ||
         "An unexpected error occurred. Please try again.";
-
       showErrorMessage(
-        translationLogin[lang].loginFailed || "Login Failed",
+        translations.login.loginFailed || "Login Failed",
         errorMessage
       );
       setErrors({ email: errorMessage });
     } finally {
       setLoading(false);
     }
-  };
+  }, [
+    validate,
+    signIn,
+    form.email,
+    form.password,
+    lang,
+    getErrorMessage,
+    showErrorMessage,
+    showSuccessMessage,
+    redirectToApp,
+    translations.login,
+    setAuthError,
+  ]);
 
-  const handleGuestSignIn = async () => {
+  const handleGuestSignIn = useCallback(async () => {
     setGuestLoading(true);
     setErrors({});
     setAuthError(null);
@@ -177,18 +206,17 @@ export default function SignInForm() {
 
       if (result.success) {
         showSuccessMessage(
-          translationLogin[lang].guestWelcome ||
+          translations.login.guestWelcome ||
             "Welcome! You're browsing as a guest."
         );
         redirectToApp();
       } else {
         const errorMessage =
           result.error ||
-          translationLogin[lang].guestSessionFailed ||
+          translations.login.guestSessionFailed ||
           "Failed to create guest session";
-
         showErrorMessage(
-          translationLogin[lang].guestSessionError || "Guest Sign In Failed",
+          translations.login.guestSessionError || "Guest Sign In Failed",
           errorMessage
         );
         setErrors({ email: errorMessage });
@@ -196,130 +224,153 @@ export default function SignInForm() {
     } catch (error) {
       console.error("Guest sign in error:", error);
       const errorMessage =
-        translationLogin[lang].guestSessionError ||
+        translations.login.guestSessionError ||
         "Failed to create guest session. Please try again.";
-
       showErrorMessage(
-        translationLogin[lang].guestSessionError || "Guest Sign In Failed",
+        translations.login.guestSessionError || "Guest Sign In Failed",
         errorMessage
       );
       setErrors({ email: errorMessage });
     } finally {
       setGuestLoading(false);
     }
-  };
+  }, [
+    signInAsGuest,
+    showSuccessMessage,
+    showErrorMessage,
+    redirectToApp,
+    translations.login,
+    setAuthError,
+  ]);
 
-  const handleForgotPassword = () => {
+  const handleForgotPassword = useCallback(() => {
     router.push("/screens/ForgotPasswordScreen");
-  };
+  }, [router]);
 
-  const isLoading = loading || guestLoading;
+  // تحسين 10: حساب الحالة المحسّنة
+  const isLoading = useMemo(
+    () => loading || guestLoading,
+    [loading, guestLoading]
+  );
+
+  // تحسين 11: تجميع الأساليب المشتركة
+  const buttonStyle = useMemo(
+    () => ({
+      base: "h-14 rounded-2xl items-center justify-center",
+      primary: "bg-primary shadow-wideLight",
+      primaryDisabled: "bg-primary/70 shadow-wideLight",
+      secondary: "bg-[#F0F0F0] mt-3",
+      secondaryDisabled: "bg-gray-300 mt-3",
+    }),
+    []
+  );
 
   return (
-    <ScrollView contentContainerStyle={{ flexGrow: 1 }} className="">
-      <View className="bg-white rounded-3xl p-6 shadow-strong max-w-xl w-full self-center">
-        {/* Show global auth error at the top */}
-        {authError && (
-          <View className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
-            <Text className="text-red-600 text-sm text-center font-medium">
-              {authError}
+    <View className="bg-white rounded-3xl p-6 shadow-strong max-w-xl w-full self-center">
+      {/* عرض الخطأ العام */}
+      {authError && (
+        <View className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
+          <Text className="text-red-600 text-sm text-center font-medium">
+            {authError}
+          </Text>
+        </View>
+      )}
+
+      <FormField
+        title="Email"
+        value={form.email}
+        placeholder={translations.signUp.emailPlaceholder}
+        handleChangeText={handleChange.bind(null, "email")}
+        error={!!errors.email}
+        editable={!isLoading}
+        keyboardType="email-address" // تحسين للوحة المفاتيح
+        autoCapitalize="none" // تحسين للوحة المفاتيح
+        autoComplete="email" // تحسين للوحة المفاتيح
+      />
+      {errors.email && (
+        <Text className="text-red-500 text-xs mb-2 ml-6">{errors.email}</Text>
+      )}
+
+      <FormField
+        title="Password"
+        value={form.password}
+        placeholder={translations.login.passwordPlaceholder}
+        handleChangeText={handleChange.bind(null, "password")}
+        error={!!errors.password}
+        editable={!isLoading}
+        returnKeyType="go"
+        secureTextEntry={true}
+        autoComplete="password" // تحسين للوحة المفاتيح
+      />
+
+      {errors.password && (
+        <Text className="text-red-500 text-xs mb-2 ml-6">
+          {errors.password}
+        </Text>
+      )}
+
+      {/* رابط نسيان كلمة المرور */}
+      <TouchableOpacity
+        className="self-end mb-4"
+        onPress={handleForgotPassword}
+        disabled={isLoading}
+        activeOpacity={0.7}
+      >
+        <Text className="text-primary text-sm underline">
+          {translations.login.forgotPassword}
+        </Text>
+      </TouchableOpacity>
+
+      {/* زر تسجيل الدخول */}
+      <TouchableOpacity
+        className={`${buttonStyle.base} ${
+          loading ? buttonStyle.primaryDisabled : buttonStyle.primary
+        }`}
+        onPress={handleSignIn}
+        activeOpacity={0.85}
+        disabled={isLoading}
+      >
+        {loading ? (
+          <View className="flex-row items-center justify-center">
+            <ActivityIndicator color="#fff" size="small" />
+            <Text className="text-white font-sans-arabic-semibold text-lg tracking-wide ml-2">
+              {translations.login.signingIn || "Signing in..."}
             </Text>
           </View>
-        )}
-
-        <FormField
-          title="Email"
-          value={form.email}
-          placeholder={translationSignUp[lang].emailPlaceholder}
-          handleChangeText={(v) => handleChange("email", v)}
-          error={!!errors.email}
-          editable={!isLoading}
-        />
-        {errors.email && (
-          <Text className="text-red-500 text-xs mb-2 ml-6">{errors.email}</Text>
-        )}
-
-        <View className="relative">
-          <FormField
-            title="Password"
-            value={form.password}
-            placeholder={translationLogin[lang].passwordPlaceholder}
-            handleChangeText={(v) => handleChange("password", v)}
-            error={!!errors.password}
-            editable={!isLoading}
-            returnKeyType="go"
-          />
-        </View>
-
-        {errors.password && (
-          <Text className="text-red-500 text-xs mb-2 ml-6">
-            {errors.password}
+        ) : (
+          <Text className="text-white font-sans-arabic-semibold text-lg tracking-wide">
+            {translations.login.login}
           </Text>
         )}
+      </TouchableOpacity>
 
-        {/* Forgot Password Link */}
-        <TouchableOpacity
-          className="self-end mb-4"
-          onPress={handleForgotPassword}
-          disabled={isLoading}
-        >
-          <Text className="text-primary text-sm underline">
-            {translationLogin[lang].forgotPassword}
+      {/* زر تسجيل الدخول كضيف */}
+      <TouchableOpacity
+        className={`${buttonStyle.base} ${
+          guestLoading ? buttonStyle.secondaryDisabled : buttonStyle.secondary
+        }`}
+        onPress={handleGuestSignIn}
+        activeOpacity={0.85}
+        disabled={isLoading}
+      >
+        {guestLoading ? (
+          <View className="flex-row items-center justify-center">
+            <ActivityIndicator color="#666" size="small" />
+            <Text className="text-[#666] font-sans-arabic-semibold text-lg tracking-wide ml-2">
+              {translations.login.connectingAsGuest || "Connecting as guest..."}
+            </Text>
+          </View>
+        ) : (
+          <Text className="text-[#666] font-sans-arabic-semibold text-lg tracking-wide">
+            {translations.login.guestLogin}
           </Text>
-        </TouchableOpacity>
+        )}
+      </TouchableOpacity>
 
-        {/* Sign In Button */}
-        <TouchableOpacity
-          className={`h-14 rounded-2xl items-center justify-center shadow-wideLight ${
-            loading ? "bg-primary/70" : "bg-primary"
-          }`}
-          onPress={handleSignIn}
-          activeOpacity={0.85}
-          disabled={isLoading}
-        >
-          {loading ? (
-            <View className="flex-row items-center justify-center">
-              <ActivityIndicator color="#fff" size="small" />
-              <Text className="text-white font-sans-arabic-semibold text-lg tracking-wide ml-2">
-                {translationLogin[lang].signingIn || "Signing in..."}
-              </Text>
-            </View>
-          ) : (
-            <Text className="text-white font-sans-arabic-semibold text-lg tracking-wide">
-              {translationLogin[lang].login}
-            </Text>
-          )}
-        </TouchableOpacity>
-
-        {/* Guest Sign In Button */}
-        <TouchableOpacity
-          className={`h-14 rounded-2xl items-center justify-center mt-3 ${
-            guestLoading ? "bg-gray-300" : "bg-[#F0F0F0]"
-          }`}
-          onPress={handleGuestSignIn}
-          activeOpacity={0.85}
-          disabled={isLoading}
-        >
-          {guestLoading ? (
-            <View className="flex-row items-center justify-center">
-              <ActivityIndicator color="#666" size="small" />
-              <Text className="text-[#666] font-sans-arabic-semibold text-lg tracking-wide ml-2">
-                {translationLogin[lang].connectingAsGuest ||
-                  "Connecting as guest..."}
-              </Text>
-            </View>
-          ) : (
-            <Text className="text-[#666] font-sans-arabic-semibold text-lg tracking-wide">
-              {translationLogin[lang].guestLogin}
-            </Text>
-          )}
-        </TouchableOpacity>
-
-        {/* Help Text */}
-        <Text className="text-gray-500 text-xs text-center mt-4">
-          {translationLogin[lang].guestModeHelp}
-        </Text>
-      </View>
-    </ScrollView>
+      {/* نص المساعدة */}
+      <Text className="text-gray-500 text-xs text-center mt-4">
+        {translations.login.guestModeHelp}
+      </Text>
+    </View>
   );
-}
+});

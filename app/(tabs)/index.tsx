@@ -3,6 +3,7 @@ import CardHome from "@/components/Home/Details/CardHome";
 import NavTopH from "@/components/Home/NavTopH";
 import ParallaxScrollView from "@/components/Home/ParallaxScrollView";
 import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
+import { useAuth } from "@/hooks/useAuth";
 import { getAllProductsWithUser } from "@/lib/supabaseAPIS/Products";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { ProductList } from "@/types/product";
@@ -10,7 +11,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import "../../global.css";
 
 export default function HomeScreen() {
-  const { user, lang, setSidebarOpen } = useAuthStore();
+  const { setSidebarOpen } = useAuthStore();
+  const { lang, user } = useAuth();
+
   const isGuest = !user || user.isGuest;
 
   const [products, setProducts] = useState<ProductList[]>([]);

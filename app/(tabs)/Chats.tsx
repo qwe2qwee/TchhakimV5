@@ -1,8 +1,8 @@
 // تحسين أداء صفحة الدردشات - نسخة محسنة
 import NotfoundPage from "@/components/ui/NotfoundPage";
 import { translationChats } from "@/constants/langs/ChatsLang";
+import { useAuth } from "@/hooks/useAuth";
 import { ChatService } from "@/lib/services/chat-service";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatListStore } from "@/stores/useChatListStore";
 import { ChatSummary } from "@/types/ChatList";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -168,9 +168,9 @@ const ChatSkeleton = React.memo(() => (
 ChatSkeleton.displayName = "ChatSkeleton";
 
 const Chats = () => {
-  const user = useAuthStore((state) => state.user);
+  const { lang, user } = useAuth();
+
   const isGuest = !user || user.isGuest;
-  const lang = useAuthStore((state) => state.lang);
   const t = translationChats[lang] || translationChats.ar;
   const router = useRouter();
 

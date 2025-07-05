@@ -1,156 +1,399 @@
+import { translationGust } from "@/constants/langs/AuthLang";
+import {
+  FontScalingConfig,
+  ResponsiveDimensions,
+  ThemeColors,
+} from "@/types/authTypes";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import React, { useCallback, useMemo } from "react";
+import {
+  FlexAlignType,
+  PixelRatio,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useColorScheme,
+  useWindowDimensions,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// Translation strings for supported locales
-export const translations = {
-  en: {
-    defaultTitle: "Sign in to start planning your next trip",
-    defaultSubtitle:
-      "Save your favorite products, experiences, and places to plan your next trip",
-    messageHosts: "Sign in to message hosts and start a conversation",
-    viewProfile: "Sign in to access and manage your profile",
-    viewProducts: "Sign in to view and manage your wishlists",
-    signIn: "Sign In",
-    signUp: "Sign Up",
-    createProduct: "Sign in to create and manage your products",
-  },
-  ar: {
-    defaultTitle: "تسجيل الدخول لبدء تخطيط رحلتك القادمة",
-    defaultSubtitle:
-      "احتفظ بمنتجاتك وتجاربك وأماكنك المفضلة للتخطيط لرحلتك القادمة",
-    messageHosts: "تسجيل الدخول لمراسلة المضيفين وبدء محادثة",
-    viewProfile: "تسجيل الدخول للوصول إلى ملفك الشخصي وإدارته",
-    viewProducts: "تسجيل الدخول لعرض قوائم الأمنيات الخاصة بك وإدارتها",
-    signIn: "تسجيل الدخول",
-    signUp: "التسجيل",
-    createProduct: "سجّل الدخول لإنشاء وإدارة منتجاتك",
-  },
-  fr: {
-    defaultTitle: "Connectez-vous pour planifier votre prochain voyage",
-    defaultSubtitle:
-      "Enregistrez vos produits, expériences et lieux préférés pour planifier votre prochain voyage",
-    messageHosts:
-      "Connectez-vous pour envoyer un message aux hôtes et démarrer une conversation",
-    viewProfile: "Connectez-vous pour accéder à votre profil et le gérer",
-    viewProducts: "Connectez-vous pour voir et gérer vos listes de souhaits",
-    signIn: "Se Connecter",
-    signUp: "S'inscrire",
-    createProduct: "Connectez-vous pour créer et gérer vos produits",
-  },
-};
-
+// Types
 interface GuestPromptProps {
-  messageKey?: keyof (typeof translations)["en"];
+  messageKey?: keyof (typeof translationGust)["en"];
   icon?: keyof typeof Ionicons.glyphMap;
   lang?: string;
+  onPressOverride?: () => void;
+  theme?: ThemeColors;
 }
 
-export const GuestPrompt = ({
-  messageKey = "defaultTitle",
-  icon = "lock-closed-outline",
-  lang = "en",
-}: GuestPromptProps) => {
-  const router = useRouter();
+// Theme configurations
+const lightTheme: ThemeColors = {
+  background: "#FFFFFF",
+  surface: "#F7F7F7",
+  primary: "#FF6E4E",
+  onPrimary: "#FFFFFF",
+  text: "#222222",
+  textSecondary: "#717171",
+};
 
-  // Determine locale and text direction
-  const code = lang.split("-")[0];
-  const locale = Object.keys(translations).includes(code)
-    ? (code as keyof typeof translations)
-    : "en";
-  const isRTL = locale === "ar";
+const darkTheme: ThemeColors = {
+  background: "#000000",
+  surface: "#1C1C1C",
+  primary: "#FF6E4E",
+  onPrimary: "#FFFFFF",
+  text: "#FFFFFF",
+  textSecondary: "#CCCCCC",
+};
 
-  const strings = translations[locale];
-  const title = strings[messageKey];
-  const subtitle = strings.defaultSubtitle;
+// Utility functions
+const getResponsiveDimensions = (screenWidth: number): ResponsiveDimensions => {
+  const densityFactor = PixelRatio.get();
+  const fontScale = PixelRatio.getFontScale();
 
-  return (
-    <SafeAreaView className="flex-1 bg-white">
-      <ScrollView
-        className=" bg-white"
-        contentContainerStyle={{
+  // تحديد فئة الشاشة
+  const screenCategory =
+    screenWidth < 360 ? "small" : screenWidth < 768 ? "medium" : "large";
+
+  // قيم أساسية حسب فئة الشاشة
+  const baseValues = {
+    small: { padding: 16, iconSize: 24, titleSize: 20, subtitleSize: 14 },
+    medium: { padding: 24, iconSize: 32, titleSize: 24, subtitleSize: 15 },
+    large: { padding: 32, iconSize: 40, titleSize: 28, subtitleSize: 16 },
+  };
+
+  const base = baseValues[screenCategory];
+
+  return {
+    horizontalPadding: base.padding * (densityFactor < 2 ? 1 : 1.2),
+    verticalPadding: base.padding * 1.2,
+    iconContainerSize: base.iconSize * 2.5,
+    iconSize: base.iconSize,
+    titleFontSize: Math.max(base.titleSize / fontScale, 16),
+    titleLineHeight: base.titleSize * 1.3,
+    subtitleFontSize: Math.max(base.subtitleSize / fontScale, 12),
+    subtitleLineHeight: base.subtitleSize * 1.4,
+    buttonHeight: screenCategory === "small" ? 44 : 48,
+    buttonWidth: screenCategory === "small" ? 140 : 160,
+    buttonFontSize: Math.max(base.subtitleSize / fontScale, 14),
+    contentMaxWidth: screenCategory === "large" ? 400 : screenWidth * 0.9,
+    sectionSpacing: base.padding * 1.5,
+    titleSpacing: 8,
+    iconSpacing: base.padding,
+  };
+};
+
+const getFontConfig = (
+  locale: string,
+  screenWidth: number
+): FontScalingConfig => {
+  const isArabic = locale === "ar";
+
+  return {
+    shouldAdjustFontSize: screenWidth < 320,
+    minimumFontScale: isArabic ? 0.85 : 0.8, // نص عربي يحتاج مساحة أكبر
+    allowFontScaling: screenWidth >= 320,
+  };
+};
+
+const getFlexAlignment = (isRTL: boolean): FlexAlignType =>
+  isRTL ? "flex-end" : "flex-start";
+
+const getAccessibilityProps = (strings: any) => ({
+  accessible: true,
+  accessibilityLabel: strings.signIn,
+  accessibilityRole: "button" as const,
+  accessibilityHint: strings.signInHint || "Tap to sign in",
+  accessibilityState: { disabled: false },
+});
+
+// Static styles that never change - better performance on Android
+const createStaticStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    scrollView: {
+      backgroundColor: colors.background,
+    },
+    iconContainer: {
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    button: {
+      backgroundColor: colors.primary,
+      borderRadius: 8,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    buttonText: {
+      color: colors.onPrimary,
+      fontFamily: "sans-arabic-semibold",
+    },
+    title: {
+      color: colors.text,
+      fontFamily: "sans-arabic-semibold",
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontFamily: "sans-arabic-regular",
+    },
+  });
+
+export const GuestPrompt = React.memo(
+  ({
+    messageKey = "defaultTitle",
+    icon = "lock-closed-outline",
+    lang = "en",
+    onPressOverride,
+    theme,
+  }: GuestPromptProps) => {
+    const router = useRouter();
+    const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+    const colorScheme = useColorScheme();
+
+    // Determine theme colors
+    const themeColors = useMemo(() => {
+      if (theme) return theme;
+      return colorScheme === "dark" ? darkTheme : lightTheme;
+    }, [theme, colorScheme]);
+
+    // Static styles with theme
+    const staticStyles = useMemo(
+      () => createStaticStyles(themeColors),
+      [themeColors]
+    );
+
+    // Memoize locale and RTL detection to avoid recalculation
+    const { locale, isRTL } = useMemo(() => {
+      const code = lang.split("-")[0];
+      const detectedLocale = Object.keys(translationGust).includes(code)
+        ? (code as keyof typeof translationGust)
+        : "en";
+      return {
+        locale: detectedLocale,
+        isRTL: detectedLocale === "ar",
+      };
+    }, [lang]);
+
+    // Memoize strings to avoid object recreation
+    const strings = useMemo(() => translationGust[locale], [locale]);
+
+    // Safe translation getter with error handling
+    const safeGetTranslation = useCallback(
+      (key: string, fallback: string): string => {
+        try {
+          return strings[key as keyof typeof strings] || fallback;
+        } catch (error) {
+          console.warn(`Translation key "${key}" not found, using fallback`);
+          return fallback;
+        }
+      },
+      [strings]
+    );
+
+    // Safe title and subtitle with fallbacks
+    const title = useMemo(
+      () => safeGetTranslation(messageKey, "Welcome"),
+      [safeGetTranslation, messageKey]
+    );
+
+    const subtitle = useMemo(
+      () => safeGetTranslation("defaultSubtitle", "Please sign in to continue"),
+      [safeGetTranslation]
+    );
+
+    // Font scaling configuration
+    const fontScalingConfig: FontScalingConfig = useMemo(
+      () => getFontConfig(locale, screenWidth),
+      [locale, screenWidth]
+    );
+
+    // Responsive dimensions based on screen size
+    const responsiveDimensions: ResponsiveDimensions = useMemo(
+      () => getResponsiveDimensions(screenWidth),
+      [screenWidth]
+    );
+
+    // Memoize navigation handler to prevent recreation on every render
+    const handleSignInPress = useCallback(() => {
+      router.push({
+        pathname: "/(auth)",
+        params: { page: "sign-in" },
+      });
+    }, [router]);
+
+    // Memoize the final press handler
+    const handlePress = useCallback(() => {
+      if (onPressOverride) {
+        onPressOverride();
+      } else {
+        handleSignInPress();
+      }
+    }, [onPressOverride, handleSignInPress]);
+
+    // Layout values
+    const justifyContentValue: "flex-start" | "center" =
+      screenHeight < 600 ? "flex-start" : "center";
+
+    const alignItemsValue: "flex-start" | "flex-end" = isRTL
+      ? "flex-end"
+      : "flex-start";
+
+    const textAlignValue: "left" | "right" = isRTL ? "right" : "left";
+
+    // Dynamic styles that depend on props/state
+    const dynamicStyles = useMemo(
+      () => ({
+        container: {
           flexGrow: 1,
-          alignItems: isRTL ? "flex-end" : "flex-start",
-          paddingHorizontal: 24,
-          paddingTop: 24,
-          paddingBottom: 40,
-        }}
-        bounces={false}
-      >
-        {/* Icon and Titles */}
-        <View
-          style={{
-            marginBottom: 32,
-          }}
-          className={` w-11/12 justify-center ${
-            isRTL ? "items-end" : "items-start"
-          }`}
-        >
-          <View className="w-20 h-20 rounded-full bg-[#F7F7F7] items-center justify-center mb-6 ">
-            <Ionicons name={icon} size={32} color="#222222" />
+          alignItems: alignItemsValue,
+          paddingHorizontal: responsiveDimensions.horizontalPadding,
+          paddingTop: responsiveDimensions.verticalPadding,
+          paddingBottom: responsiveDimensions.verticalPadding,
+          justifyContent: justifyContentValue,
+        },
+        contentWrapper: {
+          marginBottom: responsiveDimensions.sectionSpacing,
+          maxWidth: responsiveDimensions.contentMaxWidth,
+        },
+        iconContainer: {
+          ...staticStyles.iconContainer,
+          width: responsiveDimensions.iconContainerSize,
+          height: responsiveDimensions.iconContainerSize,
+          borderRadius: responsiveDimensions.iconContainerSize / 2,
+          marginBottom: responsiveDimensions.iconSpacing,
+        },
+        title: {
+          ...staticStyles.title,
+          textAlign: textAlignValue,
+          fontSize: responsiveDimensions.titleFontSize,
+          lineHeight: responsiveDimensions.titleLineHeight,
+          marginBottom: responsiveDimensions.titleSpacing,
+          maxWidth: responsiveDimensions.contentMaxWidth,
+        },
+        subtitle: {
+          ...staticStyles.subtitle,
+          textAlign: textAlignValue,
+          fontSize: responsiveDimensions.subtitleFontSize,
+          lineHeight: responsiveDimensions.subtitleLineHeight,
+          maxWidth: responsiveDimensions.contentMaxWidth,
+        },
+        button: {
+          ...staticStyles.button,
+          height: responsiveDimensions.buttonHeight,
+          alignSelf: alignItemsValue,
+          width: responsiveDimensions.buttonWidth,
+          marginTop: responsiveDimensions.sectionSpacing,
+        },
+        buttonText: {
+          ...staticStyles.buttonText,
+          fontSize: responsiveDimensions.buttonFontSize,
+        },
+      }),
+      [
+        isRTL,
+        responsiveDimensions,
+        screenHeight,
+        alignItemsValue,
+        justifyContentValue,
+        textAlignValue,
+        staticStyles,
+      ]
+    );
+
+    // ScrollView props for better performance
+    const scrollViewProps = useMemo(
+      () => ({
+        style: staticStyles.scrollView,
+        contentContainerStyle: dynamicStyles.container,
+        bounces: false,
+        showsVerticalScrollIndicator: false,
+        removeClippedSubviews: true,
+        keyboardShouldPersistTaps: "handled" as const,
+        initialNumToRender: 1,
+        maxToRenderPerBatch: 1,
+        updateCellsBatchingPeriod: 50,
+        windowSize: 2,
+      }),
+      [staticStyles.scrollView, dynamicStyles.container]
+    );
+
+    // Accessibility props
+    const accessibilityProps = useMemo(
+      () => getAccessibilityProps(strings),
+      [strings]
+    );
+
+    return (
+      <SafeAreaView style={staticStyles.safeArea}>
+        <ScrollView {...scrollViewProps}>
+          {/* Content Container */}
+          <View
+            style={dynamicStyles.contentWrapper}
+            className={`justify-center ${isRTL ? "items-end" : "items-start"}`}
+          >
+            {/* Icon Container */}
+            <View style={dynamicStyles.iconContainer}>
+              <Ionicons
+                name={icon}
+                size={responsiveDimensions.iconSize}
+                color={themeColors.text}
+              />
+            </View>
+
+            {/* Title */}
+            <Text
+              style={dynamicStyles.title}
+              numberOfLines={2}
+              adjustsFontSizeToFit={fontScalingConfig.shouldAdjustFontSize}
+              minimumFontScale={fontScalingConfig.minimumFontScale}
+              allowFontScaling={fontScalingConfig.allowFontScaling}
+            >
+              {title}
+            </Text>
+
+            {/* Subtitle */}
+            <Text
+              style={dynamicStyles.subtitle}
+              numberOfLines={3}
+              adjustsFontSizeToFit={fontScalingConfig.shouldAdjustFontSize}
+              minimumFontScale={fontScalingConfig.minimumFontScale}
+              allowFontScaling={fontScalingConfig.allowFontScaling}
+            >
+              {subtitle}
+            </Text>
           </View>
-          <Text
-            style={{
-              textAlign: isRTL ? "right" : "left",
-              fontSize: 24,
-              lineHeight: 32,
-              marginBottom: 8,
-              color: "#222222",
-              fontFamily: "sans-arabic-semibold",
-              maxWidth: 280,
-            }}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
-          <Text
-            style={{
-              textAlign: isRTL ? "right" : "left",
-              fontSize: 15,
-              lineHeight: 20,
-              color: "#717171",
-              fontFamily: "sans-arabic-regular",
-              maxWidth: 280,
-            }}
-            numberOfLines={2}
-          >
-            {subtitle}
-          </Text>
-        </View>
 
-        {/* Sign In Button */}
-
-        <TouchableOpacity
-          style={{
-            backgroundColor: "#FF6E4E",
-            height: 48,
-            borderRadius: 8,
-            alignItems: "center",
-            justifyContent: "center",
-            alignSelf: isRTL ? "flex-end" : "flex-start",
-            width: 160,
-            marginBottom: 24,
-          }}
-          onPress={() =>
-            router.push({
-              pathname: "/(auth)",
-              params: { page: "sign-in" },
-            })
-          }
-        >
-          <Text
-            style={{
-              color: "#FFFFFF",
-              fontSize: 16,
-              fontFamily: "sans-arabic-semibold",
-            }}
+          {/* Sign In Button */}
+          <TouchableOpacity
+            style={dynamicStyles.button}
+            onPress={handlePress}
+            activeOpacity={0.8}
+            testID="sign-in-button"
+            {...accessibilityProps}
           >
-            {strings.signIn}
-          </Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </SafeAreaView>
-  );
+            <Text style={dynamicStyles.buttonText}>
+              {safeGetTranslation("signIn", "Sign In")}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+);
+
+// Display name for debugging
+GuestPrompt.displayName = "GuestPrompt";
+
+// Export types for external use
+export type {
+  FontScalingConfig,
+  GuestPromptProps,
+  ResponsiveDimensions,
+  ThemeColors,
 };

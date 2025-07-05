@@ -4,8 +4,8 @@ import NavTop from "@/components/Products/NavTop";
 import NotfoundPage from "@/components/ui/NotfoundPage";
 import GetCityName from "@/constants/GetArabicCityName";
 import { translationsLikes } from "@/constants/langs/LikesLang";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/lib/supabase";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { ProductList } from "@/types/product";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -22,7 +22,8 @@ const Likes = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { user, lang: language } = useAuthStore();
+  const { lang: language, user } = useAuth();
+
   const t = translationsLikes[language] || translationsLikes.en;
 
   const fetchLikedProducts = useCallback(

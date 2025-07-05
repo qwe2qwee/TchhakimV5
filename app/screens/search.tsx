@@ -4,8 +4,8 @@ import CardHome from "@/components/Home/Details/CardHome";
 import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
 import ReusableSafeAreaView from "@/components/ReusableSafeAreaView";
 import { translationsSearch } from "@/constants/langs/SearchLang";
+import { useAuth } from "@/hooks/useAuth";
 import { searchProductsByTerm } from "@/lib/supabaseAPIS/Products";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { ProductWithRelations2 } from "@/types/product";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -294,7 +294,7 @@ const Search = () => {
   const inputRef = useRef<TextInput>(null);
 
   // Stores and theme
-  const { user, lang } = useAuthStore();
+  const { lang, user } = useAuth();
   const isGuest = !user || user.isGuest;
   const { theme, styles: dynamicStyles, deviceInfo } = useResponsiveTheme();
   const { colors, fontSize } = theme;

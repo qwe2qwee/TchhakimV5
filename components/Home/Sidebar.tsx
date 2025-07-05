@@ -1,5 +1,6 @@
 import { formatRelativeTime } from "@/constants";
 import { translationSidebar } from "@/constants/langs/HomeLang";
+import { useAuthData } from "@/hooks/useAuth";
 import { supabase } from "@/lib/supabase";
 import { getUserPresence } from "@/lib/supabaseAPIS/Auth";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -35,7 +36,7 @@ interface UserPresence {
 const SIDEBAR_WIDTH = 320;
 
 export default function Sidebar() {
-  const lang = useAuthStore((state) => state.lang);
+  const { lang } = useAuthData();
 
   const t = translationSidebar[lang];
 
@@ -61,12 +62,12 @@ export default function Sidebar() {
   // دالة لجلب حالة المستخدمين
   const fetchUsersPresence = async (userIds: string[]) => {
     const presencePromises = userIds.map(async (userId) => {
-      const { lastSeen, isOnline, error } = await getUserPresence(userId);
+      const { data, error } = await getUserPresence(userId, lang);
 
       return {
         userId,
-        isOnline: !error ? isOnline : false,
-        lastSeen: !error ? lastSeen : null,
+        isOnline: !error ? data?.isOnline : false,
+        lastSeen: !error ? data?.lastSeen : null,
       };
     });
 
@@ -76,7 +77,8 @@ export default function Sidebar() {
     presenceResults.forEach((presence) => {
       newPresenceMap.set(presence.userId, {
         ...presence,
-        isOnline: !!presence.isOnline, // Ensure boolean, not null
+        isOnline: !!presence.isOnline, // تأكد أنها boolean
+        lastSeen: presence.lastSeen ?? null, // 🔥 هنا الحل
       });
     });
 

@@ -12,13 +12,13 @@ import { icons } from "../../../constants";
 import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
 import { translationCardHome } from "@/constants/langs/HomeLang";
+import { useAuthData } from "@/hooks/useAuth";
 import { ChatService } from "@/lib/services/chat-service";
 import {
   getProductLikesCount,
   getProductViewCount,
   trackProductViewOnce,
 } from "@/lib/supabaseAPIS/Products";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatListStore } from "@/stores/useChatListStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
@@ -134,7 +134,7 @@ const CardHome: React.FC<CardHomeProps> = ({
 }) => {
   const router = useRouter();
   const [loadingDetails, setLoadingDetails] = useState(false);
-  const { user, lang: language } = useAuthStore();
+  const { lang: language, user } = useAuthData();
   const [loadingChat, setLoadingChat] = useState(false);
 
   const setChats = useChatListStore((state) => state.setChats);

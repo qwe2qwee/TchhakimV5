@@ -1,5 +1,5 @@
 import { icons } from "@/constants";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuthData } from "@/hooks/useAuth";
 import { Category } from "@/types/home";
 import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
@@ -34,7 +34,7 @@ const getResponsiveSizes = () => {
 
 const ProductCategories: React.FC = () => {
   const router = useRouter();
-  const lang = useAuthStore((state) => state.lang);
+  const { lang } = useAuthData();
   const sizes = getResponsiveSizes();
 
   // Enhanced categories with better organization

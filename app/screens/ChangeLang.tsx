@@ -1,5 +1,5 @@
 import NavTop from "@/components/Products/NavTop";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuth, useAuthData } from "@/hooks/useAuth";
 import React, { useEffect, useState } from "react";
 import {
   Animated,
@@ -85,8 +85,9 @@ const getSubtitleText = (lang: string): string => {
 };
 
 const ChangeLang = () => {
-  const lang = useAuthStore((state) => state.lang);
-  const setLang = useAuthStore((state) => state.setLang);
+  const { lang } = useAuthData();
+  const { setLang } = useAuth();
+
   const [animatedValues] = useState(LANGS.map(() => new Animated.Value(1)));
   const [screenData, setScreenData] = useState(Dimensions.get("window"));
 

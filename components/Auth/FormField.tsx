@@ -1,6 +1,12 @@
-// FormField.tsx - Enhanced with responsive design and dynamic styling
 import { Eye, EyeOff } from "lucide-react-native";
-import React, { useState } from "react";
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Dimensions,
   Platform,
@@ -12,6 +18,7 @@ import {
   View,
 } from "react-native";
 import Animated, {
+  cancelAnimation,
   FadeInDown,
   FadeOutUp,
   interpolate,
@@ -22,7 +29,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
+const { width: screenWidth } = Dimensions.get("window");
 
 interface FormFieldProps extends TextInputProps {
   ref?: any;
@@ -36,9 +43,89 @@ interface FormFieldProps extends TextInputProps {
   isPassword?: boolean;
   variant?: "default" | "outlined" | "filled";
   size?: "small" | "medium" | "large";
+  // تحسينات إضافية
+  debounceMs?: number;
+  maxLength?: number;
+  testID?: string;
 }
 
-export const FormField: React.FC<FormFieldProps> = ({
+// ✅ Cache مُحسّن مع حد أقصى للذاكرة
+const MAX_CACHE_SIZE = 50;
+const sizesCache = new Map<string, any>();
+
+const getDynamicSizes = (size: "small" | "medium" | "large") => {
+  const cacheKey = `${size}-${screenWidth}`;
+
+  if (sizesCache.has(cacheKey)) {
+    // نقل العنصر لآخر المجموعة (LRU)
+    const value = sizesCache.get(cacheKey);
+    sizesCache.delete(cacheKey);
+    sizesCache.set(cacheKey, value);
+    return value;
+  }
+
+  // تنظيف الكاش إذا امتلأ
+  if (sizesCache.size >= MAX_CACHE_SIZE) {
+    const firstKey = sizesCache.keys().next().value;
+    if (firstKey !== undefined) {
+      sizesCache.delete(firstKey);
+    }
+  }
+
+  const isTablet = screenWidth > 768;
+  const isSmallPhone = screenWidth < 375;
+
+  const baseSizes = {
+    small: {
+      fontSize: isSmallPhone ? 14 : 15,
+      padding: isSmallPhone ? 10 : 12,
+      height: isSmallPhone ? 40 : 45,
+      borderRadius: 8,
+    },
+    medium: {
+      fontSize: isSmallPhone ? 15 : isTablet ? 18 : 16,
+      padding: isSmallPhone ? 12 : isTablet ? 16 : 14,
+      height: isSmallPhone ? 45 : isTablet ? 55 : 50,
+      borderRadius: isTablet ? 14 : 12,
+    },
+    large: {
+      fontSize: isSmallPhone ? 16 : isTablet ? 20 : 18,
+      padding: isSmallPhone ? 14 : isTablet ? 20 : 16,
+      height: isSmallPhone ? 50 : isTablet ? 65 : 60,
+      borderRadius: isTablet ? 16 : 14,
+    },
+  };
+
+  const result = baseSizes[size];
+  sizesCache.set(cacheKey, result);
+  return result;
+};
+
+// ✅ Hook مخصص للـ debounce
+const useDebounce = (value: string, delay: number) => {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedValue(value);
+    }, delay);
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [value, delay]);
+
+  return debouncedValue;
+};
+
+// ✅ ثوابت محسّنة للأنميشن
+const ANIMATION_CONFIG = {
+  focus: { duration: 200 },
+  spring: { damping: 15, stiffness: 200 },
+  error: { damping: 12, stiffness: 180 },
+} as const;
+
+const FormFieldComponent: React.FC<FormFieldProps> = ({
   title,
   value,
   placeholder,
@@ -49,49 +136,32 @@ export const FormField: React.FC<FormFieldProps> = ({
   isPassword = false,
   variant = "default",
   size = "medium",
+  debounceMs = 0,
+  maxLength,
+  testID,
   ...props
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  const [isAnimating, setIsAnimating] = useState(false);
 
-  // Shared values for animations
+  // ✅ استخدام useRef لتجنب إعادة إنشاء المراجع
+  const inputRef = useRef<TextInput>(null);
+  const animationTimeoutRef = useRef<number | null>(null);
+
+  const sizes = useMemo(() => getDynamicSizes(size), [size]);
+
+  // ✅ Debounced value للبحث أو التحقق
+  const debouncedValue = useDebounce(value, debounceMs);
+
+  // Shared animation values
   const focusAnimation = useSharedValue(0);
   const errorAnimation = useSharedValue(0);
   const labelAnimation = useSharedValue(0);
 
-  // Dynamic sizing based on screen size
-  const getDynamicSizes = () => {
-    const isTablet = screenWidth > 768;
-    const isSmallPhone = screenWidth < 375;
-
-    const baseSizes = {
-      small: {
-        fontSize: isSmallPhone ? 14 : 15,
-        padding: isSmallPhone ? 10 : 12,
-        height: isSmallPhone ? 40 : 45,
-        borderRadius: 8,
-      },
-      medium: {
-        fontSize: isSmallPhone ? 15 : isTablet ? 18 : 16,
-        padding: isSmallPhone ? 12 : isTablet ? 16 : 14,
-        height: isSmallPhone ? 45 : isTablet ? 55 : 50,
-        borderRadius: isTablet ? 14 : 12,
-      },
-      large: {
-        fontSize: isSmallPhone ? 16 : isTablet ? 20 : 18,
-        padding: isSmallPhone ? 14 : isTablet ? 20 : 16,
-        height: isSmallPhone ? 50 : isTablet ? 65 : 60,
-        borderRadius: isTablet ? 16 : 14,
-      },
-    };
-
-    return baseSizes[size];
-  };
-
-  const sizes = getDynamicSizes();
-
-  // Animated styles
+  // ✅ تحسين الأنميشن مع worklet
   const animatedContainerStyle = useAnimatedStyle(() => {
+    "worklet";
     const borderColor = interpolateColor(
       error ? errorAnimation.value : focusAnimation.value,
       [0, 1],
@@ -99,7 +169,6 @@ export const FormField: React.FC<FormFieldProps> = ({
     );
 
     const shadowOpacity = interpolate(focusAnimation.value, [0, 1], [0, 0.1]);
-
     const elevation = interpolate(focusAnimation.value, [0, 1], [0, 4]);
 
     return {
@@ -108,16 +177,14 @@ export const FormField: React.FC<FormFieldProps> = ({
       elevation,
       transform: [
         {
-          scale: withSpring(isFocused ? 1.01 : 1, {
-            damping: 15,
-            stiffness: 200,
-          }),
+          scale: withSpring(isFocused ? 1.01 : 1, ANIMATION_CONFIG.spring),
         },
       ],
     };
-  });
+  }, [error, isFocused]);
 
   const animatedLabelStyle = useAnimatedStyle(() => {
+    "worklet";
     const translateY = interpolate(
       labelAnimation.value,
       [0, 1],
@@ -136,121 +203,191 @@ export const FormField: React.FC<FormFieldProps> = ({
       transform: [{ translateY }, { scale }],
       color,
     };
-  });
+  }, [error, sizes.height]);
 
-  // Update animations
-  React.useEffect(() => {
-    focusAnimation.value = withTiming(isFocused ? 1 : 0, { duration: 200 });
-    labelAnimation.value = withTiming(isFocused || value.length > 0 ? 1 : 0, {
-      duration: 200,
-    });
-  }, [isFocused, value]);
+  // ✅ تحسين الأنميشن مع cleanup
+  useEffect(() => {
+    // إلغاء الأنميشن السابق
+    cancelAnimation(focusAnimation);
+    cancelAnimation(labelAnimation);
 
-  React.useEffect(() => {
-    errorAnimation.value = withSpring(error ? 1 : 0, {
-      damping: 15,
-      stiffness: 200,
-    });
+    focusAnimation.value = withTiming(
+      isFocused ? 1 : 0,
+      ANIMATION_CONFIG.focus
+    );
+    labelAnimation.value = withTiming(
+      isFocused || value.length > 0 ? 1 : 0,
+      ANIMATION_CONFIG.focus
+    );
+  }, [isFocused, value.length]);
+
+  useEffect(() => {
+    cancelAnimation(errorAnimation);
+    errorAnimation.value = withSpring(error ? 1 : 0, ANIMATION_CONFIG.error);
   }, [error]);
 
-  const handleFocus = () => {
+  // ✅ تنظيف الموارد
+  useEffect(() => {
+    return () => {
+      if (animationTimeoutRef.current) {
+        clearTimeout(animationTimeoutRef.current);
+      }
+      cancelAnimation(focusAnimation);
+      cancelAnimation(errorAnimation);
+      cancelAnimation(labelAnimation);
+    };
+  }, []);
+
+  // ✅ Handlers محسّنة
+  const handleFocus = useCallback(() => {
     setIsFocused(true);
-  };
+    setIsAnimating(true);
 
-  const handleBlur = () => {
+    // تنظيف الأنميشن بعد انتهائها
+    animationTimeoutRef.current = setTimeout(() => {
+      setIsAnimating(false);
+    }, ANIMATION_CONFIG.focus.duration);
+  }, []);
+
+  const handleBlur = useCallback(() => {
     setIsFocused(false);
-  };
+    setIsAnimating(true);
 
-  // Dynamic styles based on variant
-  const getVariantStyles = () => {
-    switch (variant) {
-      case "outlined":
-        return {
-          backgroundColor: "transparent",
-          borderWidth: 2,
-        };
-      case "filled":
-        return {
-          backgroundColor: "#f9fafb",
-          borderWidth: 0,
-          borderBottomWidth: 2,
-          borderRadius: 0,
-          borderTopLeftRadius: sizes.borderRadius,
-          borderTopRightRadius: sizes.borderRadius,
-        };
-      default:
-        return {
-          backgroundColor: "#ffffff",
-          borderWidth: 1.5,
-        };
-    }
-  };
+    animationTimeoutRef.current = setTimeout(() => {
+      setIsAnimating(false);
+    }, ANIMATION_CONFIG.focus.duration);
+  }, []);
 
-  const variantStyles = getVariantStyles();
+  const togglePassword = useCallback(() => {
+    setShowPassword((prev) => !prev);
+  }, []);
+
+  // ✅ تحسين handleChangeText مع validation
+  const handleTextChange = useCallback(
+    (text: string) => {
+      if (maxLength && text.length > maxLength) {
+        return;
+      }
+      handleChangeText(text);
+    },
+    [handleChangeText, maxLength]
+  );
+
+  // ✅ Memoized styles محسّنة
+  const variantStyles = useMemo(() => {
+    const baseStyles = {
+      default: {
+        backgroundColor: "#ffffff",
+        borderWidth: 1.5,
+      },
+      outlined: {
+        backgroundColor: "transparent",
+        borderWidth: 2,
+      },
+      filled: {
+        backgroundColor: "#f9fafb",
+        borderWidth: 0,
+        borderBottomWidth: 2,
+        borderRadius: 0,
+        borderTopLeftRadius: sizes.borderRadius,
+        borderTopRightRadius: sizes.borderRadius,
+      },
+    };
+
+    return baseStyles[variant];
+  }, [variant, sizes.borderRadius]);
+
+  const textInputStyle = useMemo(
+    () => [
+      styles.textInput,
+      {
+        fontSize: sizes.fontSize,
+        paddingRight: isPassword ? 40 : 0,
+      },
+    ],
+    [sizes.fontSize, isPassword]
+  );
+
+  const inputWrapperStyle = useMemo(
+    () => [
+      styles.inputWrapper,
+      {
+        height: sizes.height,
+        borderRadius: sizes.borderRadius,
+        paddingHorizontal: sizes.padding,
+        ...variantStyles,
+      },
+    ],
+    [sizes, variantStyles]
+  );
+
+  const labelStyle = useMemo(
+    () => [
+      styles.label,
+      {
+        fontSize: sizes.fontSize * 0.9,
+        left: sizes.padding,
+      },
+    ],
+    [sizes.fontSize, sizes.padding]
+  );
+
+  const passwordToggleStyle = useMemo(
+    () => [
+      styles.passwordToggle,
+      {
+        right: sizes.padding,
+        top: sizes.height / 2 - 10,
+      },
+    ],
+    [sizes.padding, sizes.height]
+  );
+
+  const errorTextStyle = useMemo(
+    () => [
+      styles.errorText,
+      {
+        fontSize: sizes.fontSize * 0.8,
+      },
+    ],
+    [sizes.fontSize]
+  );
 
   return (
-    <View style={[styles.container, otherStyles]}>
+    <View style={[styles.container, otherStyles]} testID={testID}>
       {/* Floating Label */}
-      <Animated.Text
-        style={[
-          styles.label,
-          {
-            fontSize: sizes.fontSize * 0.9,
-            left: sizes.padding,
-          },
-          animatedLabelStyle,
-        ]}
-      >
+      <Animated.Text style={[labelStyle, animatedLabelStyle]}>
         {placeholder}
       </Animated.Text>
 
       <View style={styles.inputContainer}>
-        <Animated.View
-          style={[
-            styles.inputWrapper,
-            {
-              height: sizes.height,
-              borderRadius: sizes.borderRadius,
-              paddingHorizontal: sizes.padding,
-              ...variantStyles,
-            },
-            animatedContainerStyle,
-          ]}
-        >
+        <Animated.View style={[inputWrapperStyle, animatedContainerStyle]}>
           <TextInput
-            style={[
-              styles.textInput,
-              {
-                fontSize: sizes.fontSize,
-                paddingRight: isPassword ? 40 : 0,
-              },
-            ]}
+            ref={inputRef}
+            style={textInputStyle}
             value={value}
-            onChangeText={handleChangeText}
+            onChangeText={handleTextChange}
             onFocus={handleFocus}
             onBlur={handleBlur}
             secureTextEntry={isPassword && !showPassword}
             multiline={false}
+            maxLength={maxLength}
+            testID={`${testID}-input`}
             {...props}
           />
         </Animated.View>
 
-        {/* Password toggle button */}
+        {/* Password toggle */}
         {isPassword && (
           <Animated.View
-            style={[
-              styles.passwordToggle,
-              {
-                right: sizes.padding,
-                top: sizes.height / 2 - 10,
-              },
-            ]}
+            style={passwordToggleStyle}
             entering={FadeInDown.duration(200)}
           >
             <TouchableOpacity
-              onPress={() => setShowPassword(!showPassword)}
+              onPress={togglePassword}
               style={styles.passwordButton}
               activeOpacity={0.7}
+              testID={`${testID}-password-toggle`}
             >
               {showPassword ? (
                 <EyeOff size={20} color={error ? "#ef4444" : "#6b7280"} />
@@ -269,14 +406,53 @@ export const FormField: React.FC<FormFieldProps> = ({
           exiting={FadeOutUp.duration(200)}
           style={styles.errorContainer}
         >
-          <Text style={[styles.errorText, { fontSize: sizes.fontSize * 0.8 }]}>
+          <Text style={errorTextStyle} testID={`${testID}-error`}>
             {errorMessage}
           </Text>
         </Animated.View>
       )}
+
+      {/* Character counter */}
+      {maxLength && (
+        <View style={styles.counterContainer}>
+          <Text style={styles.counterText}>
+            {value.length}/{maxLength}
+          </Text>
+        </View>
+      )}
     </View>
   );
 };
+
+// ✅ تحسين memo comparison
+export const FormField = memo(FormFieldComponent, (prev, next) => {
+  const keys: (keyof FormFieldProps)[] = [
+    "value",
+    "error",
+    "errorMessage",
+    "variant",
+    "size",
+    "isPassword",
+    "placeholder",
+    "maxLength",
+  ];
+
+  return keys.every((key) => prev[key] === next[key]);
+});
+
+// ✅ تنظيف الكاش مع إحصائيات
+export const clearSizesCache = () => {
+  const size = sizesCache.size;
+  sizesCache.clear();
+  return size;
+};
+
+// ✅ معلومات الكاش للـ debugging
+export const getCacheStats = () => ({
+  size: sizesCache.size,
+  maxSize: MAX_CACHE_SIZE,
+  keys: Array.from(sizesCache.keys()),
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -299,15 +475,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowRadius: 4,
     ...Platform.select({
-      android: {
-        elevation: 0,
-      },
+      android: { elevation: 0 },
     }),
   },
   textInput: {
@@ -323,6 +494,7 @@ const styles = StyleSheet.create({
   },
   passwordButton: {
     padding: 4,
+    borderRadius: 4,
   },
   errorContainer: {
     marginTop: 4,
@@ -330,6 +502,16 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: "#ef4444",
+    fontWeight: "400",
+  },
+  counterContainer: {
+    alignItems: "flex-end",
+    marginTop: 4,
+    paddingRight: 4,
+  },
+  counterText: {
+    fontSize: 12,
+    color: "#6b7280",
     fontWeight: "400",
   },
 });

@@ -1,4 +1,5 @@
 import { translationIsSideGuest } from "@/constants/langs/HomeLang";
+import { useAuthData } from "@/hooks/useAuth";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { SidebarProps } from "@/types/home";
 import { router } from "expo-router";
@@ -6,7 +7,7 @@ import React, { useEffect } from "react";
 import { Animated, Text, TouchableOpacity, View } from "react-native";
 
 const IsSideGuest = ({ onClose, open }: SidebarProps) => {
-  const lang = useAuthStore((state) => state.lang);
+  const { lang } = useAuthData();
   const t = translationIsSideGuest[lang];
 
   // Get the actual sidebar state from store (this is what controls the sidebar)

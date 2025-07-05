@@ -1,6 +1,6 @@
 import NavTop from "@/components/Products/NavTop";
 import { translationAbout } from "@/constants/langs/ProfileLang";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuth } from "@/hooks/useAuth";
 import React from "react";
 import {
   ScrollView,
@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function TchackimIntroPage() {
-  const { lang } = useAuthStore();
+  const { lang } = useAuth();
   const { width, height } = useWindowDimensions();
 
   // Dynamic sizing based on screen dimensions

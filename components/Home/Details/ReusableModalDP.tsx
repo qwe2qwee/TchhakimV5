@@ -1,5 +1,5 @@
 import { icons } from "@/constants";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuth } from "@/hooks/useAuth";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -43,7 +43,7 @@ const ReusableModalDP: React.FC<ReusableModalDPProps> = ({
   backdropOpacity = 0.5,
 }) => {
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
-  const { lang: storeLanguage } = useAuthStore();
+  const { lang: storeLanguage } = useAuth();
 
   // Use prop language or fallback to store language with default
   const currentLanguage = propLanguage || storeLanguage || "en";

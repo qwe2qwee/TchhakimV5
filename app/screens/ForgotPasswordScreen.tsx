@@ -1,7 +1,8 @@
+import BackButton from "@/components/Home/Details/Backbottun";
 import { THEME } from "@/constants";
 import { translationForgotPassword } from "@/constants/langs/AuthLang";
+import { useAuthLang } from "@/hooks/useAuth";
 import { sendOtpToReset } from "@/lib/supabaseAPIS/Auth";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
@@ -16,6 +17,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 
 const { width, height } = Dimensions.get("window");
@@ -24,7 +26,7 @@ export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  const lang = useAuthStore((state) => state.lang);
+  const lang = useAuthLang();
   const t = translationForgotPassword[lang];
 
   const handleSendOtp = async () => {
@@ -34,14 +36,14 @@ export default function ForgotPasswordScreen() {
     }
 
     setLoading(true);
-    const result = await sendOtpToReset(email);
+    const result = await sendOtpToReset(email, lang);
     setLoading(false);
 
     if (result.success) {
-      Toast.show({ type: "success", text1: result.message });
+      Toast.show({ type: "success", text1: t.sendCode });
       router.push("/screens/VerifyResetOtpScreen");
     } else {
-      Toast.show({ type: "error", text1: result.message });
+      Toast.show({ type: "error", text1: result.error?.message });
     }
   };
 
@@ -55,66 +57,69 @@ export default function ForgotPasswordScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.content}>
-          {/* Header Section */}
-          <View style={styles.header}>
-            <Text style={styles.title}>{t.title}</Text>
-            <Text style={styles.subtitle}>{t.subtitle}</Text>
-          </View>
-
-          {/* Form Section */}
-          <View style={styles.form}>
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>{t.emailLabel}</Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder={t.emailPlaceholder}
-                placeholderTextColor={THEME.COLORS.textLight}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                textAlign="right"
-                onFocus={() => setIsFocused(true)}
-                onBlur={() => setIsFocused(false)}
-                style={[
-                  styles.textInput,
-                  isFocused && styles.textInputFocused,
-                  !email.trim() && styles.textInputError,
-                ]}
-              />
+        <SafeAreaView style={{ flex: 1 }}>
+          <BackButton go="l" variant="primary" />
+          <View style={styles.content}>
+            {/* Header Section */}
+            <View style={styles.header}>
+              <Text style={styles.title}>{t.title}</Text>
+              <Text style={styles.subtitle}>{t.subtitle}</Text>
             </View>
 
-            <TouchableOpacity
-              style={[styles.button, loading && styles.buttonDisabled]}
-              onPress={handleSendOtp}
-              disabled={loading}
-              activeOpacity={0.8}
-            >
-              {loading ? (
-                <View style={styles.buttonContent}>
-                  <ActivityIndicator
-                    size="small"
-                    color={THEME.COLORS.white}
-                    style={styles.loader}
-                  />
-                  <Text style={styles.buttonText}>{t.sending}</Text>
-                </View>
-              ) : (
-                <Text style={styles.buttonText}>{t.sendCode}</Text>
-              )}
-            </TouchableOpacity>
-          </View>
+            {/* Form Section */}
+            <View style={styles.form}>
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>{t.emailLabel}</Text>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder={t.emailPlaceholder}
+                  placeholderTextColor={THEME.COLORS.textLight}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  textAlign="right"
+                  onFocus={() => setIsFocused(true)}
+                  onBlur={() => setIsFocused(false)}
+                  style={[
+                    styles.textInput,
+                    isFocused && styles.textInputFocused,
+                    !email.trim() && styles.textInputError,
+                  ]}
+                />
+              </View>
 
-          {/* Footer */}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>
-              {t.rememberPassword}{" "}
-              <Text style={styles.linkText} onPress={() => router.back()}>
-                {t.backToLogin}
+              <TouchableOpacity
+                style={[styles.button, loading && styles.buttonDisabled]}
+                onPress={handleSendOtp}
+                disabled={loading}
+                activeOpacity={0.8}
+              >
+                {loading ? (
+                  <View style={styles.buttonContent}>
+                    <ActivityIndicator
+                      size="small"
+                      color={THEME.COLORS.white}
+                      style={styles.loader}
+                    />
+                    <Text style={styles.buttonText}>{t.sending}</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.buttonText}>{t.sendCode}</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {/* Footer */}
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>
+                {t.rememberPassword}{" "}
+                <Text style={styles.linkText} onPress={() => router.back()}>
+                  {t.backToLogin}
+                </Text>
               </Text>
-            </Text>
+            </View>
           </View>
-        </View>
+        </SafeAreaView>
       </ScrollView>
     </KeyboardAvoidingView>
   );

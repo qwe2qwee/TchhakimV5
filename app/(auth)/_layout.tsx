@@ -1,9 +1,9 @@
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuth } from "@/hooks/useAuth";
 import { Stack, router } from "expo-router";
 import React, { useEffect } from "react";
 
 const AuthLayout = () => {
-  const user = useAuthStore((state) => state.user);
+  const { user } = useAuth();
 
   // Redirect only non-guest authenticated users
   useEffect(() => {

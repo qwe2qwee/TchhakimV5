@@ -8,10 +8,10 @@ import CustomPickerV2City from "@/components/Profile/CustomPickerV2City";
 import CustomButton from "@/components/ui/CustomButton";
 import { chadCities } from "@/constants";
 import { translationCreate } from "@/constants/lang";
-import { useAuthStore } from "@/stores/useAuthStore"; // تأكد من المسار الصحيح
+import { useAuth } from "@/hooks/useAuth";
 
 const CityNeighborhoodPicker: React.FC = () => {
-  const { lang, user, updateProfile } = useAuthStore();
+  const { user, lang, updateProfile } = useAuth();
 
   const [selectedCity, setSelectedCity] = useState<string | null>(
     user?.profile?.city || null
@@ -47,7 +47,7 @@ const CityNeighborhoodPicker: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const result = await updateProfile({ city: selectedCity });
+      const result = await updateProfile({ city: selectedCity }, lang);
 
       if (result.success) {
         Alert.alert(

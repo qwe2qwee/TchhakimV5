@@ -162,6 +162,7 @@ export const translationSignUp = {
     phonePlaceholder: "Phone Number",
     passwordPlaceholder: "Password",
     confirmPasswordPlaceholder: "Confirm Password",
+    creatingAccount: "Creating Account...",
 
     // Form actions
     signUp: "Sign Up",
@@ -212,6 +213,7 @@ export const translationSignUp = {
     phonePlaceholder: "رقم الجوال",
     passwordPlaceholder: "كلمة المرور",
     confirmPasswordPlaceholder: "تأكيد كلمة المرور",
+    creatingAccount: "جاري انشاء الحساب...",
 
     // Form actions
     signUp: "تسجيل",
@@ -265,6 +267,8 @@ export const translationSignUp = {
 
     // Form actions
     signUp: "S'inscrire",
+
+    creatingAccount: "Création de compte...",
 
     // Agreement text
     agreeText: "J'accepte les termes et",
@@ -456,8 +460,118 @@ export const otpErrorMessages = {
     en: "User data was not returned after verification.",
     fr: "Les données utilisateur n'ont pas été renvoyées après vérification.",
   },
+  insert_error: {
+    ar: "فشل في إنشاء الملف الشخصي",
+    en: "Failed to create profile",
+    fr: "Échec de la création du profil",
+  },
+  user_exists: {
+    ar: "المستخدم موجود مسبقاً",
+    en: "User already exists",
+    fr: "L'utilisateur existe déjà",
+  },
+  missing_data: {
+    ar: "بيانات مطلوبة مفقودة",
+    en: "Required data is missing",
+    fr: "Des données obligatoires sont manquantes",
+  },
+  invalid_user_data: {
+    ar: "بيانات المستخدم غير صحيحة",
+    en: "Invalid user data",
+    fr: "Données utilisateur invalides",
+  },
+  user_verification_failed: {
+    ar: "فشل في التحقق من المستخدم الموجود",
+    en: "Failed to verify existing user",
+    fr: "Échec de la vérification de l'utilisateur existant",
+  },
+  name_required: {
+    ar: "الاسم مطلوب",
+    en: "Name is required",
+    fr: "Le nom est requis",
+  },
+  phone_required: {
+    ar: "رقم الهاتف مطلوب",
+    en: "Phone number is required",
+    fr: "Le numéro de téléphone est requis",
+  },
+  creation_failed: {
+    ar: "حدث خطأ أثناء إنشاء الملف الشخصي",
+    en: "An error occurred while creating the profile",
+    fr: "Une erreur s'est produite lors de la création du profil",
+  },
+  signup_failed: {
+    ar: "حدث خطأ أثناء إكمال التسجيل",
+    en: "An error occurred while completing registration",
+    fr: "Une erreur s'est produite lors de l'inscription",
+  },
+  // Newly added error messages
+  update_failed: {
+    ar: "فشل تحديث بيانات المستخدم",
+    en: "Failed to update user data",
+    fr: "Échec de la mise à jour des données utilisateur",
+  },
+  fetch_error: {
+    ar: "فشل في جلب البيانات",
+    en: "Failed to fetch data",
+    fr: "Échec de la récupération des données",
+  },
+  network_error: {
+    ar: "خطأ في الاتصال بالشبكة",
+    en: "Network connection error",
+    fr: "Erreur de connexion réseau",
+  },
+  validation_error: {
+    ar: "خطأ في التحقق من البيانات",
+    en: "Data validation error",
+    fr: "Erreur de validation des données",
+  },
+  password_reset_failed: {
+    ar: "فشل إعادة تعيين كلمة المرور",
+    en: "Password reset failed",
+    fr: "Échec de la réinitialisation du mot de passe",
+  },
+  signout_failed: {
+    ar: "فشل في تسجيل الخروج",
+    en: "Sign out failed",
+    fr: "Échec de la déconnexion",
+  },
+  follow_failed: {
+    ar: "فشل في متابعة المستخدم",
+    en: "Failed to follow user",
+    fr: "Échec du suivi de l'utilisateur",
+  },
+  unfollow_failed: {
+    ar: "فشل في إلغاء متابعة المستخدم",
+    en: "Failed to unfollow user",
+    fr: "Échec de l'arrêt du suivi de l'utilisateur",
+  },
+  registration_error: {
+    ar: "خطأ في التسجيل",
+    en: "Registration error",
+    fr: "Erreur d'inscription",
+  },
+  invalid_credentials: {
+    ar: "بيانات الدخول غير صحيحة",
+    en: "Invalid login credentials",
+    fr: "Identifiants de connexion invalides",
+  },
+  user_not_found: {
+    ar: "المستخدم غير موجود",
+    en: "User not found",
+    fr: "Utilisateur non trouvé",
+  },
+  resend_failed: {
+    ar: "فشل إعادة الإرسال",
+    en: "Resend failed",
+    fr: "Échec de la renvoi",
+  },
+  send_failed: {
+    ar: "فشل في الإرسال",
+    en: "Sending failed",
+    fr: "Échec de l'envoi",
+  },
 };
-
 export const profileErrorMessages = {
   insert_error: {
     ar: "فشل في إنشاء الملف الشخصي",
@@ -503,6 +617,97 @@ export const profileErrorMessages = {
     ar: "حدث خطأ أثناء إكمال التسجيل",
     en: "An error occurred while completing registration",
     fr: "Une erreur s'est produite lors de l'inscription",
+  },
+  // Newly added error messages
+  update_failed: {
+    ar: "فشل تحديث بيانات المستخدم",
+    en: "Failed to update user data",
+    fr: "Échec de la mise à jour des données utilisateur",
+  },
+  fetch_error: {
+    ar: "فشل في جلب البيانات",
+    en: "Failed to fetch data",
+    fr: "Échec de la récupération des données",
+  },
+  network_error: {
+    ar: "خطأ في الاتصال بالشبكة",
+    en: "Network connection error",
+    fr: "Erreur de connexion réseau",
+  },
+  validation_error: {
+    ar: "خطأ في التحقق من البيانات",
+    en: "Data validation error",
+    fr: "Erreur de validation des données",
+  },
+  password_reset_failed: {
+    ar: "فشل إعادة تعيين كلمة المرور",
+    en: "Password reset failed",
+    fr: "Échec de la réinitialisation du mot de passe",
+  },
+  signout_failed: {
+    ar: "فشل في تسجيل الخروج",
+    en: "Sign out failed",
+    fr: "Échec de la déconnexion",
+  },
+  follow_failed: {
+    ar: "فشل في متابعة المستخدم",
+    en: "Failed to follow user",
+    fr: "Échec du suivi de l'utilisateur",
+  },
+  unfollow_failed: {
+    ar: "فشل في إلغاء متابعة المستخدم",
+    en: "Failed to unfollow user",
+    fr: "Échec de l'arrêt du suivi de l'utilisateur",
+  },
+  no_user_data: {
+    ar: "لم يتم إرجاع بيانات المستخدم",
+    en: "User data was not returned",
+    fr: "Les données utilisateur n'ont pas été renvoyées",
+  },
+  rate_limit: {
+    ar: "تم تجاوز الحد المسموح",
+    en: "Rate limit exceeded",
+    fr: "Limite de taux dépassée",
+  },
+  expired: {
+    ar: "انتهت صلاحية الرمز",
+    en: "Code has expired",
+    fr: "Le code a expiré",
+  },
+  invalid: {
+    ar: "رمز غير صحيح",
+    en: "Invalid code",
+    fr: "Code invalide",
+  },
+  resend_failed: {
+    ar: "فشل إعادة الإرسال",
+    en: "Resend failed",
+    fr: "Échec de la renvoi",
+  },
+  send_failed: {
+    ar: "فشل في الإرسال",
+    en: "Sending failed",
+    fr: "Échec de l'envoi",
+  },
+  invalid_credentials: {
+    ar: "بيانات الدخول غير صحيحة",
+    en: "Invalid login credentials",
+    fr: "Identifiants de connexion invalides",
+  },
+  user_not_found: {
+    ar: "المستخدم غير موجود",
+    en: "User not found",
+    fr: "Utilisateur non trouvé",
+  },
+  registration_error: {
+    ar: "خطأ في التسجيل",
+    en: "Registration error",
+    fr: "Erreur d'inscription",
+  },
+  default: {
+    ar: "حدث خطأ غير متوقع",
+    en: "An unexpected error occurred",
+    fr: "Une erreur inattendue s'est produite",
   },
 };
 
@@ -715,5 +920,43 @@ export const translationVerifyResetOtp = {
     footerText: "Vous n'avez pas reçu le code ? ",
     resend: "Renvoyer",
     otpResent: "Le code a été renvoyé",
+  },
+};
+
+// Translation strings for supported locales
+export const translationGust = {
+  en: {
+    defaultTitle: "Sign in to start planning your next trip",
+    defaultSubtitle:
+      "Save your favorite products, experiences, and places to plan your next trip",
+    messageHosts: "Sign in to message hosts and start a conversation",
+    viewProfile: "Sign in to access and manage your profile",
+    viewProducts: "Sign in to view and manage your wishlists",
+    signIn: "Sign In",
+    signUp: "Sign Up",
+    createProduct: "Sign in to create and manage your products",
+  },
+  ar: {
+    defaultTitle: "تسجيل الدخول لبدء تخطيط رحلتك القادمة",
+    defaultSubtitle:
+      "احتفظ بمنتجاتك وتجاربك وأماكنك المفضلة للتخطيط لرحلتك القادمة",
+    messageHosts: "تسجيل الدخول لمراسلة المضيفين وبدء محادثة",
+    viewProfile: "تسجيل الدخول للوصول إلى ملفك الشخصي وإدارته",
+    viewProducts: "تسجيل الدخول لعرض قوائم الأمنيات الخاصة بك وإدارتها",
+    signIn: "تسجيل الدخول",
+    signUp: "التسجيل",
+    createProduct: "سجّل الدخول لإنشاء وإدارة منتجاتك",
+  },
+  fr: {
+    defaultTitle: "Connectez-vous pour planifier votre prochain voyage",
+    defaultSubtitle:
+      "Enregistrez vos produits, expériences et lieux préférés pour planifier votre prochain voyage",
+    messageHosts:
+      "Connectez-vous pour envoyer un message aux hôtes et démarrer une conversation",
+    viewProfile: "Connectez-vous pour accéder à votre profil et le gérer",
+    viewProducts: "Connectez-vous pour voir et gérer vos listes de souhaits",
+    signIn: "Se Connecter",
+    signUp: "S'inscrire",
+    createProduct: "Connectez-vous pour créer et gérer vos produits",
   },
 };

@@ -2,12 +2,12 @@ import React, { useMemo } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { translationProducst } from "@/constants/langs/DetailsLang";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuth } from "@/hooks/useAuth";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import ImageGridN from "./ImageGridN";
 
 const ProductDetailsN: React.FC = () => {
-  const { lang } = useAuthStore();
+  const { lang } = useAuth();
   const { currentProduct } = useProductDetailsNStore();
 
   const t = useMemo(() => translationProducst[lang || "en"], [lang]);

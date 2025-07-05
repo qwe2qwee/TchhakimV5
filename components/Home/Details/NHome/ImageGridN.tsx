@@ -9,7 +9,7 @@ import {
 
 import { ImageAt } from "@/components/ui/ImageAt";
 import { translationImageGrid } from "@/constants/langs/DetailsLang";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuth } from "@/hooks/useAuth";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import ImageModal from "../ImageModal";
 
@@ -23,7 +23,7 @@ const ImageGridN: React.FC = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   const { currentProduct } = useProductDetailsNStore();
-  const { lang } = useAuthStore();
+  const { lang } = useAuth();
 
   const t = useMemo(() => translationImageGrid[lang || "ar"], [lang]);
 

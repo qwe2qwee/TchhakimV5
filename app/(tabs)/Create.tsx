@@ -10,10 +10,10 @@ import {
   translationsProdut,
   validationTranslations,
 } from "@/constants/langs/CreateLang";
+import { useAuth } from "@/hooks/useAuth";
 import { deleteAllFromE2 } from "@/lib/idriveE2Simple";
 import { getCurrentUser } from "@/lib/supabaseAPIS/Auth";
 import { createProduct } from "@/lib/supabaseAPIS/Products";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { useCreateProductStore } from "@/stores/useCreatePorduct";
 import { ProductData } from "@/types";
 import { useFocusEffect } from "@react-navigation/native";
@@ -56,8 +56,8 @@ interface ProductPayload {
 }
 
 const Create = ({ navigation }: any) => {
-  const lang = useAuthStore((state) => state.lang);
-  const user = useAuthStore((state) => state.user);
+  const { lang, user } = useAuth();
+
   const isGuest = !user || user.isGuest;
 
   // Use the enhanced store with image methods
@@ -224,7 +224,9 @@ const Create = ({ navigation }: any) => {
 
       try {
         setIsLoading(true);
-        const { user: currentUser, error: userError } = await getCurrentUser();
+        const { data: currentUser, error: userError } = await getCurrentUser(
+          lang
+        );
 
         if (userError || !currentUser) {
           Toast.show({

@@ -1,10 +1,10 @@
 import { photoPickerTranslations } from "@/constants/langs/CreateLang";
+import { useAuthData } from "@/hooks/useAuth";
 import {
   deleteFromE2,
   extractKeyFromUrl,
   uploadImageToCloud,
 } from "@/lib/idriveE2Simple";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { useCreateProductStore } from "@/stores/useCreatePorduct";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -87,7 +87,7 @@ const PhotoPicker = React.forwardRef<any, PhotoPickerProps>(
     const isMountedRef = useRef(true);
     const uploadAbortControllerRef = useRef<AbortController | null>(null);
 
-    const lang = useAuthStore((state) => state.lang);
+    const { lang } = useAuthData();
     const translations =
       photoPickerTranslations[lang] || photoPickerTranslations.ar;
     const isRTL = lang === "ar";

@@ -142,7 +142,6 @@ const ProductForm: React.FC<
           maxLength={15}
         />
       </View>
-      {/* <ClassifiedAdForm /> */}
     </View>
   );
 };

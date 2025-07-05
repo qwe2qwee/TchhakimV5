@@ -1,7 +1,7 @@
 import { THEME } from "@/constants";
 import { translationVerifyResetOtp } from "@/constants/langs/AuthLang";
+import { useAuthLang } from "@/hooks/useAuth";
 import { sendOtpToReset, verifyResetOtp } from "@/lib/supabaseAPIS/Auth";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -30,7 +30,7 @@ export default function VerifyResetOtpScreen() {
     null
   );
 
-  const lang = useAuthStore((state) => state.lang);
+  const lang = useAuthLang();
   const t = translationVerifyResetOtp[lang];
 
   useEffect(() => {
@@ -55,14 +55,14 @@ export default function VerifyResetOtpScreen() {
     }
 
     setLoading(true);
-    const result = await verifyResetOtp(email, otp);
+    const result = await verifyResetOtp(email, otp, lang);
     setLoading(false);
 
     if (result.success) {
       Toast.show({ type: "success", text1: t.success });
       router.push("/screens/SetNewPasswordScreen");
     } else {
-      Toast.show({ type: "error", text1: result.message });
+      Toast.show({ type: "error", text1: result.error?.message });
     }
   };
 
@@ -187,14 +187,17 @@ export default function VerifyResetOtpScreen() {
                   style={styles.linkText}
                   onPress={async () => {
                     setResendTimer(30);
-                    const result = await sendOtpToReset(email);
+                    const result = await sendOtpToReset(email, lang);
 
                     // TODO: قم هنا بإرسال OTP من جديد عبر Supabase إذا توفر endpoint لذلك
                     if (result.success) {
                       Toast.show({ type: "success", text1: t.otpResent });
                       router.push("/screens/VerifyResetOtpScreen");
                     } else {
-                      Toast.show({ type: "error", text1: t.errorOtp });
+                      Toast.show({
+                        type: "error",
+                        text1: result.error?.message,
+                      });
                     }
                   }}
                 >

@@ -1,9 +1,11 @@
 import {
+  otpErrorMessages,
   profileErrorMessages,
   signInErrorMessages,
 } from "@/constants/langs/AuthLang";
 import { cleanupLastSeenTracking } from "@/lib/lastSeenTracker";
 import { Language } from "@/types";
+import { language } from "@/types/category";
 import { UserProfile } from "@/types/product";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
@@ -54,7 +56,8 @@ interface AuthState {
   signUp: (
     email: string,
     password: string,
-    userData: { name: string; phone: string }
+    userData: { name: string; phone: string },
+    lang: language
   ) => Promise<{
     success: boolean;
     error?: string;
@@ -72,21 +75,25 @@ interface AuthState {
     lang?: "ar" | "en" | "fr"
   ) => Promise<{ success: boolean; error?: string }>;
   sendVerificationOtp: (
-    email: string
+    email: string,
+    lang: "ar" | "en" | "fr"
   ) => Promise<{ success: boolean; error?: string }>;
   signInAsGuest: () => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<{ success: boolean; error?: string }>;
 
   // Profile management
   updateProfile: (
-    updates: Partial<UserProfile>
+    updates: Partial<UserProfile>,
+    lang: language
   ) => Promise<{ success: boolean; error?: string }>;
-  refreshUserProfile: () => Promise<{ success: boolean; error?: string }>;
+  refreshUserProfile: (
+    lang: "ar" | "en" | "fr"
+  ) => Promise<{ success: boolean; error?: string }>;
 
   // Initialization
-  initializeAuth: () => Promise<void>;
+  initializeAuth: (lang: "ar" | "en" | "fr") => Promise<void>;
 
-  refreshAuth: () => Promise<void>;
+  refreshAuth: (lang: "ar" | "en" | "fr") => Promise<void>;
   clearAuthState: () => void;
 
   // Language
@@ -128,7 +135,7 @@ export const useAuthStore = create<AuthState>()(
         });
       },
 
-      signUp: async (email, password, userData) => {
+      signUp: async (email, password, userData, lang) => {
         set({ authError: null });
 
         try {
@@ -136,7 +143,7 @@ export const useAuthStore = create<AuthState>()(
             exists,
             confirmed,
             error: checkError,
-          } = await checkUserStatus(email);
+          } = await checkUserStatus(email, lang);
 
           if (checkError) {
             set({ authError: "Failed to check user status", isLoading: false });
@@ -157,7 +164,7 @@ export const useAuthStore = create<AuthState>()(
 
           // ✅ حالة: المستخدم موجود لكن لم يتم التحقق
           if (exists && !confirmed) {
-            const resendResult = await sendOtpToEmail(email);
+            const resendResult = await sendOtpToEmail(email, lang);
 
             if (resendResult.error) {
               set({
@@ -203,26 +210,25 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, authError: null });
 
         try {
-          const { data, error, errorType } = await signInWithEmail(
+          const { success, data, error } = await signInWithEmail(
             email,
-            password
+            password,
+            lang
           );
 
-          if (error || !data?.user) {
+          if (!success || !data?.user) {
             const message =
               signInErrorMessages[
-                (errorType as keyof typeof signInErrorMessages) || "default"
-              ][lang] || signInErrorMessages["default"][lang];
+                (error?.type as keyof typeof signInErrorMessages) || "default"
+              ]?.[lang] || signInErrorMessages["default"][lang];
 
-            set({
-              authError: message,
-              isLoading: false,
-            });
+            set({ authError: message, isLoading: false });
             return { success: false, error: message };
           }
 
-          const { profile, error: profileError } = await getUserProfile(
-            data.user.id
+          const { data: profile, error: profileError } = await getUserProfile(
+            data.user.id,
+            lang
           );
 
           if (profileError || !profile) {
@@ -232,10 +238,7 @@ export const useAuthStore = create<AuthState>()(
               profileErrorMessages["invalid_user_data"]?.[lang] ||
               profileErrorMessages["insert_error"]?.[lang];
 
-            set({
-              authError: profileMsg,
-              isLoading: false,
-            });
+            set({ authError: profileMsg, isLoading: false });
             return { success: false, error: profileMsg };
           }
 
@@ -248,27 +251,17 @@ export const useAuthStore = create<AuthState>()(
             profile,
           };
 
-          set({
-            user,
-            isLoading: false,
-            authError: null,
-          });
-
+          set({ user, isLoading: false, authError: null });
           return { success: true };
         } catch (error) {
           const fallback = signInErrorMessages["default"][lang];
           const errorMessage =
             error instanceof Error ? error.message : fallback;
 
-          set({
-            authError: errorMessage,
-            isLoading: false,
-          });
-
+          set({ authError: errorMessage, isLoading: false });
           return { success: false, error: errorMessage };
         }
       },
-
       verifyEmailOtp: async (email, otp, userData, lang: Language = "en") => {
         set({ isLoading: true, authError: null });
 
@@ -277,40 +270,42 @@ export const useAuthStore = create<AuthState>()(
 
           if (error || !data?.user) {
             const errorMessage =
-              typeof error === "object" && error && "message" in error
-                ? (error as { message: string }).message
-                : "Verification failed";
-            set({
-              authError: errorMessage,
-              isLoading: false,
-            });
+              (error?.message as string) ||
+              otpErrorMessages["default"][lang] ||
+              "Verification failed";
+
+            set({ authError: errorMessage, isLoading: false });
             return { success: false, error: errorMessage };
           }
 
-          // Create user profile if userData is provided
+          // Optional: Create user profile if userData is provided
           if (userData) {
-            const profileResult = await createUserProfile(
-              data.user,
-              userData,
-              lang
-            );
-            if (profileResult.error) {
-              console.error("Profile creation failed:", profileResult.error);
-              // Continue with authentication even if profile creation fails
+            const { success: created, error: profileCreateError } =
+              await createUserProfile(data.user, userData, lang);
+
+            if (!created && profileCreateError) {
+              console.warn(
+                "Profile creation failed:",
+                profileCreateError.message
+              );
+              // Optional: return here if creation is critical
             }
           }
 
-          // Get the created profile
-          const { profile, error: profileError } = await getUserProfile(
-            data.user.id
+          // Get user profile
+          const { data: profile, error: profileError } = await getUserProfile(
+            data.user.id,
+            lang
           );
 
           if (profileError || !profile) {
-            set({
-              authError: "Failed to load user profile",
-              isLoading: false,
-            });
-            return { success: false, error: "Failed to load user profile" };
+            const fallback =
+              profileErrorMessages["fetch_error"]?.[lang] ||
+              profileErrorMessages["insert_error"]?.[lang] ||
+              "Failed to load user profile";
+
+            set({ authError: fallback, isLoading: false });
+            return { success: false, error: fallback };
           }
 
           const user: User = {
@@ -322,53 +317,44 @@ export const useAuthStore = create<AuthState>()(
             profile,
           };
 
-          set({
-            user,
-            isLoading: false,
-            authError: null,
-          });
-
+          set({ user, isLoading: false, authError: null });
           return { success: true };
         } catch (error) {
+          const fallback =
+            otpErrorMessages["default"]?.[lang] || "Verification failed";
           const errorMessage =
-            error instanceof Error ? error.message : "Verification failed";
-          set({
-            authError: errorMessage,
-            isLoading: false,
-          });
+            error instanceof Error ? error.message : fallback;
+
+          set({ authError: errorMessage, isLoading: false });
           return { success: false, error: errorMessage };
         }
       },
 
-      sendVerificationOtp: async (email) => {
+      sendVerificationOtp: async (email, lang) => {
         set({ isLoading: true, authError: null });
 
         try {
-          const { data, error } = await sendOtpToEmail(email);
+          const { data, error } = await sendOtpToEmail(email, lang);
 
           if (error) {
             const errorMessage =
-              typeof error === "object" && error && "message" in error
-                ? (error as { message: string }).message
-                : "Failed to send verification code";
-            set({
-              authError: errorMessage,
-              isLoading: false,
-            });
+              error?.message ||
+              otpErrorMessages["send_failed"][lang] ||
+              "Failed to send verification code";
+
+            set({ authError: errorMessage, isLoading: false });
             return { success: false, error: errorMessage };
           }
 
           set({ isLoading: false });
           return { success: true };
         } catch (error) {
+          const fallback =
+            otpErrorMessages["network_error"]?.[lang] || "Network error";
           const errorMessage =
-            error instanceof Error
-              ? error.message
-              : "Failed to send verification code";
-          set({
-            authError: errorMessage,
-            isLoading: false,
-          });
+            error instanceof Error ? error.message : fallback;
+
+          set({ authError: errorMessage, isLoading: false });
           return { success: false, error: errorMessage };
         }
       },
@@ -417,6 +403,7 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      // ✅ FIXED: Complete signOut function
       signOut: async () => {
         set({ isLoading: true, authError: null });
 
@@ -425,63 +412,119 @@ export const useAuthStore = create<AuthState>()(
 
           await cleanupLastSeenTracking();
 
-          // If it's a regular user (not guest), sign out from Supabase
           if (currentUser && !currentUser.isGuest) {
             const { error } = await supabaseSignOut();
-            if (error) {
-              console.error("Supabase sign out error:", error);
-              // Continue with local signout even if Supabase signout fails
-            }
+            if (error) console.error("Supabase sign out error:", error);
           }
 
-          // Clear local auth state
+          // ✅ FIXED: Don't reset isInitialized or set isAppFirstLoad
           set({
             user: null,
             isLoading: false,
             authError: null,
+            // Keep isInitialized: true (don't change it)
+            // Don't set isAppFirstLoad: true (this was the problem)
           });
 
           return { success: true };
         } catch (error) {
-          console.error("Sign out error:", error);
           const errorMessage =
             error instanceof Error ? error.message : "Sign out failed";
 
-          // Still clear local state even if there's an error
           set({
             user: null,
             isLoading: false,
             authError: errorMessage,
+            // Keep isInitialized: true (don't change it)
+            // Don't set isAppFirstLoad: true (this was the problem)
           });
 
           return { success: false, error: errorMessage };
         }
       },
 
-      updateProfile: async (updates) => {
+      initializeAuth: async (lang) => {
+        if (get().isInitialized) {
+          return; // Already initialized
+        }
+
+        set({ isLoading: true, isAppFirstLoad: true });
+
+        try {
+          // First check if we have a persisted user
+          const currentUser = get().user;
+
+          if (currentUser) {
+            // We have a persisted user, refresh their auth status
+            await get().refreshAuth(lang);
+          } else {
+            // No persisted user, check for existing guest
+            const existingGuest = await checkExistingGuest();
+            if (existingGuest) {
+              set({
+                user: {
+                  id: existingGuest.guest_id,
+                  name: "Guest User",
+                  isGuest: true,
+                  guestData: existingGuest,
+                },
+                isLoading: false,
+              });
+            } else {
+              // No user at all
+              set({ user: null, isLoading: false });
+            }
+          }
+        } catch (error) {
+          console.error("Auth initialization error:", error);
+          set({
+            user: null,
+            isLoading: false,
+            authError:
+              error instanceof Error
+                ? error.message
+                : "Auth initialization failed",
+          });
+        } finally {
+          // ✅ CRITICAL: Always set these to false after initialization
+          set({
+            isInitialized: true,
+            isAppFirstLoad: false,
+            isLoading: false,
+          });
+        }
+      },
+
+      updateProfile: async (updates, lang) => {
         const currentUser = get().user;
         if (!currentUser || currentUser.isGuest) {
-          return { success: false, error: "No authenticated user" };
+          return {
+            success: false,
+            error:
+              profileErrorMessages["invalid_user_data"]?.[lang] ||
+              "No authenticated user",
+          };
         }
 
         set({ isLoading: true, authError: null });
 
         try {
-          const { profile, error } = await updateUserProfile(
+          const { data: profile, error } = await updateUserProfile(
             currentUser.id,
-            updates
+            updates,
+            lang
           );
 
           if (error || !profile) {
-            const errorMessage = error?.message || "Failed to update profile";
-            set({
-              authError: errorMessage,
-              isLoading: false,
-            });
+            const errorMessage =
+              error?.message ||
+              profileErrorMessages["update_failed"]?.[lang] ||
+              "Failed to update profile";
+
+            set({ authError: errorMessage, isLoading: false });
             return { success: false, error: errorMessage };
           }
 
-          // Update local user state
           const updatedUser: User = {
             ...currentUser,
             name: profile.full_name,
@@ -498,33 +541,44 @@ export const useAuthStore = create<AuthState>()(
 
           return { success: true };
         } catch (error) {
+          const fallback =
+            profileErrorMessages["update_failed"]?.[lang] ||
+            "Failed to update profile";
           const errorMessage =
-            error instanceof Error ? error.message : "Failed to update profile";
-          set({
-            authError: errorMessage,
-            isLoading: false,
-          });
+            error instanceof Error ? error.message : fallback;
+
+          set({ authError: errorMessage, isLoading: false });
           return { success: false, error: errorMessage };
         }
       },
 
-      refreshUserProfile: async () => {
+      refreshUserProfile: async (lang) => {
         const currentUser = get().user;
         if (!currentUser || currentUser.isGuest) {
-          return { success: false, error: "No authenticated user" };
+          return {
+            success: false,
+            error:
+              profileErrorMessages["invalid_user_data"]?.[lang] ||
+              "No authenticated user",
+          };
         }
 
         try {
-          const { profile, error } = await getUserProfile(currentUser.id);
+          const { data: profile, error } = await getUserProfile(
+            currentUser.id,
+            lang
+          );
 
           if (error || !profile) {
             return {
               success: false,
-              error: error?.message || "Failed to refresh profile",
+              error:
+                error?.message ||
+                profileErrorMessages["fetch_error"]?.[lang] ||
+                "Failed to refresh profile",
             };
           }
 
-          // Update local user state
           const updatedUser: User = {
             ...currentUser,
             name: profile.full_name,
@@ -536,21 +590,22 @@ export const useAuthStore = create<AuthState>()(
           set({ user: updatedUser });
           return { success: true };
         } catch (error) {
+          const fallback =
+            profileErrorMessages["fetch_error"]?.[lang] ||
+            "Failed to refresh profile";
           const errorMessage =
-            error instanceof Error
-              ? error.message
-              : "Failed to refresh profile";
+            error instanceof Error ? error.message : fallback;
+
           return { success: false, error: errorMessage };
         }
       },
 
-      refreshAuth: async () => {
+      refreshAuth: async (lang) => {
         set({ isLoading: true });
 
         try {
           const currentUser = get().user;
 
-          // If user is a guest, just verify guest status
           if (currentUser?.isGuest) {
             const existingGuest = await checkExistingGuest();
             if (existingGuest) {
@@ -562,31 +617,26 @@ export const useAuthStore = create<AuthState>()(
                 isLoading: false,
               });
             } else {
-              // Guest session expired
               set({ user: null, isLoading: false });
             }
             return;
           }
 
-          // If user is regular user, check Supabase auth and refresh profile
           if (currentUser && !currentUser.isGuest) {
-            const { user: supabaseUser, error } = await getCurrentUser();
+            const { data: supabaseUser, error: authError } =
+              await getCurrentUser(lang);
 
-            if (error || !supabaseUser) {
-              // Auth session expired or invalid
+            if (authError || !supabaseUser) {
               console.log("Auth session expired, clearing user");
               set({ user: null, isLoading: false });
             } else {
-              // Refresh user profile from database
-              const { profile, error: profileError } = await getUserProfile(
-                supabaseUser.id
-              );
+              const { data: profile, error: profileError } =
+                await getUserProfile(supabaseUser.id, lang);
 
               if (profileError || !profile) {
                 console.log("User profile not found, clearing user");
                 set({ user: null, isLoading: false });
               } else {
-                // Update user data with fresh profile
                 set({
                   user: {
                     id: supabaseUser.id,
@@ -604,59 +654,14 @@ export const useAuthStore = create<AuthState>()(
             set({ isLoading: false });
           }
         } catch (error) {
-          console.error("Auth refresh error:", error);
+          const fallback =
+            profileErrorMessages["fetch_error"]?.[lang] ||
+            "Auth refresh failed";
+
           set({
             isLoading: false,
-            authError:
-              error instanceof Error ? error.message : "Auth refresh failed",
+            authError: error instanceof Error ? error.message : fallback,
           });
-        }
-      },
-
-      initializeAuth: async () => {
-        if (get().isInitialized) {
-          return; // Already initialized
-        }
-
-        set({ isAppFirstLoad: true });
-
-        try {
-          // First check if we have a persisted user
-          const currentUser = get().user;
-
-          if (currentUser) {
-            // We have a persisted user, refresh their auth status
-            await get().refreshAuth();
-          } else {
-            // No persisted user, check for existing guest
-            const existingGuest = await checkExistingGuest();
-            if (existingGuest) {
-              set({
-                user: {
-                  id: existingGuest.guest_id,
-                  name: "Guest User",
-                  isGuest: true,
-                  guestData: existingGuest,
-                },
-                isAppFirstLoad: false,
-              });
-            } else {
-              // No user at all
-              set({ user: null, isAppFirstLoad: false });
-            }
-          }
-        } catch (error) {
-          console.error("Auth initialization error:", error);
-          set({
-            user: null,
-            isAppFirstLoad: false,
-            authError:
-              error instanceof Error
-                ? error.message
-                : "Auth initialization failed",
-          });
-        } finally {
-          set({ isInitialized: true, isAppFirstLoad: false }); // <--- updated
         }
       },
     }),

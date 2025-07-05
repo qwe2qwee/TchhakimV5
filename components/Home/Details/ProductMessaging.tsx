@@ -1,5 +1,5 @@
+import { useAuth } from "@/hooks/useAuth";
 import { MessageService } from "@/lib/supabaseMessages";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatStore } from "@/stores/useChatStore";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { Message, Thread } from "@/types/product";
@@ -8,7 +8,7 @@ import { Text, View } from "react-native";
 import ChatView from "./messaging/ChatView";
 
 export default function ProductMessaging() {
-  const { user, lang: language } = useAuthStore();
+  const { user, lang: language } = useAuth();
   const { currentProduct } = useProductDetailsStore();
   const { setNewMessage, setSendMessage } = useChatStore();
   const [thread, setThread] = useState<Thread | null>(null);

@@ -1,7 +1,7 @@
+import { useAuthData } from "@/hooks/useAuth";
 import React from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import { translationMain } from "../../constants/langs/AuthLang";
-import { useAuthStore } from "../../stores/useAuthStore";
 
 interface AuthSwitchButtonsProps {
   activePage: "sign-in" | "sign-up";
@@ -12,7 +12,7 @@ export default function AuthSwitchButtons({
   activePage,
   onSwitch,
 }: AuthSwitchButtonsProps) {
-  const lang = useAuthStore((state) => state.lang);
+  const { lang } = useAuthData();
   return (
     <View
       style={{

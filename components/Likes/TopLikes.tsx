@@ -1,5 +1,5 @@
+import { useAuthData } from "@/hooks/useAuth";
 import { toggleLike } from "@/lib/supabaseAPIS/Products";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
@@ -50,7 +50,7 @@ const TopLikes: React.FC<TopLikesProps> = ({
   onProductUnliked,
 }) => {
   const [isUnliking, setIsUnliking] = useState(false);
-  const { lang: language } = useAuthStore();
+  const { lang: language } = useAuthData();
 
   const translations = {
     ar: {

@@ -1,7 +1,7 @@
 import { THEME } from "@/constants";
 import { translationNewPassword } from "@/constants/langs/AuthLang";
+import { useAuthLang } from "@/hooks/useAuth";
 import { resetPasswordAfterOtp } from "@/lib/supabaseAPIS/Auth";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -31,7 +31,7 @@ export default function SetNewPasswordScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const lang = useAuthStore((state) => state.lang);
+  const lang = useAuthLang();
   const t = translationNewPassword[lang];
 
   const mapFeedback = (key: string) => {
@@ -135,14 +135,14 @@ export default function SetNewPasswordScreen() {
     }
 
     setLoading(true);
-    const result = await resetPasswordAfterOtp(password);
+    const result = await resetPasswordAfterOtp(password, lang);
     setLoading(false);
 
     if (result.success) {
-      Toast.show({ type: "success", text1: result.message });
+      Toast.show({ type: "success", text1: t.confirmLabel });
       router.replace("/(auth)");
     } else {
-      Toast.show({ type: "error", text1: result.message });
+      Toast.show({ type: "error", text1: result.error?.message });
     }
   };
 

@@ -16,16 +16,15 @@ import UserTop from "@/components/Products/UserTop";
 import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
 import { translationPorducts } from "@/constants/langs/ProductsLang";
+import { useAuth } from "@/hooks/useAuth";
 import { deleteAllFromE2 } from "@/lib/idriveE2Simple";
 import { getCurrentUser } from "@/lib/supabaseAPIS/Auth";
 import { deleteProduct, getMyProducts } from "@/lib/supabaseAPIS/Products";
 import { GuestPrompt } from "../../components/Auth/GuestPrompt";
-import { useAuthStore } from "../../stores/useAuthStore";
 
 const Products = () => {
-  const user = useAuthStore((state) => state.user);
+  const { lang, user } = useAuth();
   const isGuest = !user || user.isGuest;
-  const lang = useAuthStore((state) => state.lang);
 
   const [products, setProducts] = useState<ProductList[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -49,7 +48,7 @@ const Products = () => {
   useEffect(() => {
     const fetchCurrentUser = async () => {
       try {
-        const { user: currentUser } = await getCurrentUser();
+        const { data: currentUser } = await getCurrentUser(lang);
         if (currentUser) {
           setCurrentUserId(currentUser.id);
         }

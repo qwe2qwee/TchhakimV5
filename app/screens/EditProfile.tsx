@@ -5,12 +5,12 @@ import ProfileSkeleton from "@/components/EditPage/SkeletonPlaceholder";
 import NavTop from "@/components/Products/NavTop";
 import SafeAreaScrollView from "@/components/ui/SafeAreaScrollView";
 import { translationsEdit } from "@/constants/langs/EditPage";
+import { useAuth } from "@/hooks/useAuth";
 import {
   deleteFromE2,
   extractKeyFromUrl,
   uploadProfileToIdrivee2,
 } from "@/lib/idriveE2Simple";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { ProfileImage } from "@/types";
 import { useRouter } from "expo-router";
 import React, {
@@ -59,12 +59,13 @@ const isLargeDevice = screenWidth >= 400;
 
 const EditProfile: React.FC = () => {
   const {
-    updateProfile,
-    refreshUserProfile,
     user,
     lang: language,
+    refreshUserProfile,
+    updateProfile,
     isLoading: userLoading,
-  } = useAuthStore.getState();
+  } = useAuth();
+
   const router = useRouter();
   const t = translationsEdit[language || "en"];
   const saveInProgressRef = useRef(false);
@@ -181,15 +182,18 @@ const EditProfile: React.FC = () => {
         }
       }
 
-      const result = await updateProfile({
-        full_name: formData.name.trim(),
-        gender:
-          formData.gender === "male" || formData.gender === "female"
-            ? formData.gender
-            : undefined,
-        birth_day: formData.birthDay,
-        profile_image: profile_image_url,
-      });
+      const result = await updateProfile(
+        {
+          full_name: formData.name.trim(),
+          gender:
+            formData.gender === "male" || formData.gender === "female"
+              ? formData.gender
+              : undefined,
+          birth_day: formData.birthDay,
+          profile_image: profile_image_url,
+        },
+        language
+      );
 
       if (!result.success) {
         showToast(
@@ -202,7 +206,7 @@ const EditProfile: React.FC = () => {
 
       // Update user data
       setLoadingStates((prev) => ({ ...prev, refreshing: true }));
-      await refreshUserProfile();
+      await refreshUserProfile(language);
 
       // Success toast
       showToast("success", t.profileUpdated, t.profileUpdatedMessage);

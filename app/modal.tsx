@@ -1,7 +1,7 @@
 // app/modal.tsx - Enhanced Code Verification Modal
 import CustomOtpInputs from "@/components/Auth/CustomOtpInputs";
 import { translationModal } from "@/constants/langs/AuthLang";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuthActions, useAuthData } from "@/hooks/useAuth";
 import { useAuthStoreStatuss } from "@/stores/useModal";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -35,8 +35,8 @@ export default function CodeVerificationModal() {
   const slideAnim = useState(new Animated.Value(50))[0];
 
   // Get data from Zustand store
-  const lang = useAuthStore((state) => state.lang);
-  const verifyEmailOtp = useAuthStore((state) => state.verifyEmailOtp);
+  const { lang } = useAuthData();
+  const { verifyEmailOtp } = useAuthActions();
   const sendVerificationOtp = useAuthStoreStatuss(
     (state) => state.sendVerificationOtp
   );

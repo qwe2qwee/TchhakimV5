@@ -1,5 +1,5 @@
+import { useAuthData } from "@/hooks/useAuth";
 import { getTotalViewsByUser } from "@/lib/supabaseAPIS/Products";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { Image } from "expo-image";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Dimensions, Text, View } from "react-native";
@@ -53,8 +53,7 @@ const translations = {
 };
 
 const ProfileTop = () => {
-  const user = useAuthStore((state) => state.user);
-  const lang = useAuthStore((state) => state.lang);
+  const { lang, user } = useAuthData();
 
   const isGuest = !user || user.isGuest;
   const sizes = getDynamicSizes();

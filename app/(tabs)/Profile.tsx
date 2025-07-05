@@ -1,4 +1,4 @@
-import { useAuthStore } from "@/stores/useAuthStore";
+import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 
@@ -8,10 +8,16 @@ import ProfileStats from "@/components/Profile/ProfileStats";
 import ProfileTop from "@/components/Profile/ProfileTop";
 import CustomButton from "@/components/ui/CustomButton";
 import SafeAreaScrollView from "@/components/ui/SafeAreaScrollView";
-import { countFollowers, countFollowing } from "@/lib/supabaseAPIS/Auth";
-import { router } from "expo-router";
 
-// Translations
+import {
+  useAuth,
+  useAuthActions,
+  useAuthLang,
+  useIsGuest,
+} from "@/hooks/useAuth";
+import { countFollowers, countFollowing } from "@/lib/supabaseAPIS/Auth";
+
+// ✅ الترجمة
 const translations = {
   ar: {
     accountInfo: "معلومات حسابي",
@@ -43,26 +49,26 @@ const translations = {
 };
 
 const Profile = () => {
-  const user = useAuthStore((state) => state.user);
-  const [isLoading, setIsLoading] = useState(false);
+  const { user } = useAuth();
+  const { signOut } = useAuthActions();
+  const lang = useAuthLang();
+  const isGuest = useIsGuest();
 
-  const isGuest = !user || user.isGuest;
-  const signOut = useAuthStore((state) => state.signOut);
-  const lang = useAuthStore((state) => state.lang);
-
-  const t = translations[lang] || translations.en; // Fallback to English
+  const t = translations[lang] || translations.en;
 
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
 
+  // ✅ تحميل عدد المتابعين والمتابعين
   useEffect(() => {
     if (!user?.id) return;
 
     const fetchCounts = async () => {
-      const { count: f1 } = await countFollowers(user.id);
-      const { count: f2 } = await countFollowing(user.id);
-      setFollowersCount(f1);
-      setFollowingCount(f2);
+      const { data: f1 } = await countFollowers(user.id, lang);
+      const { data: f2 } = await countFollowing(user.id, lang);
+      setFollowersCount(f1 ?? 0);
+      setFollowingCount(f2 ?? 0);
     };
 
     fetchCounts();
@@ -86,7 +92,9 @@ const Profile = () => {
         containerS="h-14 w-14 mr-0 mt-2 bg-bgcolor"
         logo
       />
+
       <ProfileTop />
+
       {!isGuest && (
         <ProfileStats
           followers={followersCount}
@@ -100,11 +108,12 @@ const Profile = () => {
         UserId={user?.id}
         language={lang}
         hiddenItems={isGuest ? ["myInfo", "address", "likes"] : []}
-        showFutureItems={true} // Enable for testing
+        showFutureItems={true}
         onItemPress={(itemId, to) => {
           router.push(to as any);
         }}
       />
+
       {!isGuest && (
         <View className="items-center justify-center mb-10">
           <CustomButton

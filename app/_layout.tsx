@@ -1,15 +1,14 @@
+import LoadingScreen from "@/components/Auth/LoadingScreen";
+import { useAuthActions, useAuthComputed, useAuthData } from "@/hooks/useAuth";
 import { setupLastSeenTracking } from "@/lib/lastSeenTracker";
 import { cleanOldCache } from "@/lib/services/audioCache";
 import { useFonts } from "expo-font";
 import { router, Stack, useSegments } from "expo-router";
-import React, { useCallback, useEffect } from "react";
+import React, { useEffect } from "react";
 import { I18nManager } from "react-native";
 import "react-native-reanimated";
 import Toast from "react-native-toast-message";
-import LoadingScreen from "../components/Auth/LoadingScreen";
-import { useAuthStore } from "../stores/useAuthStore";
 
-// Constants for better maintainability
 const FONTS = {
   SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
   SomarBold: require("../assets/fonts/Somar-Bold.ttf"),
@@ -23,7 +22,6 @@ const FONTS = {
   HelveticaBold: require("../assets/fonts/Helvetica-Bold.ttf"),
 };
 
-// Extracted RTL configuration for clarity
 const configureRTL = () => {
   if (!I18nManager.isRTL) {
     I18nManager.allowRTL(false);
@@ -32,22 +30,23 @@ const configureRTL = () => {
 };
 
 export default function RootLayout() {
+  // ✅ FIXED: Get all the loading states you need
+  const { user, isInitialized, isAppFirstLoad, isLoading, lang } =
+    useAuthData();
+  const { initializeAuth } = useAuthActions();
+  const { isGuest } = useAuthComputed();
   const [fontsLoaded, fontError] = useFonts(FONTS);
-  const isAppFirstLoad = useAuthStore((state) => state.isAppFirstLoad);
-  const initializeAuth = useAuthStore((state) => state.initializeAuth);
-  const user = useAuthStore((state) => state.user);
+
   const segments = useSegments();
 
-  // Memoized initialization
-  const initApp = useCallback(async () => {
-    configureRTL();
-    await initializeAuth();
-  }, [initializeAuth]);
-
-  // Initialize app once
+  // ✅ Initialize auth only once
   useEffect(() => {
-    initApp();
-  }, [initApp]);
+    initializeAuth(lang);
+  }, []);
+
+  useEffect(() => {
+    configureRTL();
+  }, []);
 
   useEffect(() => {
     if (user?.id) {
@@ -55,60 +54,53 @@ export default function RootLayout() {
     }
   }, [user?.id]);
 
-  // In your root component
   useEffect(() => {
     cleanOldCache(7, 50).catch(console.warn);
   }, []);
 
-  // Route protection and redirection logic
+  // ✅ Navigation logic - only run when everything is ready
   useEffect(() => {
-    if (!fontsLoaded || isAppFirstLoad) return;
+    // Don't navigate if still loading
+    if (!fontsLoaded || !isInitialized || isAppFirstLoad) {
+      return;
+    }
 
     const inAuthGroup = segments[0] === "(auth)";
     const inAppGroup = segments[0] === "(tabs)" || segments[0] === "screens";
-    const isRoot = (segments.length as number) === 0;
+    const isRoot = !segments.length;
 
-    // Case 1: Unauthenticated user (null)
-    if (user === null) {
-      // Redirect to auth if trying to access app routes or root
-      if (inAppGroup || isRoot) {
-        router.replace("/(auth)");
-      }
+    if (user === null && (inAppGroup || isRoot)) {
+      router.replace("/(auth)");
+    } else if (isGuest && isRoot) {
+      router.replace("/(tabs)");
+    } else if (!isGuest && user && (inAuthGroup || isRoot)) {
+      router.replace("/(tabs)");
     }
-    // Case 2: Guest user (isGuest = true)
-    else if (user?.isGuest) {
-      // Redirect to tabs if at root
-      if (isRoot) {
-        router.replace("/(tabs)");
-      }
-    }
-    // Case 3: Authenticated user (isGuest = false)
-    else if (user && !user.isGuest) {
-      // Redirect to tabs if trying to access auth or root
-      if (inAuthGroup || isRoot) {
-        router.replace("/(tabs)");
-      }
-    }
-  }, [user, segments, fontsLoaded, isAppFirstLoad]);
+  }, [
+    user,
+    isGuest,
+    segments,
+    fontsLoaded,
+    isInitialized,
+    isAppFirstLoad,
+    isLoading,
+  ]);
 
-  // Handle font loading errors
   if (fontError) {
     console.error("Font loading error:", fontError);
   }
 
-  if (!fontsLoaded || isAppFirstLoad) {
+  // ✅ FIXED: Show loading screen for ALL loading states
+  if (!fontsLoaded || !isInitialized || isAppFirstLoad) {
     return <LoadingScreen />;
   }
+
   return (
     <>
       <Stack screenOptions={{ headerShown: false }}>
-        {/* فقط الضيوف يقدرون يشوفون (auth) */}
         <Stack.Screen name="(auth)" />
-        {/* فقط المستخدمين الحقيقيين يشوفون (tabs) */}
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="screens" />
-
-        {/* تحويل فوري حسب الحالة */}
         <Stack.Screen name="+not-found" />
         <Stack.Screen
           name="modal"

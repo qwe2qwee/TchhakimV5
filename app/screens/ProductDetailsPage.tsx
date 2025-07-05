@@ -6,7 +6,7 @@ import UserTopHome from "@/components/Home/UserTopHome";
 import ReusableSafeAreaView from "@/components/ReusableSafeAreaView";
 import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuth } from "@/hooks/useAuth";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { useEffect, useState } from "react";
 import {
@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function ProductDetailsPage() {
   const { currentProduct, currentOwnerUser } = useProductDetailsStore();
-  const { user, lang: language } = useAuthStore();
+  const { lang: language, user } = useAuth();
   const insets = useSafeAreaInsets();
   const isGuest = !user || user.isGuest;
 

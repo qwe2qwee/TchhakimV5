@@ -1,5 +1,5 @@
 import NavTop from "@/components/Products/NavTop";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuth } from "@/hooks/useAuth";
 import { FontAwesome } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import {
@@ -43,7 +43,7 @@ const COLORS = {
 };
 
 export default function SupportPage() {
-  const { lang } = useAuthStore();
+  const { lang } = useAuth();
   const [screenData, setScreenData] = useState(Dimensions.get("window"));
   const [fadeAnim] = useState(new Animated.Value(0));
   const [slideAnim] = useState(new Animated.Value(30));

@@ -1,7 +1,7 @@
 import NavTop from "@/components/Products/NavTop";
 import { icons } from "@/constants";
 import { translationTerms } from "@/constants/langs/Terms";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuth } from "@/hooks/useAuth";
 import React, { useEffect, useState } from "react";
 import {
   Animated,
@@ -47,7 +47,7 @@ const COLORS = {
 };
 
 export default function TermsPage() {
-  const { lang } = useAuthStore();
+  const { lang } = useAuth();
   const t = translationTerms[lang];
   const [screenData, setScreenData] = useState(Dimensions.get("window"));
   const [fadeAnim] = useState(new Animated.Value(0));

@@ -10,11 +10,11 @@ import {
   translationsProdut,
   validationTranslations,
 } from "@/constants/langs/CreateLang";
+import { useAuth, useAuthLang } from "@/hooks/useAuth";
 import { deleteAllFromE2 } from "@/lib/idriveE2Simple";
 import { getCurrentUser } from "@/lib/supabaseAPIS/Auth";
 import { updateProduct } from "@/lib/supabaseAPIS/Products";
 import { useEditStore } from "@/stores/EditStore";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { useCreateProductStore } from "@/stores/useCreatePorduct";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
@@ -66,8 +66,8 @@ interface InitialState {
 }
 
 const EditProduct = () => {
-  const lang = useAuthStore((state) => state.lang);
-  const user = useAuthStore((state) => state.user);
+  const lang = useAuthLang();
+  const { user } = useAuth();
   const router = useRouter();
   const isGuest = user?.isGuest ?? true;
 
@@ -304,7 +304,9 @@ const EditProduct = () => {
 
     try {
       setIsLoading(true);
-      const { user: currentUser, error: userError } = await getCurrentUser();
+      const { data: currentUser, error: userError } = await getCurrentUser(
+        lang
+      );
 
       if (userError || !currentUser) {
         showToast(

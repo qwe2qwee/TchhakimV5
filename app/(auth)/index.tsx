@@ -2,7 +2,7 @@ import AuthSwitchButtons from "@/components/Auth/AuthSwitchButtons";
 import SignInForm from "@/components/Auth/SignInForm";
 import SignUpForm from "@/components/Auth/SignUpForm";
 import { guestModeHelp } from "@/constants/langs/AuthLang";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuth } from "@/hooks/useAuth";
 import React, { useEffect, useState } from "react";
 import {
   Dimensions,
@@ -26,8 +26,7 @@ export default function AuthIndex() {
   const [dimensions, setDimensions] = useState(Dimensions.get("window"));
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
-  const user = useAuthStore((state) => state.user);
-  const lang = useAuthStore((state) => state.lang);
+  const { lang, user } = useAuth();
 
   // Responsive calculations
   const { width: screenWidth, height: screenHeight } = dimensions;

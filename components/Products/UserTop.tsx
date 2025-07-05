@@ -1,5 +1,5 @@
+import { useAuthData } from "@/hooks/useAuth";
 import { useEditStore } from "@/stores/EditStore";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { ProductList } from "@/types/product";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
@@ -39,14 +39,13 @@ const getResponsiveSize = () => {
 };
 
 const UserTop: React.FC<UserTopProps> = ({ timeAgo, city, item, onDelete }) => {
-  const user = useAuthStore((state) => state.user);
   const router = useRouter();
   const responsiveSize = getResponsiveSize();
 
   const [isDeleteModalVisible, setDeleteModalVisible] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const { setProductData, clearProductData } = useEditStore.getState();
-  const language = useAuthStore((state) => state.lang);
+  const { lang: language, user } = useAuthData();
 
   const isRTL = language === "ar";
 

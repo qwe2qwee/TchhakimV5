@@ -1,7 +1,6 @@
 import { MessageItem } from "@/components/Chats/MessageItem";
 import { ChatService } from "@/lib/services/chat-service";
 import { OptimizedChatStorage } from "@/lib/services/ChatListStorage";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { LocalMessage } from "@/types/chat-types";
 import { Ionicons } from "@expo/vector-icons";
 import * as FileSystem from "expo-file-system";
@@ -30,6 +29,7 @@ import {
 const { width } = Dimensions.get("window");
 
 import { useVoiceRecorder } from "@/components/Chats/Recording";
+import { useAuth } from "@/hooks/useAuth";
 import { uploadAudioToCloudChat } from "@/lib/idriveE2Simple";
 import { trackUserActivity } from "@/lib/lastSeenTracker";
 import { EnhancedChatService } from "@/lib/services/EnhancedChatService";
@@ -52,7 +52,7 @@ const ChatRoom = () => {
   const syncIntervalRef = useRef<number | NodeJS.Timeout | null>(null);
 
   const { chatId } = useLocalSearchParams<{ chatId: string }>();
-  const { user } = useAuthStore();
+  const { user } = useAuth();
   const userId = user?.id;
 
   const {

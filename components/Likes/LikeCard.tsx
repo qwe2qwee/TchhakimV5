@@ -1,6 +1,6 @@
 import { translationsLikesCard } from "@/constants/langs/LikesLang";
+import { useAuth } from "@/hooks/useAuth";
 import { toggleLike } from "@/lib/supabaseAPIS/Products";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { CardPPProps } from "@/types/Likes";
 import { Ionicons } from "@expo/vector-icons";
@@ -62,7 +62,7 @@ const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
 
   const { setProductId } = useProductDetailsNStore();
   const navigation = useNavigation();
-  const { lang: language, user } = useAuthStore();
+  const { lang: language, user } = useAuth();
   const dimensions = getResponsiveDimensions();
 
   const t = translationsLikesCard[language] || translationsLikesCard.en;

@@ -2,24 +2,33 @@ import {
   otpErrorMessages,
   profileErrorMessages,
 } from "@/constants/langs/AuthLang";
+import { LangType, OtpError } from "@/types/authTypes";
 import { UserProfile } from "@/types/product";
 import * as Crypto from "expo-crypto";
 import { supabase } from "../supabase";
 import { UserImageInfo } from "../supabaseMssagesUserInfo";
 
-// Explicitly type lang to match the keys of otpErrorMessages
-type LangType = "ar" | "en" | "fr";
+// ===============================================
+// Helper functions with improved error handling
+// ===============================================
 
-// const Tcreation_failed = profileErrorMessages["creation_failed"][lang];
-// const Tsignup_failed = profileErrorMessages["signup_failed"][lang];
-// const TsignIn_default = signInErrorMessages["default"][lang];
-// const Tinvalid_credentials = signInErrorMessages["invalid_credentials"][lang];
-// const Tuser_not_found = signInErrorMessages["user_not_found"][lang];
-// const Temail_required = signInErrorMessages["email_required"][lang];
-// const Tpassword_required = signInErrorMessages["password_required"][lang];
-// const TsignIn_rate_limit = signInErrorMessages["rate_limit"][lang];
+const getErrorMessage = (
+  key: keyof typeof otpErrorMessages,
+  lang: LangType
+): string => {
+  return otpErrorMessages[key][lang] || otpErrorMessages["default"][lang];
+};
 
-// Simple hash function using SHA256
+const getProfileErrorMessage = (
+  key: keyof typeof profileErrorMessages,
+  lang: LangType
+): string => {
+  return (
+    profileErrorMessages[key][lang] ||
+    profileErrorMessages["insert_error"][lang]
+  );
+};
+
 const hashPassword = async (password: string): Promise<string> => {
   const digest = await Crypto.digestStringAsync(
     Crypto.CryptoDigestAlgorithm.SHA256,
@@ -29,67 +38,78 @@ const hashPassword = async (password: string): Promise<string> => {
   return digest;
 };
 
-// Helper to standardize Supabase responses
-function wrap<T>(
-  promise: Promise<{ data: T; error: any }>
-): Promise<{ data: T | null; error: any | null }> {
-  return promise.then(({ data, error }) => ({ data: data ?? null, error }));
+interface ApiResponse<T = any> {
+  success: boolean;
+  data?: T;
+  error?: {
+    message: string;
+    type: string;
+    originalError?: any;
+  };
 }
 
-// ===============================
-// AUTH AND PROFILE MANAGEMENT
-// ===============================
+// ===============================================
+// Auth Functions (Refactored with unified response)
+// ===============================================
 
-// Auth functions (existing code)
-
-// تحسينات مقترحة لنظام OTP
-
-// 1. تحسين دالة resendOtp مع معالجة أفضل للأخطاء
-export const resendOtp = async (email: string, lang: LangType) => {
+export const resendOtp = async (
+  email: string,
+  lang: LangType
+): Promise<ApiResponse> => {
   try {
     const { data, error } = await supabase.auth.resend({
       type: "signup",
       email: email,
     });
-    const Trate_limit = otpErrorMessages["rate_limit"][lang];
 
     if (error) {
-      // معالجة أنواع مختلفة من الأخطاء
+      let errorType = "unknown";
+      let message = getErrorMessage("default", lang);
+
       if (error.message?.includes("rate limit")) {
-        return {
-          data: null,
-          error: {
-            message: Trate_limit,
-            type: "rate_limit",
-          },
-        };
+        errorType = "rate_limit";
+        message = getErrorMessage("rate_limit", lang);
       }
-      return { data: null, error };
+
+      return {
+        success: false,
+        error: {
+          message,
+          type: errorType,
+          originalError: error,
+        },
+      };
     }
 
-    return { data, error: null };
-  } catch (error) {
-    console.error("Resend OTP error:", error);
     return {
-      data: null,
+      success: true,
+      data,
+    };
+  } catch (error) {
+    return {
+      success: false,
       error: {
-        message: "حدث خطأ أثناء إعادة إرسال الكود",
+        message: getErrorMessage("network_error", lang),
         type: "network_error",
       },
     };
   }
 };
 
-// 2. تحسين verifyOtp مع معالجة أفضل للأخطاء
 export const verifyOtp = async (
   email: string,
   token: string,
   lang: LangType
-) => {
-  const Texpired = otpErrorMessages["expired"][lang];
-  const Tno_user_data = otpErrorMessages["no_user_data"][lang];
-  const Trate_limit = otpErrorMessages["rate_limit"][lang];
-  const Tinvalid = otpErrorMessages["invalid"][lang];
+): Promise<ApiResponse<any>> => {
+  if (!token || token.length !== 6) {
+    return {
+      success: false,
+      error: {
+        message: getErrorMessage("invalid", lang),
+        type: "invalid",
+      },
+    };
+  }
 
   try {
     const { data, error } = await supabase.auth.verifyOtp({
@@ -99,27 +119,24 @@ export const verifyOtp = async (
     });
 
     if (error) {
-      console.error("OTP verification error:", error);
-
-      // معالجة أنواع مختلفة من أخطاء OTP
-      let errorMessage = "فشل في التحقق من الكود";
       let errorType = "unknown";
+      let message = getErrorMessage("default", lang);
 
       if (error.message?.includes("expired")) {
-        errorMessage = Texpired;
         errorType = "expired";
+        message = getErrorMessage("expired", lang);
       } else if (error.message?.includes("invalid")) {
-        errorMessage = Tinvalid;
         errorType = "invalid";
+        message = getErrorMessage("invalid", lang);
       } else if (error.message?.includes("too many")) {
-        errorMessage = Trate_limit;
         errorType = "rate_limit";
+        message = getErrorMessage("rate_limit", lang);
       }
 
       return {
-        data: null,
+        success: false,
         error: {
-          message: errorMessage,
+          message,
           type: errorType,
           originalError: error,
         },
@@ -128,95 +145,81 @@ export const verifyOtp = async (
 
     if (!data?.user) {
       return {
-        data: null,
+        success: false,
         error: {
-          message: Tno_user_data,
+          message: getErrorMessage("no_user_data", lang),
           type: "no_user_data",
         },
       };
     }
 
-    console.log("OTP verification successful:", data.user);
-    return { data, error: null };
-  } catch (error) {
-    console.error("OTP verification exception:", error);
     return {
-      data: null,
+      success: true,
+      data,
+    };
+  } catch (error) {
+    return {
+      success: false,
       error: {
-        message: "حدث خطأ أثناء التحقق من الكود",
+        message: getErrorMessage("network_error", lang),
         type: "network_error",
       },
     };
   }
 };
 
-// 3. تحسين sendOtpToEmail مع فحص حالة المستخدم
-export const sendOtpToEmail = async (email: string) => {
+export const sendOtpToEmail = async (
+  email: string,
+  lang: LangType
+): Promise<ApiResponse<any>> => {
   try {
-    // محاولة إرسال OTP لمستخدم جديد
+    const userStatus = await checkUserStatus(email, lang);
+
+    if (userStatus.exists && !userStatus.confirmed) {
+      return await resendOtp(email, lang);
+    }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password: Math.random().toString(36).slice(-12),
-      options: {
-        emailRedirectTo: undefined,
-      },
+      options: { emailRedirectTo: undefined },
     });
 
     if (error) {
+      let errorType = "send_failed";
+      let message = getErrorMessage("default", lang);
+
       if (error.message?.includes("already registered")) {
-        // إعادة إرسال OTP للمستخدم الموجود
-        const { data: resendData, error: resendError } =
-          await supabase.auth.resend({
-            type: "signup",
-            email: email,
-          });
-
-        if (resendError) {
-          return {
-            data: null,
-            error: {
-              message: "فشل في إعادة إرسال الكود",
-              type: "resend_failed",
-              originalError: resendError,
-            },
-          };
-        }
-
-        return {
-          data: resendData,
-          error: null,
-          isResend: true,
-        };
+        return await resendOtp(email, lang);
       }
 
-      // أخطاء أخرى
       return {
-        data: null,
+        success: false,
         error: {
-          message: "فشل في إرسال الكود",
-          type: "send_failed",
+          message,
+          type: errorType,
           originalError: error,
         },
       };
     }
 
-    return { data, error: null, isResend: false };
-  } catch (error) {
-    console.error("Send OTP error:", error);
     return {
-      data: null,
+      success: true,
+      data,
+    };
+  } catch (error) {
+    return {
+      success: false,
       error: {
-        message: "حدث خطأ أثناء إرسال الكود",
+        message: getErrorMessage("network_error", lang),
         type: "network_error",
       },
     };
   }
 };
 
-// 4. دالة مساعدة للتحقق من حالة المستخدم (تتطلب Admin API)
-export const checkUserStatus = async (email: string) => {
+export const checkUserStatus = async (email: string, lang: LangType) => {
   try {
-    // البحث عن المستخدم في جدول users حسب البريد الإلكتروني
     const { data: user, error } = await supabase.rpc("get_user_by_email", {
       user_email: email,
     });
@@ -225,11 +228,14 @@ export const checkUserStatus = async (email: string) => {
       return {
         exists: false,
         confirmed: false,
-        error,
+        error: {
+          message: getProfileErrorMessage("user_verification_failed", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
       };
     }
 
-    // Check if user array has any items
     const userExists = Array.isArray(user) && user.length > 0;
     const userObject = userExists ? user[0] : null;
 
@@ -239,43 +245,33 @@ export const checkUserStatus = async (email: string) => {
       error: null,
     };
   } catch (error) {
-    console.error("Error checking user status:", error);
     return {
       exists: false,
       confirmed: false,
-      error,
+      error: {
+        message: getProfileErrorMessage("user_verification_failed", lang),
+        type: "network_error",
+      },
     };
   }
 };
 
-// 5. تحسين createUserProfile مع معالجة أفضل للأخطاء
 export const createUserProfile = async (
   user: any,
   userData: { name: string; phone: string },
   lang: LangType
-): Promise<{ profile: UserProfile | null; error: any | null }> => {
-  const Tphone_required = profileErrorMessages["phone_required"][lang];
-  const Tname_required = profileErrorMessages["name_required"][lang];
-  const Tuser_verification_failed =
-    profileErrorMessages["user_verification_failed"][lang];
-  const Tinvalid_user_data = profileErrorMessages["invalid_user_data"][lang];
-  const Tmissing_data = profileErrorMessages["missing_data"][lang];
-  const Tuser_exists = profileErrorMessages["user_exists"][lang];
-  const Tinsert_error = profileErrorMessages["insert_error"][lang];
-
-  if (!user || !user.id) {
-    console.error("Invalid user object:", user);
+): Promise<ApiResponse<UserProfile>> => {
+  if (!user?.id) {
     return {
-      profile: null,
+      success: false,
       error: {
-        message: Tinvalid_user_data,
+        message: getProfileErrorMessage("invalid_user_data", lang),
         type: "invalid_user_data",
       },
     };
   }
 
   try {
-    // التحقق من وجود المستخدم
     const { data: existingUser, error: fetchError } = await supabase
       .from("users")
       .select("user_id")
@@ -283,11 +279,10 @@ export const createUserProfile = async (
       .maybeSingle();
 
     if (fetchError && fetchError.code !== "PGRST116") {
-      console.error("Error checking existing user:", fetchError);
       return {
-        profile: null,
+        success: false,
         error: {
-          message: Tuser_verification_failed,
+          message: getProfileErrorMessage("user_verification_failed", lang),
           type: "fetch_error",
           originalError: fetchError,
         },
@@ -295,43 +290,32 @@ export const createUserProfile = async (
     }
 
     if (existingUser) {
-      console.log("User already exists in database");
-      return await getUserProfile(user.id);
+      return await getUserProfile(user.id, lang);
     }
 
-    // إنشاء كلمة مرور مؤقتة وتشفيرها
+    if (!userData.name?.trim()) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("name_required", lang),
+          type: "validation_error",
+        },
+      };
+    }
+
+    if (!userData.phone?.trim()) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("phone_required", lang),
+          type: "validation_error",
+        },
+      };
+    }
+
     const tempPassword = Math.random().toString(36).slice(-12);
     const hashedPassword = await hashPassword(tempPassword);
 
-    // التحقق من صحة البيانات المدخلة
-    if (!userData.name || userData.name.trim().length === 0) {
-      return {
-        profile: null,
-        error: {
-          message: Tname_required,
-          type: "validation_error",
-        },
-      };
-    }
-
-    if (!userData.phone || userData.phone.trim().length === 0) {
-      return {
-        profile: null,
-        error: {
-          message: Tphone_required,
-          type: "validation_error",
-        },
-      };
-    }
-
-    console.log("Inserting new user into database:", {
-      user_id: user.id,
-      email: user.email,
-      full_name: userData.name,
-      phone: userData.phone,
-    });
-
-    // إدخال المستخدم الجديد
     const { data: insertData, error: insertError } = await supabase
       .from("users")
       .insert({
@@ -354,23 +338,19 @@ export const createUserProfile = async (
       .single();
 
     if (insertError) {
-      console.error("Insert error:", insertError);
-
-      let errorMessage = Tinsert_error;
+      let errorMessage = getProfileErrorMessage("insert_error", lang);
       let errorType = "insert_error";
 
       if (insertError.code === "23505") {
-        // Unique constraint violation
-        errorMessage = Tuser_exists;
+        errorMessage = getProfileErrorMessage("user_exists", lang);
         errorType = "user_exists";
       } else if (insertError.code === "23502") {
-        // Not null constraint violation
-        errorMessage = Tmissing_data;
+        errorMessage = getProfileErrorMessage("missing_data", lang);
         errorType = "missing_data";
       }
 
       return {
-        profile: null,
+        success: false,
         error: {
           message: errorMessage,
           type: errorType,
@@ -379,123 +359,100 @@ export const createUserProfile = async (
       };
     }
 
-    console.log("User successfully inserted into database:", insertData);
-    return { profile: insertData as UserProfile, error: null };
-  } catch (error) {
-    console.error("User profile creation failed:", error);
     return {
-      profile: null,
+      success: true,
+      data: insertData as UserProfile,
+    };
+  } catch (error) {
+    return {
+      success: false,
       error: {
-        message: Tinsert_error,
+        message: getProfileErrorMessage("creation_failed", lang),
         type: "unexpected_error",
-        originalError: typeof error === "string" ? { message: error } : error,
       },
     };
   }
 };
 
-// 6. دالة مساعدة لتنظيف عملية التسجيل الكاملة
 export const completeOtpRegistration = async (
   email: string,
   token: string,
   userData: { name: string; phone: string },
   lang: LangType
-) => {
-  const Tdefault = otpErrorMessages["default"][lang];
-
+): Promise<ApiResponse<{ user: any; profile: UserProfile }>> => {
   try {
-    // التحقق من OTP
-    const { data: otpData, error: otpError } = await verifyOtp(
-      email,
-      token,
-      lang
-    );
+    const otpResponse = await verifyOtp(email, token, lang);
 
-    if (otpError || !otpData?.user) {
+    if (!otpResponse.success || !otpResponse.data?.user) {
       return {
         success: false,
-        error: otpError || { message: Tdefault },
+        error: otpResponse.error || {
+          message: getErrorMessage("default", lang),
+          type: "default",
+        },
       };
     }
 
-    // إنشاء الملف الشخصي
-    const { profile, error: profileError } = await createUserProfile(
-      otpData.user,
+    const profileResponse = await createUserProfile(
+      otpResponse.data.user,
       userData,
       lang
     );
 
-    if (profileError) {
+    if (!profileResponse.success) {
       return {
         success: false,
-        error: profileError,
+        error: profileResponse.error,
       };
     }
 
     return {
       success: true,
-      user: otpData.user,
-      profile,
-      error: null,
+      data: {
+        user: otpResponse.data.user,
+        profile: profileResponse.data as UserProfile,
+      },
     };
   } catch (error) {
-    console.error("Complete OTP registration error:", error);
     return {
       success: false,
       error: {
-        message: "حدث خطأ أثناء إكمال التسجيل",
+        message: getErrorMessage("signup_failed", lang),
         type: "registration_error",
       },
     };
   }
 };
 
-// 7. إضافة نوع TypeScript للأخطاء
-export interface OtpError {
-  message: string;
-  type:
-    | "expired"
-    | "invalid"
-    | "rate_limit"
-    | "network_error"
-    | "validation_error"
-    | "user_exists"
-    | "unknown";
-  originalError?: any;
-}
-
-// 8. دالة للتحقق من صحة البيانات
-export const validateUserData = (userData: {
-  name: string;
-  phone: string;
-  lang: LangType;
-}): OtpError | null => {
+export const validateUserData = (
+  userData: { name: string; phone: string },
+  lang: LangType
+): OtpError | null => {
   if (!userData.name || userData.name.trim().length === 0) {
     return {
-      message: "الاسم مطلوب",
+      message: getProfileErrorMessage("name_required", lang),
       type: "validation_error",
     };
   }
 
   if (userData.name.trim().length < 2) {
     return {
-      message: "الاسم يجب أن يكون أطول من حرفين",
+      message: getProfileErrorMessage("name_required", lang),
       type: "validation_error",
     };
   }
 
   if (!userData.phone || userData.phone.trim().length === 0) {
     return {
-      message: "رقم الهاتف مطلوب",
+      message: getProfileErrorMessage("phone_required", lang),
       type: "validation_error",
     };
   }
 
-  // التحقق من صحة رقم الهاتف (مثال بسيط)
   const phoneRegex = /^[+]?[\d\s\-\(\)]{8,}$/;
   if (!phoneRegex.test(userData.phone.trim())) {
     return {
-      message: "رقم الهاتف غير صحيح",
+      message: getProfileErrorMessage("phone_required", lang),
       type: "validation_error",
     };
   }
@@ -507,84 +464,70 @@ export const insertUserAfterOtpVerification = async (
   user: any,
   form: any,
   lang: LangType
-) => {
-  return createUserProfile(user, { name: form.name, phone: form.phone }, lang);
-};
-
-export const signUpWithEmail = async (email: string, password: string) => {
-  return wrap(
-    supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: undefined,
-      },
-    })
+): Promise<ApiResponse<UserProfile>> => {
+  return createUserProfile(
+    user,
+    {
+      name: form.name,
+      phone: form.phone,
+    },
+    lang
   );
 };
 
-export const signInWithEmail = async (email: string, password: string) => {
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
+export const signInWithEmail = async (
+  email: string,
+  password: string,
+  lang: LangType
+): Promise<ApiResponse> => {
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
 
-  let errorType = "default";
+    if (error) {
+      let errorType = "default";
+      let message = getErrorMessage("default", lang);
 
-  if (error?.message?.includes("Invalid login credentials")) {
-    errorType = "invalid_credentials";
-  } else if (error?.message?.includes("rate limit")) {
-    errorType = "rate_limit";
-  } else if (error?.message?.includes("User not found")) {
-    errorType = "user_not_found";
+      if (error.message?.includes("Invalid login credentials")) {
+        errorType = "invalid_credentials";
+      } else if (error.message?.includes("rate limit")) {
+        errorType = "rate_limit";
+        message = getErrorMessage("rate_limit", lang);
+      } else if (error.message?.includes("User not found")) {
+        errorType = "user_not_found";
+      }
+
+      return {
+        success: false,
+        error: {
+          message,
+          type: errorType,
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getErrorMessage("network_error", lang),
+        type: "network_error",
+      },
+    };
   }
-
-  return { data, error, errorType: errorType };
 };
 
-export const signOut = async () => {
-  const { error } = await supabase.auth.signOut();
-
-  return { error };
-};
-
-export const getUserPresence = async (
-  userId: string
-): Promise<{
-  lastSeen: string | null;
-  isOnline: boolean | null;
-  error: any;
-}> => {
-  const { data, error } = await supabase
-    .from("users")
-    .select("last_seen, is_online")
-    .eq("user_id", userId)
-    .single();
-
-  if (error) {
-    console.error("Error fetching user presence:", error);
-    return { lastSeen: null, isOnline: null, error };
-  }
-
-  return {
-    lastSeen: data?.last_seen,
-    isOnline: data?.is_online,
-    error: null,
-  };
-};
-
-export const getCurrentUser = async () => {
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-  return { user, error };
-};
-
-// User Profile Management Functions (existing code)
 export const getUserProfile = async (
-  userId: string
-): Promise<{ profile: UserProfile | null; error: any | null }> => {
+  userId: string,
+  lang: LangType
+): Promise<ApiResponse<UserProfile>> => {
   try {
     const { data, error } = await supabase
       .from("users")
@@ -593,14 +536,312 @@ export const getUserProfile = async (
       .single();
 
     if (error) {
-      console.error("Error fetching user profile:", error);
-      return { profile: null, error };
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
     }
 
-    return { profile: data as UserProfile, error: null };
+    return {
+      success: true,
+      data: data as UserProfile,
+    };
   } catch (error) {
-    console.error("Exception fetching user profile:", error);
-    return { profile: null, error };
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
+  }
+};
+
+export const getBasicUserInfo = async (
+  userId: string,
+  lang: LangType
+): Promise<ApiResponse<UserImageInfo>> => {
+  try {
+    const { data, error } = await supabase
+      .from("users")
+      .select("full_name, profile_image, phone")
+      .eq("user_id", userId)
+      .single();
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        fullName: data.full_name,
+        imageFilename: data.profile_image,
+        phone: data.phone,
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
+  }
+};
+
+export const signUpWithEmail = async (
+  email: string,
+  password: string
+): Promise<ApiResponse> => {
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: undefined },
+    });
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: "Signup failed",
+          type: "signup_failed",
+          originalError: error,
+        },
+      };
+    }
+
+    return { success: true, data };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: "Network error during signup",
+        type: "network_error",
+      },
+    };
+  }
+};
+
+export const signOut = async (): Promise<ApiResponse> => {
+  try {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: "Sign out failed",
+          type: "signout_failed",
+          originalError: error,
+        },
+      };
+    }
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: "Network error during signout",
+        type: "network_error",
+      },
+    };
+  }
+};
+
+export const verifyResetOtp = async (
+  email: string,
+  token: string,
+  lang: LangType
+): Promise<ApiResponse<any>> => {
+  try {
+    const { data, error } = await supabase.auth.verifyOtp({
+      email,
+      token,
+      type: "recovery",
+    });
+
+    if (error || !data?.user) {
+      return {
+        success: false,
+        error: {
+          message: getErrorMessage("invalid", lang),
+          type: "invalid",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: data.user,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getErrorMessage("network_error", lang),
+        type: "network_error",
+      },
+    };
+  }
+};
+
+export const resetPasswordAfterOtp = async (
+  newPassword: string,
+  lang: LangType
+): Promise<ApiResponse> => {
+  try {
+    const { data, error } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getErrorMessage("default", lang),
+          type: "password_reset_failed",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getErrorMessage("network_error", lang),
+        type: "network_error",
+      },
+    };
+  }
+};
+
+export const sendOtpToReset = async (
+  email: string,
+  lang: LangType
+): Promise<ApiResponse> => {
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getErrorMessage("send_failed", lang),
+          type: "send_failed",
+          originalError: error,
+        },
+      };
+    }
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getErrorMessage("network_error", lang),
+        type: "network_error",
+      },
+    };
+  }
+};
+
+export const checkUserExists = async (
+  userId: string,
+  lang: LangType
+): Promise<ApiResponse<boolean>> => {
+  try {
+    const { data, error } = await supabase
+      .from("users")
+      .select("user_id")
+      .eq("user_id", userId)
+      .single();
+
+    if (error && error.code !== "PGRST116") {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: !!data,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
+  }
+};
+
+export const getUserPresence = async (
+  userId: string,
+  lang: LangType
+): Promise<
+  ApiResponse<{ lastSeen: string | null; isOnline: boolean | null }>
+> => {
+  try {
+    const { data, error } = await supabase
+      .from("users")
+      .select("last_seen, is_online")
+      .eq("user_id", userId)
+      .single();
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        lastSeen: data?.last_seen || null,
+        isOnline: data?.is_online || null,
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
   }
 };
 
@@ -612,17 +853,42 @@ export const updateUserProfile = async (
     bio: string;
     profile_image: string;
     gender: "male" | "female";
-    birth_day: string; // "YYYY-MM-DD"
-  }>
-) => {
-  const { data, error } = await supabase
-    .from("users")
-    .update(updates)
-    .eq("user_id", userId)
-    .select("*")
-    .single();
+    birth_day: string;
+  }>,
+  lang: LangType
+): Promise<ApiResponse<UserProfile>> => {
+  try {
+    const { data, error } = await supabase
+      .from("users")
+      .update(updates)
+      .eq("user_id", userId)
+      .select("*")
+      .single();
 
-  return { profile: data, error };
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("update_failed", lang),
+          type: "update_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: data as UserProfile,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("update_failed", lang),
+        type: "network_error",
+      },
+    };
+  }
 };
 
 export const updateUserStats = async (
@@ -631,8 +897,9 @@ export const updateUserStats = async (
     followers_count?: number;
     views_count?: number;
     rating_avg?: number;
-  }
-) => {
+  },
+  lang: LangType
+): Promise<ApiResponse<any>> => {
   try {
     const { data, error } = await supabase
       .from("users")
@@ -642,126 +909,35 @@ export const updateUserStats = async (
       .single();
 
     if (error) {
-      console.error("Error updating user stats:", error);
-      return { stats: null, error };
-    }
-
-    return { stats: data, error: null };
-  } catch (error) {
-    console.error("Exception updating user stats:", error);
-    return { stats: null, error };
-  }
-};
-
-// get user name and image by userId
-export async function getUserNameAndImageFilenameById(
-  userId: string
-): Promise<UserImageInfo | null> {
-  const { data, error } = await supabase
-    .from("users")
-    .select("full_name, profile_image ,phone")
-    .eq("user_id", userId)
-    .single();
-
-  if (error) {
-    console.error("Failed to fetch user:", error.message);
-    return null;
-  }
-
-  const fullName = data.full_name;
-  const imageFilename = data.profile_image;
-  const phone = data.phone;
-
-  return {
-    fullName,
-    imageFilename,
-    phone,
-  };
-}
-
-// في ملف auth.ts أو ملف مشابه
-export const sendOtpToReset = async (email: string) => {
-  try {
-    const { data, error } = await supabase.auth.resetPasswordForEmail(email);
-
-    if (error) {
       return {
         success: false,
-        message: "فشل في إرسال كود إعادة التعيين",
-        error,
+        error: {
+          message: getProfileErrorMessage("update_failed", lang),
+          type: "update_error",
+          originalError: error,
+        },
       };
     }
 
     return {
       success: true,
-      message: "تم إرسال كود إعادة تعيين كلمة المرور إلى بريدك.",
+      data,
     };
   } catch (error) {
     return {
       success: false,
-      message: "حدث خطأ أثناء إرسال الكود",
-      error,
+      error: {
+        message: getProfileErrorMessage("update_failed", lang),
+        type: "network_error",
+      },
     };
   }
 };
 
-export const verifyResetOtp = async (email: string, token: string) => {
-  try {
-    const { data, error } = await supabase.auth.verifyOtp({
-      email,
-      token,
-      type: "recovery", // مهم: النوع recovery وليس signup
-    });
-
-    if (error || !data?.user) {
-      return {
-        success: false,
-        message: "رمز التحقق غير صحيح أو منتهي",
-        error,
-      };
-    }
-
-    return {
-      success: true,
-      user: data.user,
-    };
-  } catch (error) {
-    return {
-      success: false,
-      message: "حدث خطأ أثناء التحقق من الرمز",
-      error,
-    };
-  }
-};
-
-export const resetPasswordAfterOtp = async (newPassword: string) => {
-  try {
-    const { data, error } = await supabase.auth.updateUser({
-      password: newPassword,
-    });
-
-    if (error) {
-      return {
-        success: false,
-        message: "فشل تحديث كلمة المرور",
-        error,
-      };
-    }
-
-    return {
-      success: true,
-      message: "تم تحديث كلمة المرور بنجاح",
-    };
-  } catch (error) {
-    return {
-      success: false,
-      message: "حدث خطأ أثناء تحديث كلمة المرور",
-      error,
-    };
-  }
-};
-
-export const getUserStats = async (userId: string) => {
+export const getUserStats = async (
+  userId: string,
+  lang: LangType
+): Promise<ApiResponse<any>> => {
   try {
     const { data, error } = await supabase
       .from("users")
@@ -770,134 +946,363 @@ export const getUserStats = async (userId: string) => {
       .single();
 
     if (error) {
-      console.error("Error fetching user stats:", error);
-      return { stats: null, error };
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
     }
 
-    return { stats: data, error: null };
+    return {
+      success: true,
+      data,
+    };
   } catch (error) {
-    console.error("Exception fetching user stats:", error);
-    return { stats: null, error };
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
   }
 };
 
-export const checkUserExists = async (
-  userId: string
-): Promise<{ exists: boolean; error: any | null }> => {
+// ===============================
+// FOLLOW SYSTEM HELPERS (with unified response)
+// ===============================
+
+export const followUser = async (
+  followerId: string,
+  followedId: string,
+  lang: LangType
+): Promise<ApiResponse> => {
   try {
-    const { data, error } = await supabase
-      .from("users")
-      .select("user_id")
-      .eq("user_id", userId)
-      .single();
+    const { error } = await supabase.rpc("follow_user", {
+      follower: followerId,
+      followed: followedId,
+    });
 
-    if (error && error.code !== "PGRST116") {
-      return { exists: false, error };
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getErrorMessage("default", lang),
+          type: "follow_failed",
+          originalError: error,
+        },
+      };
     }
 
-    return { exists: !!data, error: null };
+    return { success: true };
   } catch (error) {
-    console.error("Exception checking user existence:", error);
-    return { exists: false, error };
+    return {
+      success: false,
+      error: {
+        message: getErrorMessage("network_error", lang),
+        type: "network_error",
+      },
+    };
   }
 };
 
-// Legacy support functions
-export const handleUserProfile = async (user: any) => {
-  const { exists, error } = await checkUserExists(user.id);
-  return { exists, error };
+export const unfollowUser = async (
+  followerId: string,
+  followedId: string,
+  lang: LangType
+): Promise<ApiResponse> => {
+  try {
+    const { error } = await supabase.rpc("unfollow_user", {
+      follower: followerId,
+      followed: followedId,
+    });
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getErrorMessage("default", lang),
+          type: "unfollow_failed",
+          originalError: error,
+        },
+      };
+    }
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getErrorMessage("network_error", lang),
+        type: "network_error",
+      },
+    };
+  }
 };
 
-// ===============================
-// FOLLOW SYSTEM HELPERS
-// ===============================
+export const getFollowers = async (
+  userId: string,
+  lang: LangType
+): Promise<ApiResponse<any[]>> => {
+  try {
+    const { data, error } = await supabase.rpc("get_followers", {
+      user_id: userId,
+    });
 
-// لعمل متابعة مستخدم لمستخدم آخر
-export const followUser = async (followerId: string, followedId: string) => {
-  const { error } = await supabase.rpc("follow_user", {
-    follower: followerId,
-    followed: followedId,
-  });
-  return { success: !error, error };
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: data ?? [],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
+  }
 };
 
-//لإلغاء المتابعة
+export const getFollowing = async (
+  userId: string,
+  lang: LangType
+): Promise<ApiResponse<any[]>> => {
+  try {
+    const { data, error } = await supabase.rpc("get_following", {
+      user_id: userId,
+    });
 
-export const unfollowUser = async (followerId: string, followedId: string) => {
-  const { error } = await supabase.rpc("unfollow_user", {
-    follower: followerId,
-    followed: followedId,
-  });
-  return { success: !error, error };
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: data ?? [],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
+  }
 };
 
-// لجلب قائمة المتابعين للمستخدم
-
-export const getFollowers = async (userId: string) => {
-  const { data, error } = await supabase.rpc("get_followers", {
-    user_id: userId,
-  });
-  return { followers: data ?? [], error };
-};
-
-// لجلب قائمة من يتابعهم المستخدم
-export const getFollowing = async (userId: string) => {
-  const { data, error } = await supabase.rpc("get_following", {
-    user_id: userId,
-  });
-  return { following: data ?? [], error };
-};
-
-// للتأكد إذا كان مستخدم يتابع مستخدم آخر
 export const isFollowing = async (
   followerId: string,
-  followedId: string
-): Promise<{ isFollowing: boolean; error: any }> => {
-  const { data, error } = await supabase.rpc("is_following", {
-    follower: followerId,
-    followed: followedId,
-  });
-  return { isFollowing: !!data, error };
+  followedId: string,
+  lang: LangType
+): Promise<ApiResponse<boolean>> => {
+  try {
+    const { data, error } = await supabase.rpc("is_following", {
+      follower: followerId,
+      followed: followedId,
+    });
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: !!data,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
+  }
 };
 
-// لحساب عدد المتابعين
+export const countFollowers = async (
+  userId: string,
+  lang: LangType
+): Promise<ApiResponse<number>> => {
+  try {
+    const { data, error } = await supabase.rpc("count_followers", {
+      user_id: userId,
+    });
 
-export const countFollowers = async (userId: string) => {
-  const { data, error } = await supabase.rpc("count_followers", {
-    user_id: userId,
-  });
-  return { count: data ?? 0, error };
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: data ?? 0,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
+  }
 };
 
-// لحساب عدد المتابَعين من قبل المستخدم
-export const countFollowing = async (userId: string) => {
-  const { data, error } = await supabase.rpc("count_following", {
-    user_id: userId,
-  });
-  return { count: data ?? 0, error };
+export const countFollowing = async (
+  userId: string,
+  lang: LangType
+): Promise<ApiResponse<number>> => {
+  try {
+    const { data, error } = await supabase.rpc("count_following", {
+      user_id: userId,
+    });
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: data ?? 0,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
+  }
 };
 
-// لتحديث بيانات المستخدم
 export const updateUserInfo = async (
   userId: string,
   data: {
     full_name?: string;
     city?: string;
     gender?: "male" | "female";
-    birth_day?: string; // مثال: "1998-12-25"
+    birth_day?: string;
     bio?: string;
     profile_image?: string;
-  }
-) => {
-  const { error } = await supabase
-    .from("users")
-    .update(data)
-    .eq("user_id", userId);
+  },
+  lang: LangType
+): Promise<ApiResponse> => {
+  try {
+    const { error } = await supabase
+      .from("users")
+      .update(data)
+      .eq("user_id", userId);
 
-  if (error) {
-    console.error("Failed to update user:", error);
-    throw error;
-  }
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("update_failed", lang),
+          type: "update_error",
+          originalError: error,
+        },
+      };
+    }
 
-  return { success: true };
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("update_failed", lang),
+        type: "network_error",
+      },
+    };
+  }
+};
+
+// ===============================
+// Additional functions
+// ===============================
+
+export const getCurrentUser = async (
+  lang: LangType
+): Promise<ApiResponse<any>> => {
+  try {
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: user,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
+  }
+};
+
+export const handleUserProfile = async (
+  user: any,
+  lang: LangType
+): Promise<ApiResponse<boolean>> => {
+  return checkUserExists(user.id, lang);
 };
