@@ -1,4 +1,5 @@
 import { icons } from "@/constants";
+import { translationsProfile } from "@/constants/langs/ProfileLang";
 import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import ListC from "./ListC";
@@ -17,40 +18,6 @@ interface MenuItem {
   section: "user" | "general" | "future";
   priority?: number;
 }
-
-// Define translations for ar, en, and fr
-const translations: Record<Language, Record<string, string>> = {
-  en: {
-    myInfo: "My Information",
-    likes: "Likes",
-    address: "Address",
-    about: "About Tashkem",
-    shareApp: "Share App",
-    terms: "Terms and Conditions",
-    language: "Language",
-    support: "Support",
-  },
-  ar: {
-    myInfo: "معلوماتي",
-    likes: "اعجبني",
-    address: "العنوان",
-    about: "عن تشكم",
-    shareApp: "مشاركة التطبيق",
-    terms: "السياسة والشروط والأحكام",
-    language: "اللغة",
-    support: "الدعم الفني",
-  },
-  fr: {
-    myInfo: "Mes Informations",
-    likes: "J'aime",
-    address: "Adresse",
-    about: "À propos de Tashkem",
-    shareApp: "Partager l'application",
-    terms: "Conditions générales",
-    language: "Langue",
-    support: "Assistance",
-  },
-};
 
 // Updated configuration object with proper navigation paths
 const menuConfig: Record<string, Omit<MenuItem, "title">> = {
@@ -150,7 +117,7 @@ const CardP: React.FC<CardPProps> = ({
   containerStyle,
   showFutureItems = false,
 }) => {
-  const t = translations[language];
+  const t = translationsProfile[language];
   const isAuthenticated = Boolean(UserId);
 
   // Generate menu items with memoization for performance
@@ -171,31 +138,24 @@ const CardP: React.FC<CardPProps> = ({
     const filteredItems = allItems.filter((item) => {
       // Hide items in hiddenItems array
       if (hiddenItems.includes(item.id)) {
-        console.log(`Hiding item: ${item.id}`);
         return false;
       }
 
       // Check authentication requirement
       if (item.requiresAuth && !isAuthenticated) {
-        console.log(`Item ${item.id} requires auth but user not authenticated`);
         return false;
       }
 
       // Check if item is enabled
       if (!item.enabled) {
-        console.log(`Item ${item.id} is disabled`);
         return false;
       }
 
       // Check future items visibility
       if (item.section === "future" && !showFutureItems) {
-        console.log(
-          `Future item ${item.id} hidden (showFutureItems: ${showFutureItems})`
-        );
         return false;
       }
 
-      console.log(`Including item: ${item.id} -> ${item.to}`);
       return true;
     });
 
@@ -213,7 +173,6 @@ const CardP: React.FC<CardPProps> = ({
       );
     });
 
-    console.log("Final grouped items:", groupedItems);
     return groupedItems;
   }, [
     t,
@@ -226,8 +185,6 @@ const CardP: React.FC<CardPProps> = ({
 
   // Handle item press
   const handleItemPress = (item: MenuItem) => {
-    console.log(`CardP: Item pressed - ${item.id} -> ${item.to}`);
-
     if (onItemPress) {
       onItemPress(item.id, item.to);
     }
@@ -236,11 +193,8 @@ const CardP: React.FC<CardPProps> = ({
   // Render menu section
   const renderMenuSection = (items: MenuItem[], sectionKey: string) => {
     if (!items || items.length === 0) {
-      console.log(`No items to render for section: ${sectionKey}`);
       return null;
     }
-
-    console.log(`Rendering section ${sectionKey} with ${items.length} items`);
 
     return (
       <View key={sectionKey} style={styles.section}>
@@ -292,5 +246,5 @@ const styles = StyleSheet.create({
 export default CardP;
 
 // Export utilities for external use
-export { menuConfig, translations };
+export { menuConfig, translationsProfile };
 export type { CardPProps, Language, MenuItem };

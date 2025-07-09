@@ -1,5 +1,12 @@
 import { router } from "expo-router";
-import React, { memo, useCallback, useRef, useState } from "react";
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityRole,
   Alert,
@@ -11,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { icons } from "../../constants";
+import { translationsProfile } from "./CardP";
 
 // Define language type for better type safety
 type Language = "en" | "ar" | "fr";
@@ -18,28 +26,6 @@ type Language = "en" | "ar" | "fr";
 // Define navigation types
 type NavigationPath = string;
 type NavigationParams = Record<string, any>;
-
-// Define the translations for ar, en, and fr
-const translations: Record<Language, Record<string, string>> = {
-  en: {
-    navigate: "Navigate",
-    navigationError: "Navigation Error",
-    loading: "Loading...",
-    retry: "Retry",
-  },
-  ar: {
-    navigate: "انتقل",
-    navigationError: "خطأ في التنقل",
-    loading: "جار التحميل...",
-    retry: "إعادة المحاولة",
-  },
-  fr: {
-    navigate: "Naviguer",
-    navigationError: "Erreur de navigation",
-    loading: "Chargement...",
-    retry: "Réessayer",
-  },
-};
 
 // Enhanced props interface
 interface ListCProps {
@@ -63,15 +49,24 @@ interface ListCProps {
   arrowStyle?: object;
   hapticFeedback?: boolean;
   debounceTime?: number;
+  activeOpacity?: number;
 }
 
-// Simple debounce utility
-const debounce = (func: Function, delay: number) => {
+// Enhanced and optimized debounce with cleanup
+const createDebounce = (func: Function, delay: number) => {
   let timeoutId: ReturnType<typeof setTimeout>;
-  return (...args: any[]) => {
+
+  const debouncedFn = (...args: any[]) => {
     clearTimeout(timeoutId);
     timeoutId = setTimeout(() => func.apply(null, args), delay);
   };
+
+  // Add cleanup function
+  debouncedFn.cancel = () => {
+    clearTimeout(timeoutId);
+  };
+
+  return debouncedFn;
 };
 
 const ListC: React.FC<ListCProps> = memo(
@@ -94,17 +89,17 @@ const ListC: React.FC<ListCProps> = memo(
     textStyle,
     iconStyle,
     arrowStyle,
-    hapticFeedback = true,
     debounceTime = 300,
+    activeOpacity = 0.7,
   }) => {
-    const t = translations[language];
+    const t = translationsProfile[language] || translationsProfile.en; // Fallback to English if translation not found
     const isRTL = language === "ar";
     const [isPressed, setIsPressed] = useState(false);
     const scaleValue = useRef(new Animated.Value(1)).current;
     const [navigationInProgress, setNavigationInProgress] = useState(false);
 
     // Clean and normalize the navigation path
-    const normalizeNavigationPath = (path: string): string => {
+    const normalizeNavigationPath = useCallback((path: string): string => {
       if (!path || path.trim() === "") {
         console.warn("Empty navigation path provided");
         return "";
@@ -119,9 +114,9 @@ const ListC: React.FC<ListCProps> = memo(
       }
 
       return cleanPath;
-    };
+    }, []);
 
-    // Enhanced navigation handler
+    // Enhanced navigation handler with better error handling
     const handleNavigation = useCallback(
       async (navigationPath: NavigationPath) => {
         if (navigationInProgress) {
@@ -135,7 +130,26 @@ const ListC: React.FC<ListCProps> = memo(
           const error = new Error("Invalid navigation path");
           console.error("Navigation error:", error);
           onError?.(error, navigationPath);
-          Alert.alert("Error", t.navigationError);
+
+          // Enhanced error with proper translation fallback
+          const errorMessage = t.navigationError || "Navigation error occurred";
+          const retryText = t.retry || "Retry";
+          const cancelText = t.cancel || "Cancel";
+
+          Alert.alert(t.error || "Error", errorMessage, [
+            {
+              text: retryText,
+              onPress: () => {
+                setNavigationInProgress(false);
+                setTimeout(() => handleNavigation(navigationPath), 100);
+              },
+            },
+            {
+              text: cancelText,
+              style: "cancel",
+              onPress: () => setNavigationInProgress(false),
+            },
+          ]);
           return;
         }
 
@@ -161,16 +175,20 @@ const ListC: React.FC<ListCProps> = memo(
           console.error("Navigation failed:", error);
           onError?.(error as Error, navigationPath);
 
-          Alert.alert("Error", t.navigationError, [
+          const errorMessage = t.navigationError || "Navigation error occurred";
+          const retryText = t.retry || "Retry";
+          const cancelText = t.cancel || "Cancel";
+
+          Alert.alert(t.error || "Error", errorMessage, [
             {
-              text: t.retry,
+              text: retryText,
               onPress: () => {
                 setNavigationInProgress(false);
                 setTimeout(() => handleNavigation(navigationPath), 100);
               },
             },
             {
-              text: "Cancel",
+              text: cancelText,
               style: "cancel",
               onPress: () => setNavigationInProgress(false),
             },
@@ -182,12 +200,12 @@ const ListC: React.FC<ListCProps> = memo(
           }, 1000);
         }
       },
-      [params, onError, t, navigationInProgress]
+      [params, onError, t, navigationInProgress, normalizeNavigationPath]
     );
 
-    // Debounced press handler
-    const debouncedPress = useCallback(
-      debounce(async () => {
+    // Memoized debounced press handler for better performance
+    const debouncedPress = useMemo(() => {
+      const pressHandler = async () => {
         if (disabled || loading || navigationInProgress) return;
 
         console.log("Item pressed:", title, "navigating to:", to);
@@ -204,19 +222,31 @@ const ListC: React.FC<ListCProps> = memo(
         }
 
         await handleNavigation(to);
-      }, debounceTime),
-      [
-        disabled,
-        loading,
-        navigationInProgress,
-        onPress,
-        to,
-        handleNavigation,
-        debounceTime,
-      ]
-    );
+      };
 
-    // Animation handlers
+      return createDebounce(pressHandler, debounceTime);
+    }, [
+      disabled,
+      loading,
+      navigationInProgress,
+      onPress,
+      to,
+      handleNavigation,
+      debounceTime,
+      title,
+      onError,
+    ]);
+
+    // Cleanup debounce on unmount
+    useEffect(() => {
+      return () => {
+        if (debouncedPress.cancel) {
+          debouncedPress.cancel();
+        }
+      };
+    }, [debouncedPress]);
+
+    // Enhanced animation handlers with better spring configuration
     const handlePressIn = useCallback(() => {
       if (disabled || loading || navigationInProgress) return;
 
@@ -224,8 +254,11 @@ const ListC: React.FC<ListCProps> = memo(
       Animated.spring(scaleValue, {
         toValue: 0.95,
         useNativeDriver: true,
-        tension: 300,
-        friction: 20,
+        speed: 20,
+        bounciness: 10,
+        // Alternative configurations for smoother animation
+        // tension: 300,
+        // friction: 20,
       }).start();
     }, [disabled, loading, navigationInProgress, scaleValue]);
 
@@ -234,13 +267,16 @@ const ListC: React.FC<ListCProps> = memo(
       Animated.spring(scaleValue, {
         toValue: 1,
         useNativeDriver: true,
-        tension: 300,
-        friction: 20,
+        speed: 20,
+        bounciness: 10,
+        // Alternative configurations for smoother animation
+        // tension: 300,
+        // friction: 20,
       }).start();
     }, [scaleValue]);
 
     // Render badge if provided
-    const renderBadge = () => {
+    const renderBadge = useCallback(() => {
       if (!badge) return null;
 
       return (
@@ -250,18 +286,20 @@ const ListC: React.FC<ListCProps> = memo(
           </Text>
         </View>
       );
-    };
+    }, [badge, isRTL]);
 
     // Render loading indicator
-    const renderLoadingIndicator = () => {
+    const renderLoadingIndicator = useCallback(() => {
       if (!loading && !navigationInProgress) return null;
 
       return (
         <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>{t.loading}</Text>
+          <Text style={styles.loadingText}>
+            {loading || navigationInProgress ? t.loading || "Loading..." : ""}
+          </Text>
         </View>
       );
-    };
+    }, [loading, navigationInProgress, t]);
 
     const isDisabled = disabled || loading || navigationInProgress;
 
@@ -285,13 +323,19 @@ const ListC: React.FC<ListCProps> = memo(
               isDisabled && styles.disabledTouchable,
               isPressed && styles.pressedTouchable,
             ]}
-            activeOpacity={0.7}
+            activeOpacity={activeOpacity}
             testID={testID}
             accessibilityRole={"button" as AccessibilityRole}
             accessibilityLabel={accessibilityLabel || title}
             accessibilityState={{
               disabled: isDisabled,
+              busy: loading || navigationInProgress,
             }}
+            accessibilityHint={
+              isDisabled
+                ? t.disabledHint || "This button is disabled"
+                : t.navigationHint || "Double tap to navigate"
+            }
           >
             <View
               style={[
@@ -324,7 +368,7 @@ const ListC: React.FC<ListCProps> = memo(
                   numberOfLines={1}
                   ellipsizeMode="tail"
                 >
-                  {title || t.navigate}
+                  {title || t.navigate || "Navigate"}
                 </Text>
 
                 {subtitle && (
@@ -349,7 +393,7 @@ const ListC: React.FC<ListCProps> = memo(
                   {
                     transform: [{ rotate: isRTL ? "180deg" : "0deg" }],
                   },
-                  isDisabled && styles.disabledArrow,
+                  isDisabled && styles.disabledIcon,
                   arrowStyle,
                 ]}
                 resizeMode="contain"
@@ -362,7 +406,7 @@ const ListC: React.FC<ListCProps> = memo(
   }
 );
 
-// Styles
+// Enhanced styles with better visual feedback
 const styles = StyleSheet.create({
   container: {
     borderBottomWidth: 1,
@@ -380,6 +424,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     minHeight: 48,
     borderRadius: 8,
+    // Enhanced touch feedback
+    borderWidth: 1,
+    borderColor: "transparent",
   },
   touchableLTR: {
     flexDirection: "row",
@@ -392,6 +439,7 @@ const styles = StyleSheet.create({
   },
   pressedTouchable: {
     backgroundColor: "rgba(0,0,0,0.05)",
+    borderColor: "rgba(0,0,0,0.1)",
   },
   contentContainer: {
     alignItems: "center",
@@ -417,7 +465,7 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   disabledIcon: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
   textContainer: {
     flex: 1,
@@ -446,9 +494,6 @@ const styles = StyleSheet.create({
     height: 16,
     marginLeft: 8,
   },
-  disabledArrow: {
-    opacity: 0.3,
-  },
   badge: {
     position: "absolute",
     backgroundColor: "#FF3B30",
@@ -458,6 +503,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 6,
+    // Enhanced badge styling
+    borderWidth: 2,
+    borderColor: "white",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 3,
   },
   badgeLTR: {
     top: -8,
@@ -484,4 +537,4 @@ const styles = StyleSheet.create({
 ListC.displayName = "ListC";
 
 export default ListC;
-export type { Language, ListCProps, NavigationPath };
+export type { Language, ListCProps, NavigationParams, NavigationPath };

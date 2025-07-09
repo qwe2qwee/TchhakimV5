@@ -52,9 +52,9 @@ export default function TermsPage() {
   const [screenData, setScreenData] = useState(Dimensions.get("window"));
   const [fadeAnim] = useState(new Animated.Value(0));
   const [slideAnim] = useState(new Animated.Value(30));
-  const [expandedSections, setExpandedSections] = useState<Set<number>>(
-    new Set()
-  );
+  const [expandedSectionIndex, setExpandedSectionIndex] = useState<
+    number | null
+  >(null);
 
   useEffect(() => {
     const onChange = (result: any) => {
@@ -84,13 +84,9 @@ export default function TermsPage() {
   const isRTL = lang === "ar";
 
   const toggleSection = (index: number) => {
-    const newExpanded = new Set(expandedSections);
-    if (newExpanded.has(index)) {
-      newExpanded.delete(index);
-    } else {
-      newExpanded.add(index);
-    }
-    setExpandedSections(newExpanded);
+    setExpandedSectionIndex((prevIndex) =>
+      prevIndex === index ? null : index
+    );
   };
 
   const renderSection = (
@@ -98,73 +94,77 @@ export default function TermsPage() {
     content: string,
     index: number,
     isExpandable = false
-  ) => (
-    <Animated.View
-      key={index}
-      style={[
-        styles.sectionContainer,
-        {
-          opacity: fadeAnim,
-          transform: [{ translateY: slideAnim }],
-        },
-      ]}
-    >
-      {title && (
-        <TouchableOpacity
-          style={styles.sectionHeader}
-          onPress={() => isExpandable && toggleSection(index)}
-          activeOpacity={isExpandable ? 0.7 : 1}
-        >
-          <View style={styles.sectionNumberContainer}>
-            <Text style={styles.sectionNumber}>{index + 1}</Text>
-          </View>
-          <Text
-            style={[
-              styles.sectionTitle,
-              { textAlign: isRTL ? "right" : "left", flex: 1 },
-            ]}
-          >
-            {title}
-          </Text>
-          {isExpandable && (
-            <View style={styles.expandIcon}>
-              <Text style={styles.expandIconText}>
-                {expandedSections.has(index) ? "−" : "+"}
-              </Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      )}
+  ) => {
+    const isExpanded = expandedSectionIndex === index;
 
-      {(!isExpandable || expandedSections.has(index)) && (
-        <Animated.View style={styles.contentWrapper}>
-          <Text
-            style={[
-              styles.sectionContent,
-              {
-                textAlign: isRTL ? "right" : "left",
-                writingDirection: isRTL ? "rtl" : "ltr",
-              },
-            ]}
+    return (
+      <Animated.View
+        key={index}
+        style={[
+          styles.sectionContainer,
+          {
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
+          },
+        ]}
+      >
+        {title && (
+          <TouchableOpacity
+            style={styles.sectionHeader}
+            onPress={() => isExpandable && toggleSection(index)}
+            activeOpacity={isExpandable ? 0.7 : 1}
           >
-            {content}
-          </Text>
-        </Animated.View>
-      )}
-    </Animated.View>
-  );
+            <View style={styles.sectionNumberContainer}>
+              <Text style={styles.sectionNumber}>{index + 1}</Text>
+            </View>
+            <Text
+              style={[
+                styles.sectionTitle,
+                { textAlign: isRTL ? "right" : "left", flex: 1 },
+              ]}
+            >
+              {title}
+            </Text>
+            {isExpandable && (
+              <View style={styles.expandIcon}>
+                <Text style={styles.expandIconText}>
+                  {isExpanded ? "−" : "+"}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {(!isExpandable || isExpanded) && (
+          <Animated.View style={styles.contentWrapper}>
+            <Text
+              style={[
+                styles.sectionContent,
+                {
+                  textAlign: isRTL ? "right" : "left",
+                  writingDirection: isRTL ? "rtl" : "ltr",
+                },
+              ]}
+            >
+              {content}
+            </Text>
+          </Animated.View>
+        )}
+      </Animated.View>
+    );
+  };
 
   // Enhanced sections with all content from translations
   const sections = [
     {
       title: t.sectionOneTitle || "Introduction",
       content: t.introduction,
-      expandable: false,
+      expandable: true, // ✅ بدّل إلى true
     },
     {
       title: t.sectionTwoTitle || "Article One",
       content: t.articleOne,
-      expandable: false,
+      expandable: true, // ✅ بدّل إلى true
     },
     {
       title:
@@ -174,45 +174,9 @@ export default function TermsPage() {
           ? "سياسة دفع العمولة"
           : "Politique de paiement de la commission",
       content: t.commissionPolicy,
-      expandable: true,
+      expandable: true, // هذا كان بالفعل true
     },
   ];
-
-  const renderQuickNavigation = () => (
-    <Animated.View
-      style={[
-        styles.quickNavContainer,
-        {
-          opacity: fadeAnim,
-          transform: [{ translateY: slideAnim }],
-        },
-      ]}
-    >
-      <Text
-        style={[styles.quickNavTitle, { textAlign: isRTL ? "right" : "left" }]}
-      >
-        {lang === "en"
-          ? "Quick Navigation"
-          : lang === "ar"
-          ? "التنقل السريع"
-          : "Navigation rapide"}
-      </Text>
-      <View style={styles.quickNavButtons}>
-        {sections.map((section, index) => (
-          <TouchableOpacity
-            key={index}
-            style={styles.quickNavButton}
-            onPress={() => {
-              // In a real implementation, you'd scroll to the section
-              console.log(`Navigate to section ${index}`);
-            }}
-          >
-            <Text style={styles.quickNavButtonText}>{section.title}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-    </Animated.View>
-  );
 
   const renderCompanyInfo = () => (
     <Animated.View
@@ -301,9 +265,6 @@ export default function TermsPage() {
 
         {/* Company Information */}
         {renderCompanyInfo()}
-
-        {/* Quick Navigation */}
-        {renderQuickNavigation()}
 
         {/* Content Sections */}
         <View style={styles.contentContainer}>

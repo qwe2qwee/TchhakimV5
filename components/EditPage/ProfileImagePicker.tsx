@@ -4,7 +4,6 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   Linking,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { ImageSkeleton } from "../Profile/ImageSkeleton";
 
 interface Props {
   initialImageUri?: string;
@@ -28,6 +28,8 @@ interface Props {
   changeProfilePictureLabel: string;
   changeProfilePictureHint: string;
   removeImageLabel: string;
+  confirmRemoveText?: string;
+  confirmRemoveMessage?: string;
 }
 
 const ProfileImagePicker: React.FC<Props> = ({
@@ -45,8 +47,11 @@ const ProfileImagePicker: React.FC<Props> = ({
   changeProfilePictureLabel,
   changeProfilePictureHint,
   removeImageLabel,
+  confirmRemoveText = "Remove Image",
+  confirmRemoveMessage = "Are you sure you want to remove this image?",
 }) => {
   const [profileImage, setProfileImage] = useState<ProfileImage | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
     // Set initial image as profileImage state if given
@@ -61,59 +66,91 @@ const ProfileImagePicker: React.FC<Props> = ({
   }, [initialImageUri]);
 
   const pickImage = async () => {
+    if (isProcessing) return;
+
+    setIsProcessing(true);
     try {
-      const { granted, canAskAgain } =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!granted) {
-        const buttons: Array<{
-          text: string;
-          style?: "cancel";
-          onPress?: () => void;
-        }> = [{ text: cancelText, style: "cancel" }];
-        if (canAskAgain) {
-          buttons.push({
-            text: settingsText,
-            onPress: () => Linking.openSettings(),
-          });
+      // Check permissions using hook method (recommended)
+      const { status, canAskAgain } =
+        await ImagePicker.getMediaLibraryPermissionsAsync();
+
+      if (status !== "granted") {
+        const permissionResult =
+          await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permissionResult.granted) {
+          const buttons: Array<{
+            text: string;
+            style?: "cancel";
+            onPress?: () => void;
+          }> = [{ text: cancelText, style: "cancel" }];
+
+          if (canAskAgain) {
+            buttons.push({
+              text: settingsText,
+              onPress: () => Linking.openSettings(),
+            });
+          }
+
+          Alert.alert(permissionDeniedText, permissionMessage, buttons);
+          return;
         }
-        Alert.alert(permissionDeniedText, permissionMessage, buttons);
-        return;
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
+        mediaTypes: "images", // هذا صحيح حسب الدوكس
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.8,
         allowsMultipleSelection: false,
+        exif: false, // تحسين الأداء
       });
 
-      if (result.canceled) return;
+      // تحقق محسن من النتيجة
+      if (result.canceled || !result.assets || result.assets.length === 0) {
+        return;
+      }
 
       const selectedImage = result.assets[0];
+
+      // تحقق من حجم الملف (مع معالجة null)
       const fileSize = selectedImage.fileSize || 0;
       if (fileSize > 5 * 1024 * 1024) {
         Alert.alert(fileTooLargeText, fileTooLargeMessage);
         return;
       }
 
-      const newImage = {
+      // إنشاء كائن الصورة مع معالجة القيم المحتملة null
+      const newImage: ProfileImage = {
         uri: selectedImage.uri,
         mimeType: selectedImage.mimeType || "image/jpeg",
         name: selectedImage.fileName || `profile_${Date.now()}.jpg`,
         size: fileSize,
       };
+
       setProfileImage(newImage);
       onImageChange(newImage);
     } catch (error) {
       console.error("Image picker error:", error);
       Alert.alert(errorText, "Failed to select image. Please try again.");
+    } finally {
+      setIsProcessing(false);
     }
   };
 
   const removeImage = () => {
-    setProfileImage(null);
-    onImageChange(null);
+    if (uploadingImage) return;
+
+    Alert.alert(confirmRemoveText, confirmRemoveMessage, [
+      { text: cancelText, style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () => {
+          setProfileImage(null);
+          onImageChange(null);
+        },
+      },
+    ]);
   };
 
   const imageSource = (profileImage?.uri || initialImageUri) ?? undefined;
@@ -126,21 +163,21 @@ const ProfileImagePicker: React.FC<Props> = ({
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={pickImage}
-        style={styles.profileImageWrapper}
+        style={[
+          styles.profileImageWrapper,
+          (uploadingImage || isProcessing) && styles.disabledWrapper,
+        ]}
         accessible={true}
         accessibilityLabel={changeProfilePictureLabel}
         accessibilityHint={changeProfilePictureHint}
-        disabled={uploadingImage}
+        disabled={uploadingImage || isProcessing}
       >
         <View style={styles.cameraIconWrapper}>
           <Image source={icons.profileCam} style={styles.cameraIcon} />
         </View>
 
-        {uploadingImage ? (
-          <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="large" color="#0000ff" />
-            <Text style={styles.loadingText}>{loadingText}</Text>
-          </View>
+        {uploadingImage || isProcessing ? (
+          <ImageSkeleton size={96} />
         ) : (
           <Image
             source={
@@ -154,7 +191,7 @@ const ProfileImagePicker: React.FC<Props> = ({
         )}
       </TouchableOpacity>
 
-      {profileImage && !uploadingImage && (
+      {profileImage && !uploadingImage && !isProcessing && (
         <TouchableOpacity
           style={styles.removeImageButton}
           onPress={removeImage}
@@ -176,6 +213,10 @@ const styles = StyleSheet.create({
     borderRadius: 48,
     overflow: "hidden",
   },
+  disabledWrapper: {
+    opacity: 0.6,
+  },
+
   cameraIconWrapper: {
     position: "absolute",
     bottom: 4,
@@ -215,6 +256,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   removeImageButton: {
+    display: "none",
     position: "absolute",
     top: -8,
     right: -8,

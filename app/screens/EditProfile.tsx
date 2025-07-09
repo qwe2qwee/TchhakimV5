@@ -1,17 +1,3 @@
-import ProfileFormFields from "@/components/EditPage/ProfileFormFields";
-import ProfileImagePicker from "@/components/EditPage/ProfileImagePicker";
-import SaveButton from "@/components/EditPage/SaveButton";
-import ProfileSkeleton from "@/components/EditPage/SkeletonPlaceholder";
-import NavTop from "@/components/Products/NavTop";
-import SafeAreaScrollView from "@/components/ui/SafeAreaScrollView";
-import { translationsEdit } from "@/constants/langs/EditPage";
-import { useAuth } from "@/hooks/useAuth";
-import {
-  deleteFromE2,
-  extractKeyFromUrl,
-  uploadProfileToIdrivee2,
-} from "@/lib/idriveE2Simple";
-import { ProfileImage } from "@/types";
 import { useRouter } from "expo-router";
 import React, {
   useCallback,
@@ -22,40 +8,36 @@ import React, {
 } from "react";
 import {
   ActivityIndicator,
-  Dimensions,
-  PixelRatio,
-  Platform,
+  Alert,
+  BackHandler,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+
+// Components
+import EnhancedSaveButton from "@/components/EditPage/EnhancedSaveButton";
+import ProfileFormFields from "@/components/EditPage/ProfileFormFields";
+import ProfileImagePicker from "@/components/EditPage/ProfileImagePicker";
+import ProfileSkeleton from "@/components/EditPage/SkeletonPlaceholder";
+import NavTop from "@/components/Products/NavTop";
+import SafeAreaScrollView from "@/components/ui/SafeAreaScrollView";
+
+// Hooks & Utils
+import { useAuth } from "@/hooks/useAuth";
+import { useProfileForm } from "@/hooks/useProfileForm";
+
+import { translationsEdit } from "@/constants/langs/EditPage";
+import { uploadImageSafely } from "@/hooks/useupload";
+import { ProfileImage } from "@/types";
+import {
+  isSmallDevice,
+  moderateScale,
+  responsiveFontSize,
+  scale,
+  verticalScale,
+} from "@/utils/responsive";
 import Toast from "react-native-toast-message";
-
-// Get screen dimensions
-const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
-
-// Responsive scaling functions
-const scale = (size: number) => (screenWidth / 375) * size;
-const verticalScale = (size: number) => (screenHeight / 812) * size;
-const moderateScale = (size: number, factor = 0.5) =>
-  size + (scale(size) - size) * factor;
-
-// Get font scale
-const fontScale = PixelRatio.getFontScale();
-
-// Responsive font size
-const responsiveFontSize = (size: number) => {
-  const newSize = moderateScale(size);
-  if (Platform.OS === "ios") {
-    return Math.max(newSize / fontScale, 12);
-  }
-  return Math.max(newSize, 12);
-};
-
-// Device type detection
-const isSmallDevice = screenWidth < 350;
-const isMediumDevice = screenWidth >= 350 && screenWidth < 400;
-const isLargeDevice = screenWidth >= 400;
 
 const EditProfile: React.FC = () => {
   const {
@@ -65,52 +47,39 @@ const EditProfile: React.FC = () => {
     updateProfile,
     isLoading: userLoading,
   } = useAuth();
-
   const router = useRouter();
   const t = translationsEdit[language || "en"];
   const saveInProgressRef = useRef(false);
 
-  const memoizedUser = useMemo(() => user, [user?.id]);
+  // Custom hook for form management
+  const {
+    formData,
+    profileImage,
+    validationErrors,
+    updateFormData,
+    validateForm,
+    setProfileImage,
+  } = useProfileForm(user, t);
 
-  // Safe navigation
-  useEffect(() => {
-    if (!user && !userLoading) {
-      router.replace("/(auth)");
-    }
-  }, [user, userLoading, router]);
-
-  const [formData, setFormData] = useState({
-    name: "",
-    birthDay: "",
-    email: "",
-    phoneNumber: "",
-    gender: "",
-  });
-
-  const [profileImage, setProfileImage] = useState<ProfileImage | null>(null);
   const [loadingStates, setLoadingStates] = useState({
     saving: false,
     uploadingImage: false,
     refreshing: false,
   });
-  const [validationErrors, setValidationErrors] = useState<{
-    [key: string]: string | undefined;
-  }>({});
 
-  // Update data when user changes
-  useEffect(() => {
-    if (memoizedUser) {
-      setFormData({
-        name: memoizedUser.name || "",
-        birthDay: memoizedUser?.profile?.birth_day || "",
-        email: memoizedUser?.email || "",
-        phoneNumber: memoizedUser?.phone || "",
-        gender: memoizedUser?.profile?.gender || "",
-      });
-    }
-  }, [memoizedUser]);
+  // Check if there are any changes made
+  const hasChanges = useMemo(() => {
+    if (!user) return false;
 
-  // Enhanced Toast function
+    return (
+      formData.name.trim() !== user?.name ||
+      formData.gender !== user?.profile?.gender ||
+      formData.birthDay !== user?.profile?.birth_day ||
+      (profileImage?.uri && profileImage.uri !== user?.profile?.profile_image)
+    );
+  }, [formData, profileImage, user]);
+
+  // Toast helper with enhanced messages
   const showToast = useCallback(
     (type: "success" | "error" | "info", title: string, message?: string) => {
       Toast.show({
@@ -125,48 +94,98 @@ const EditProfile: React.FC = () => {
     []
   );
 
-  const validateForm = useCallback(() => {
-    const errors: { [key: string]: string } = {};
-
-    if (!formData.name.trim()) {
-      errors.name = t.nameRequired;
-    } else if (formData.name.trim().length < 2) {
-      errors.name = t.nameMinLength;
+  // Handle hardware back button
+  const handleBackPress = useCallback(() => {
+    if (loadingStates.saving) {
+      showToast(
+        "info",
+        t.pleaseWait || "يرجى الانتظار",
+        t.savingInProgress || "جاري حفظ التغييرات..."
+      );
+      return true; // Prevent going back
     }
 
-    if (!formData.email.trim()) {
-      errors.email = t.emailInvalid;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      errors.email = t.emailInvalid;
+    if (hasChanges) {
+      Alert.alert(
+        t.unsavedChanges || "تغييرات غير محفوظة",
+        t.unsavedChangesMessage || "لديك تغييرات غير محفوظة. هل تريد المغادرة؟",
+        [
+          { text: t.cancel || "إلغاء", style: "cancel" },
+          {
+            text: t.leave || "مغادرة",
+            style: "destructive",
+            onPress: () => router.back(),
+          },
+        ]
+      );
+      return true;
     }
 
-    if (
-      formData.phoneNumber &&
-      !/^\+?\d{7,15}$/.test(formData.phoneNumber.replace(/\s/g, ""))
-    ) {
-      errors.phoneNumber = t.phoneInvalid || "رقم الجوال غير صالح";
+    return false;
+  }, [loadingStates.saving, hasChanges, t, router]);
+
+  // Safe navigation
+  useEffect(() => {
+    if (!user && !userLoading) {
+      router.replace("/(auth)");
     }
+  }, [user, userLoading, router]);
 
-    return errors;
-  }, [formData, t]);
+  // Back handler setup
+  useEffect(() => {
+    const backHandler = BackHandler.addEventListener(
+      "hardwareBackPress",
+      handleBackPress
+    );
+    return () => backHandler.remove();
+  }, [handleBackPress]);
 
+  // Auto-save functionality (optional - can be enabled/disabled)
+  useEffect(() => {
+    const autoSaveEnabled = false; // Set to true to enable auto-save
+
+    if (!autoSaveEnabled || !hasChanges || loadingStates.saving) return;
+
+    const autoSaveTimer = setTimeout(() => {
+      // Silent auto-save
+      console.log("Auto-saving changes...");
+      // saveChanges(); // Uncomment to enable
+    }, 30000); // 30 seconds
+
+    return () => clearTimeout(autoSaveTimer);
+  }, [formData, profileImage, hasChanges, loadingStates.saving]);
+
+  // Handle image removal with confirmation
+  const handleRemoveImage = useCallback(() => {
+    Alert.alert(
+      t.confirmRemoveImage || "إزالة الصورة",
+      t.confirmRemoveImageMessage || "هل أنت متأكد من إزالة صورة الملف الشخصي؟",
+      [
+        { text: t.cancel || "إلغاء", style: "cancel" },
+        {
+          text: t.remove || "إزالة",
+          style: "destructive",
+          onPress: () => setProfileImage(null),
+        },
+      ]
+    );
+  }, [t, setProfileImage]);
+
+  // Save function with enhanced error handling
   const saveChanges = useCallback(async () => {
+    if (saveInProgressRef.current || loadingStates.saving) return;
+
+    const errors = validateForm();
+    if (Object.keys(errors).length > 0) {
+      showToast(
+        "error",
+        t.validationError || "خطأ في البيانات",
+        Object.values(errors).join(" • ")
+      );
+      return;
+    }
+
     try {
-      if (saveInProgressRef.current || loadingStates.saving) {
-        return;
-      }
-
-      const errors = validateForm();
-      if (Object.keys(errors).length > 0) {
-        setValidationErrors(errors);
-        showToast(
-          "error",
-          t.validationError,
-          Object.values(errors).join(" • ")
-        );
-        return;
-      }
-
       saveInProgressRef.current = true;
       setLoadingStates((prev) => ({ ...prev, saving: true }));
 
@@ -174,12 +193,16 @@ const EditProfile: React.FC = () => {
 
       // Upload image if new
       if (profileImage?.uri && profileImage.uri.startsWith("file://")) {
-        try {
-          profile_image_url = await uploadImageSafely(profileImage);
-        } catch (uploadError: any) {
-          showToast("error", t.error, uploadError.message);
-          return;
-        }
+        setLoadingStates((prev) => ({ ...prev, uploadingImage: true }));
+
+        profile_image_url = await uploadImageSafely(
+          profileImage,
+          user,
+          setLoadingStates,
+          t
+        );
+
+        setLoadingStates((prev) => ({ ...prev, uploadingImage: false }));
       }
 
       const result = await updateProfile(
@@ -198,31 +221,38 @@ const EditProfile: React.FC = () => {
       if (!result.success) {
         showToast(
           "error",
-          t.error,
+          t.error || "خطأ",
           result.error || "فشل في تحديث الملف الشخصي"
         );
         return;
       }
 
-      // Update user data
+      // Refresh user profile
       setLoadingStates((prev) => ({ ...prev, refreshing: true }));
       await refreshUserProfile(language);
 
-      // Success toast
-      showToast("success", t.profileUpdated, t.profileUpdatedMessage);
+      showToast(
+        "success",
+        t.profileUpdated || "تم التحديث",
+        t.profileUpdatedMessage || "تم تحديث ملفك الشخصي بنجاح"
+      );
 
-      // Navigate back after short delay
       setTimeout(() => {
         router.replace("/Profile");
       }, 1500);
     } catch (error: any) {
-      console.error("Error saving profile:", error);
-      showToast("error", t.error, error.message || "حدث خطأ غير متوقع");
+      console.error("Save profile error:", error);
+      showToast(
+        "error",
+        t.error || "خطأ",
+        error.message || "حدث خلل، يرجى المحاولة مجدداً"
+      );
     } finally {
       saveInProgressRef.current = false;
       setLoadingStates((prev) => ({
         ...prev,
         saving: false,
+        uploadingImage: false,
         refreshing: false,
       }));
     }
@@ -235,206 +265,140 @@ const EditProfile: React.FC = () => {
     t,
     validateForm,
     loadingStates.saving,
-    showToast,
+    user,
+    language,
   ]);
 
-  const updateFormData = useCallback(
-    (field: string, value: string) => {
-      setFormData((prev) => ({ ...prev, [field]: value }));
-      if (validationErrors[field]) {
-        setValidationErrors((prev) => ({ ...prev, [field]: undefined }));
-      }
-    },
-    [validationErrors]
-  );
-
-  const handleSavePress = useCallback(() => {
-    if (loadingStates.saving || saveInProgressRef.current) {
-      return;
-    }
-    saveChanges();
-  }, [saveChanges, loadingStates.saving]);
-
-  // Image validation with Toast
+  // Handle image change with enhanced validation
   const handleImageChange = useCallback(
     (image: ProfileImage | null) => {
-      if (image && image.size && image.size > 5 * 1024 * 1024) {
-        showToast(
-          "error",
-          t.fileTooLargeText || "حجم الملف كبير",
-          t.fileTooLargeMessage || "يرجى اختيار صورة أصغر من 5 ميجابايت"
-        );
-        return;
+      if (image) {
+        // Check file size
+        if (image.size && image.size > 5 * 1024 * 1024) {
+          showToast(
+            "error",
+            t.fileTooLargeText || "حجم الملف كبير",
+            t.fileTooLargeMessage || "يرجى اختيار صورة أصغر من 5 ميجابايت"
+          );
+          return;
+        }
+
+        // Check file type
+        if ((image as any).type && !(image as any).type.startsWith("image/")) {
+          showToast(
+            "error",
+            t.invalidFileType || "نوع ملف غير صالح",
+            t.invalidFileTypeMessage || "يرجى اختيار صورة صالحة"
+          );
+          return;
+        }
       }
+
       setProfileImage(image);
     },
-    [t, showToast]
+    [t, showToast, setProfileImage]
   );
 
-  // If no user and loading finished
-  if (!memoizedUser) {
-    return null;
-  }
+  // Loading state
+  if (!user) return null;
 
-  // Enhanced upload function with advanced error handling
-  const uploadImageSafely = useCallback(
-    async (image: ProfileImage): Promise<string> => {
-      try {
-        setLoadingStates((prev) => ({ ...prev, uploadingImage: true }));
-
-        // Delete old image
-        const oldImage = memoizedUser.profile?.profile_image;
-        if (oldImage?.startsWith("http") && oldImage.includes("idrivee2")) {
-          try {
-            const oldKey = extractKeyFromUrl(oldImage);
-            await deleteFromE2(oldKey);
-          } catch (deleteError) {
-            console.warn("Failed to delete old image:", deleteError);
-          }
-        }
-
-        // Upload new image with enhanced error handling
-        const uploadedUrl = await uploadProfileToIdrivee2(image);
-
-        if (!uploadedUrl || typeof uploadedUrl !== "string") {
-          throw new Error(
-            t.uploadFailed || "فشل في رفع الصورة - رابط غير صالح"
-          );
-        }
-
-        // Validate URL
-        if (!uploadedUrl.startsWith("http")) {
-          throw new Error(
-            t.uploadFailed || "فشل في رفع الصورة - رابط غير صحيح"
-          );
-        }
-
-        return uploadedUrl;
-      } catch (error: any) {
-        console.error("Image upload error:", error);
-
-        // Custom error messages based on error type
-        let errorMessage = t.uploadFailed || "فشل في رفع الصورة";
-
-        if (
-          error.message?.includes("network") ||
-          error.message?.includes("fetch")
-        ) {
-          errorMessage = "مشكلة في الاتصال، يرجى المحاولة مرة أخرى";
-        } else if (
-          error.message?.includes("size") ||
-          error.message?.includes("large")
-        ) {
-          errorMessage = "حجم الصورة كبير جداً";
-        } else if (
-          error.message?.includes("format") ||
-          error.message?.includes("type")
-        ) {
-          errorMessage = "نوع الصورة غير مدعوم";
-        }
-
-        throw new Error(errorMessage);
-      } finally {
-        setLoadingStates((prev) => ({ ...prev, uploadingImage: false }));
-      }
-    },
-    [memoizedUser, t]
-  );
-
-  // Show skeleton during loading
-  if (userLoading || (!memoizedUser && userLoading !== false)) {
+  if (userLoading || (!user && userLoading !== false)) {
     return (
       <SafeAreaScrollView style={styles.container} className="bg-bgcolor">
-        <NavTop title={t.title} />
+        <NavTop title={t.title || "تعديل الملف الشخصي"} />
         <ProfileSkeleton />
       </SafeAreaScrollView>
     );
   }
 
   return (
-    <>
-      <SafeAreaScrollView
-        style={styles.container}
-        className="bg-bgcolor"
-        contentContainerStyle={styles.scrollContent}
-      >
-        <NavTop title={t.title} />
+    <SafeAreaScrollView
+      style={styles.container}
+      className="bg-bgcolor"
+      contentContainerStyle={styles.scrollContent}
+    >
+      <NavTop title={t.title || "تعديل الملف الشخصي"} />
 
-        <View style={styles.profileSection}>
-          <ProfileImagePicker
-            initialImageUri={memoizedUser?.profile?.profile_image}
-            onImageChange={handleImageChange}
-            uploadingImage={loadingStates.uploadingImage}
-            loadingText={t.selectingImage}
-            permissionDeniedText={t.permissionDenied}
-            permissionMessage={t.permissionMessage}
-            fileTooLargeText={t.fileTooLarge}
-            fileTooLargeMessage={t.fileTooLargeMessage}
-            errorText={t.error}
-            cancelText={t.cancel}
-            settingsText={t.settings}
-            changeProfilePictureLabel={t.changeProfilePicture}
-            changeProfilePictureHint={t.changeProfilePictureHint}
-            removeImageLabel={t.removeImage}
-          />
-          <Text style={styles.userName}>{memoizedUser?.name}</Text>
-
-          {/* Refresh indicator */}
-          {loadingStates.refreshing && (
-            <View style={styles.refreshingIndicator}>
-              <ActivityIndicator size="small" color="#007AFF" />
-              <Text style={styles.refreshingText}>جاري التحديث...</Text>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.formContainer}>
-          <ProfileFormFields
-            formData={formData}
-            validationErrors={validationErrors}
-            language={language}
-            onChangeField={updateFormData}
-            onDateChange={(date) =>
-              updateFormData("birthDay", date.toISOString().split("T")[0])
-            }
-            onGenderChange={(gender) => updateFormData("gender", gender)}
-          />
-        </View>
-
-        {/* Enhanced save button */}
-        <EnhancedSaveButton
-          onPress={handleSavePress}
-          loading={loadingStates.saving}
-          disabled={
-            loadingStates.saving ||
-            loadingStates.uploadingImage ||
-            saveInProgressRef.current
+      <View style={styles.profileSection}>
+        <ProfileImagePicker
+          initialImageUri={user?.profile?.profile_image}
+          onImageChange={handleImageChange}
+          uploadingImage={loadingStates.uploadingImage}
+          loadingText={t.selectingImage || "جاري اختيار الصورة"}
+          permissionDeniedText={t.permissionDenied || "تم رفض الإذن"}
+          permissionMessage={t.permissionMessage || "يرجى السماح بالوصول للصور"}
+          fileTooLargeText={t.fileTooLarge || "حجم الملف كبير"}
+          fileTooLargeMessage={t.fileTooLargeMessage || "يرجى اختيار صورة أصغر"}
+          errorText={t.error || "خطأ"}
+          cancelText={t.cancel || "إلغاء"}
+          settingsText={t.settings || "الإعدادات"}
+          changeProfilePictureLabel={
+            t.changeProfilePicture || "تغيير صورة الملف الشخصي"
           }
-          title={t.save}
-          loadingTitle={t.savingChanges}
+          changeProfilePictureHint={
+            t.changeProfilePictureHint || "اضغط لتغيير الصورة"
+          }
+          removeImageLabel={t.removeImage || "إزالة الصورة"}
         />
-      </SafeAreaScrollView>
-    </>
-  );
-};
+        <Text style={styles.userName}>{user?.name}</Text>
+        {hasChanges && !loadingStates.saving && (
+          <View style={styles.changesIndicator}>
+            <View style={styles.changesIndicatorDot} />
+            <Text style={styles.changesIndicatorText}>
+              {t.unsavedChanges || "تغييرات غير محفوظة"}
+            </Text>
+          </View>
+        )}
+        {loadingStates.uploadingImage ? (
+          <View style={styles.loadingIndicator}>
+            <ActivityIndicator size="small" color="#FF9500" />
+            <Text style={styles.loadingText}>
+              {t.uploadingImage || "جاري رفع الصورة..."}
+            </Text>
+          </View>
+        ) : loadingStates.saving ? (
+          <View style={styles.loadingIndicator}>
+            <ActivityIndicator size="small" color="#34C759" />
+            <Text style={styles.loadingText}>
+              {t.savingChanges || "جاري حفظ التغييرات..."}
+            </Text>
+          </View>
+        ) : loadingStates.refreshing ? (
+          <View style={styles.loadingIndicator}>
+            <ActivityIndicator size="small" color="#007AFF" />
+            <Text style={styles.loadingText}>
+              {t.refreshingProfile || "جاري تحديث الملف الشخصي..."}
+            </Text>
+          </View>
+        ) : null}
+      </View>
 
-// Enhanced Save Button Component
-const EnhancedSaveButton: React.FC<{
-  onPress: () => void;
-  loading: boolean;
-  disabled: boolean;
-  title: string;
-  loadingTitle: string;
-}> = ({ onPress, loading, disabled, title, loadingTitle }) => {
-  return (
-    <View style={styles.saveButtonContainer}>
-      <SaveButton
-        onPress={onPress}
-        loading={loading}
-        disabled={disabled}
-        title={loading ? loadingTitle : title}
+      <View style={styles.formContainer}>
+        <ProfileFormFields
+          formData={formData}
+          validationErrors={validationErrors}
+          language={language}
+          onChangeField={updateFormData}
+          onDateChange={(date) =>
+            updateFormData("birthDay", date.toISOString().split("T")[0])
+          }
+          onGenderChange={(gender) => updateFormData("gender", gender)}
+        />
+      </View>
+
+      <EnhancedSaveButton
+        onPress={saveChanges}
+        loading={loadingStates.saving}
+        disabled={
+          loadingStates.saving ||
+          loadingStates.uploadingImage ||
+          saveInProgressRef.current ||
+          !hasChanges
+        }
+        title={t.save || "حفظ"}
+        loadingTitle={t.savingChanges || "جاري الحفظ..."}
       />
-    </View>
+    </SafeAreaScrollView>
   );
 };
 
@@ -463,7 +427,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: scale(16),
     lineHeight: responsiveFontSize(isSmallDevice ? 18 : 20),
   },
-  refreshingIndicator: {
+  changesIndicator: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: verticalScale(8),
+    paddingHorizontal: scale(12),
+    paddingVertical: verticalScale(6),
+    backgroundColor: "#FFF3CD",
+    borderRadius: moderateScale(12),
+    borderWidth: 1,
+    borderColor: "#FFEAA7",
+  },
+  changesIndicatorDot: {
+    width: scale(6),
+    height: scale(6),
+    borderRadius: scale(3),
+    backgroundColor: "#F39C12",
+    marginRight: scale(6),
+  },
+  changesIndicatorText: {
+    color: "#D68910",
+    fontSize: responsiveFontSize(12),
+    fontWeight: "500",
+  },
+  loadingIndicator: {
     flexDirection: "row",
     alignItems: "center",
     marginTop: verticalScale(8),
@@ -473,7 +460,7 @@ const styles = StyleSheet.create({
     borderRadius: moderateScale(12),
     minHeight: verticalScale(32),
   },
-  refreshingText: {
+  loadingText: {
     marginLeft: scale(8),
     color: "#007AFF",
     fontSize: responsiveFontSize(12),
@@ -483,26 +470,6 @@ const styles = StyleSheet.create({
   formContainer: {
     flex: 1,
     paddingHorizontal: scale(isSmallDevice ? 12 : 16),
-  },
-  saveButtonContainer: {
-    paddingHorizontal: scale(isSmallDevice ? 12 : 20),
-    paddingVertical: verticalScale(isSmallDevice ? 15 : 20),
-    paddingBottom: verticalScale(isSmallDevice ? 20 : 30),
-  },
-  saveButtonContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: verticalScale(48),
-  },
-  saveButtonSpinner: {
-    marginRight: scale(8),
-  },
-  saveButtonText: {
-    color: "white",
-    fontSize: responsiveFontSize(16),
-    fontWeight: "600",
-    lineHeight: responsiveFontSize(20),
   },
 });
 

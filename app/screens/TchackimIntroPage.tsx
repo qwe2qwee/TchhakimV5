@@ -1,5 +1,5 @@
 import NavTop from "@/components/Products/NavTop";
-import { translationAbout } from "@/constants/langs/ProfileLang";
+import { translationAbout } from "@/constants/langs/translationAbout";
 import { useAuth } from "@/hooks/useAuth";
 import React from "react";
 import {

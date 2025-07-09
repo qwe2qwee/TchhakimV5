@@ -1,11 +1,12 @@
+import { translationsProfile } from "@/constants/langs/ProfileLang";
 import { useAuthData } from "@/hooks/useAuth";
+import { useProfileImage } from "@/hooks/useProfileImage"; // استيراد Hook الجديد
 import { getTotalViewsByUser } from "@/lib/supabaseAPIS/Products";
 import { Image } from "expo-image";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Dimensions, Text, View } from "react-native";
 import { formatViews, icons } from "../../constants";
 import CardName from "./CardName";
-import { ImageSkeleton } from "./ImageSkeleton";
 
 // Get screen dimensions
 const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
@@ -36,22 +37,6 @@ const getDynamicSizes = () => {
   };
 };
 
-// Translations for labels
-const translations = {
-  en: {
-    views: "Views",
-    loading: "Loading...",
-  },
-  ar: {
-    views: "مشاهدات",
-    loading: "جاري التحميل...",
-  },
-  fr: {
-    views: "Vues",
-    loading: "Chargement...",
-  },
-};
-
 const ProfileTop = () => {
   const { lang, user } = useAuthData();
 
@@ -60,23 +45,19 @@ const ProfileTop = () => {
 
   const [views, setViews] = useState<number | null>(null);
   const [isLoadingViews, setIsLoadingViews] = useState(true);
-  const [imageError, setImageError] = useState(false);
-  const [imageLoading, setImageLoading] = useState(true);
 
-  // Prefetch the image when component mounts
-  useEffect(() => {
-    const profileImageUrl = user?.profile?.profile_image;
-    if (profileImageUrl && profileImageUrl.trim() !== "") {
-      // Prefetch the image to cache it
-      Image.prefetch([profileImageUrl], {
+  // استخدام Hook الجديد لإدارة الصورة
+  const { imageSource, imageLoading, imageError, onLoad, onError, onStart } =
+    useProfileImage({
+      profileImageUrl: user?.profile?.profile_image,
+      fallbackIcon: icons.profileIn,
+      prefetchConfig: {
         cachePolicy: "memory-disk",
-      }).catch(() => {
-        console.log("Failed to prefetch profile image");
-        setImageError(true);
-      });
-    }
-  }, [user?.profile?.profile_image]);
+        priority: "high",
+      },
+    });
 
+  // Fetch views effect
   useEffect(() => {
     const fetchViews = async () => {
       try {
@@ -94,40 +75,11 @@ const ProfileTop = () => {
     fetchViews();
   }, [user?.id, isGuest]);
 
-  const t = translations[lang];
+  // Safe translation with fallback
+  const t = translationsProfile[lang] || translationsProfile.en;
 
   // Generate a simple blurhash for profile images
   const profileBlurhash = "L6PZfSi_.AyE_3t7t7R**0o#DgR4";
-
-  // Determine the image source
-  const getImageSource = () => {
-    const profileImageUrl = user?.profile?.profile_image;
-
-    // Check if we have a valid profile image URL and no error occurred
-    if (!imageError && profileImageUrl && profileImageUrl.trim() !== "") {
-      console.log("Using profile image:", profileImageUrl);
-      return { uri: profileImageUrl };
-    }
-
-    // Use the fallback icon
-    return icons.profileIn;
-  };
-
-  const handleImageError = (error: any) => {
-    console.error("Image loading error:", error);
-    setImageError(true);
-    setImageLoading(false);
-  };
-
-  const handleImageLoad = (event: any) => {
-    setImageError(false);
-    setImageLoading(false);
-  };
-
-  const handleImageLoadStart = () => {
-    console.log("Image loading started");
-    setImageLoading(true);
-  };
 
   return (
     <View
@@ -140,7 +92,7 @@ const ProfileTop = () => {
       <View className="flex-row-reverse">
         <View className="relative">
           <Image
-            source={getImageSource()}
+            source={imageSource}
             style={{
               width: sizes.imageSize,
               height: sizes.imageSize,
@@ -154,19 +106,10 @@ const ProfileTop = () => {
             cachePolicy="memory-disk"
             priority="high"
             allowDownscaling={true}
-            onError={handleImageError}
-            onLoad={handleImageLoad}
-            onLoadStart={handleImageLoadStart}
+            onError={onError}
+            onLoad={onLoad}
+            onLoadStart={onStart}
           />
-
-          {/* Loading skeleton overlay */}
-          {imageLoading && !imageError && (
-            <ImageSkeleton
-              size={sizes.imageSize}
-              marginLeft={sizes.imageMargin}
-            />
-          )}
-
           {/* Error indicator */}
           {imageError && (
             <View
@@ -201,7 +144,7 @@ const ProfileTop = () => {
             numberOfLines={1}
             ellipsizeMode="tail"
           >
-            {user?.name || "Guest User"}
+            {user?.name || t.guestUser}
           </Text>
         </View>
       </View>
@@ -210,15 +153,10 @@ const ProfileTop = () => {
         className="justify-center items-center"
         style={{
           paddingVertical: sizes.containerPadding / 2,
-          minWidth: screenWidth * 0.3, // Ensure minimum width for views section
+          minWidth: Math.max(100, screenWidth * 0.3), // Improved minimum width
         }}
       >
-        <CardName
-          title={t.views}
-          icon={icons.pfire}
-          isGuest={isGuest}
-          userId={user?.id || ""}
-        />
+        <CardName title={t.views} icon={icons.pfire} />
 
         {isLoadingViews ? (
           <View
