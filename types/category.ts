@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+
 // Add this type at the top of your file
 export type ProductWithImages = Product & {
   description: string;
@@ -42,3 +44,41 @@ interface Product {
 }
 
 export type CategoryLevel = 1 | 2 | 3;
+
+export interface CategorySelectorProps {
+  level: CategoryLevel;
+  selectedValue: string | null;
+  categoryData: { value: string; label: Record<string, string> }[];
+  onCategoryChange: (level: CategoryLevel, value: string | null) => void;
+  language?: language;
+  t: any;
+}
+
+export // Memoized END_MESSAGES to prevent recreation on every render
+const END_MESSAGES = useMemo(
+  () => ({
+    ar: "لا توجد منتجات أخرى",
+    en: "No more products",
+    fr: "Aucun autre produit",
+  }),
+  []
+);
+
+// Enhanced type definition for translation function
+export interface TranslationFunction {
+  (key: string): string;
+}
+
+// Alternative if using object-based translations
+export interface TranslationObject {
+  loading: string;
+  loadingMore: string;
+}
+
+export interface ListFooterProps {
+  hasMoreData: boolean;
+  loadingMore: boolean;
+  handleLoadMore: () => void;
+  language?: language;
+  t: TranslationFunction | TranslationObject;
+}

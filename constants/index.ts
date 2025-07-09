@@ -1,4 +1,5 @@
 import { Language } from "@/types";
+import { Category } from "@/types/home";
 import { Translations } from "@/types/product";
 import { useMemo } from "react";
 import { Dimensions } from "react-native";
@@ -1041,6 +1042,36 @@ export const chadCities = [
   { label: { ar: "بباوا", en: "Baboua", fr: "Baboua" }, value: "baboua" },
 ];
 
+export const CategoryUUIDs = {
+  devices: "1b2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+  real_estate: "2a3c4d5e-6f7a-8b9c-0d1e-2f3a4b5c6d7e",
+  cars: "3a4d5e6f-7a8b-9c0d-1e2f-3a4b5c6d7e8f",
+  home_appliance: "4a5e6f7a-8b9c-0d1e-2f3a-4b5c6d7e8f9a",
+  jobs: "5f6f7a8b-9c0d-1e2f-3a4b-5c6d7e8f9a0b",
+  personal_items: "6f7a8b9c-0d1e-2f3a-4b5c-6d7e8f9a0b1d",
+} as const;
+
+export type CategoryKey = keyof typeof CategoryUUIDs;
+
+export function getCategoryByUUID(uuid: string): CategoryKey | undefined {
+  return (Object.keys(CategoryUUIDs) as CategoryKey[]).find(
+    (key) => CategoryUUIDs[key] === uuid
+  );
+}
+
+export function getCategoryLabelFromUUID(
+  uuid: string,
+  lang: "ar" | "en" | "fr"
+): string {
+  const key = getCategoryByUUID(uuid || "");
+  if (!key) return "Unknown";
+
+  const categoryItem = categoryOptions.category1.find(
+    (item: any) => item.value === key
+  );
+  return categoryItem?.label?.[lang] ?? "Unknown";
+}
+
 // Function to format time difference as localized text
 export const formatTimeAgoLocalized = (
   timestamp: string | number | Date,
@@ -1221,3 +1252,47 @@ export const useResponsive = () => {
     []
   );
 };
+
+export // ✅ ثابت خارج المكون لمنع إعادة إنشاءه
+const CATEGORIES: Category[] = [
+  {
+    id: 1,
+    imageUrl: icons.devices,
+    title: { ar: "الأجهزة", en: "Devices", fr: "Appareils" },
+    category: "devices",
+  },
+  {
+    id: 2,
+    imageUrl: icons.real_estate,
+    title: { ar: "العقارات", en: "Real Estate", fr: "Immobilier" },
+    category: "real_estate",
+  },
+  {
+    id: 3,
+    imageUrl: icons.cars,
+    title: { ar: "السيارات", en: "Cars", fr: "Voitures" },
+    category: "cars",
+  },
+  {
+    id: 4,
+    imageUrl: icons.home_appliance,
+    title: { ar: "أدوات منزلية", en: "Home Appliances", fr: "Électroménager" },
+    category: "home_appliance",
+  },
+  {
+    id: 5,
+    imageUrl: icons.jobs,
+    title: { ar: "اعمال", en: "Jobs", fr: "Emplois" },
+    category: "jobs",
+  },
+  {
+    id: 6,
+    imageUrl: icons.personal_items,
+    title: {
+      ar: "مستلزمات",
+      en: "Personal Items",
+      fr: "Articles Personnels",
+    },
+    category: "personal_items",
+  },
+];

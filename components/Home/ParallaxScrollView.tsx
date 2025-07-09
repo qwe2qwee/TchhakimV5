@@ -1,15 +1,24 @@
-import { StyleSheet, View, useWindowDimensions } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import Animated, {
+  FadeIn,
   interpolate,
   useAnimatedRef,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
-  useScrollViewOffset,
+  useSharedValue,
+  withSpring,
 } from "react-native-reanimated";
 
 import { useBottomTabOverflow } from "@/components/ui/TabBarBackground";
+import { THEME } from "@/constants";
 import { useColorScheme } from "@/hooks/useColorScheme";
 import React, { useCallback, useMemo, useRef } from "react";
-import { SafeAreaView } from "react-native-safe-area-context";
 import Sidebar from "./Sidebar";
 
 const getHeaderHeight = (screenHeight: number) =>
@@ -35,39 +44,49 @@ export default function ParallaxScrollView({
   const { height: screenHeight } = useWindowDimensions();
   const HEADER_HEIGHT = getHeaderHeight(screenHeight);
   const colorScheme = useColorScheme() ?? "light";
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const scrollOffset = useScrollViewOffset(scrollRef);
+  const scrollRef = useAnimatedRef<Animated.FlatList<any>>();
+  const scrollY = useSharedValue(0);
+  const showScrollTop = useSharedValue(0);
   const bottom = useBottomTabOverflow();
   const itemKeysRef = useRef<Set<string>>(new Set());
 
-  // Convert children to array for virtualization
+  // Scroll handler
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+
+      // إظهار الزر بعد التمرير 300px
+      const shouldShow = event.contentOffset.y > 300;
+      showScrollTop.value = withSpring(shouldShow ? 1 : 0, {
+        damping: 15,
+        stiffness: 100,
+      });
+    },
+  });
+
+  // تحويل الأطفال إلى مصفوفة مع مفاتيح
   const childArray = useMemo(() => {
+    itemKeysRef.current.clear();
+
     return React.Children.toArray(children).map((child, index) => {
       let key = `child-${index}`;
       if (React.isValidElement(child) && child.key) {
         key = child.key.toString();
       }
-
-      // Deduplicate keys
       if (itemKeysRef.current.has(key)) {
         key = `${key}-${index}`;
       }
       itemKeysRef.current.add(key);
-
-      return {
-        key,
-        element: child,
-      };
+      return { key, element: child };
     });
   }, [children]);
 
-  // Optimized header animation
   const headerAnimatedStyle = useAnimatedStyle(() => {
     return {
       transform: [
         {
           translateY: interpolate(
-            scrollOffset.value,
+            scrollY.value,
             [-HEADER_HEIGHT, 0, HEADER_HEIGHT],
             [-HEADER_HEIGHT * 0.3, 0, HEADER_HEIGHT * 0.4],
             "clamp"
@@ -75,7 +94,7 @@ export default function ParallaxScrollView({
         },
         {
           scale: interpolate(
-            scrollOffset.value,
+            scrollY.value,
             [-HEADER_HEIGHT, 0, HEADER_HEIGHT],
             [1.15, 1, 0.98],
             "clamp"
@@ -85,15 +104,43 @@ export default function ParallaxScrollView({
     };
   }, [HEADER_HEIGHT]);
 
-  // Optimized render item
+  // أنيميشن زر الرجوع للأعلى
+  const scrollTopButtonStyle = useAnimatedStyle(() => {
+    return {
+      opacity: showScrollTop.value,
+      transform: [
+        {
+          scale: showScrollTop.value,
+        },
+        {
+          translateY: interpolate(
+            showScrollTop.value,
+            [0, 1],
+            [50, 0],
+            "clamp"
+          ),
+        },
+      ],
+    };
+  });
+
   const renderItem = useCallback(
     ({ item }: { item: { element: React.ReactNode } }) => (
-      <View collapsable={false}>{item.element}</View>
+      <View>{item.element}</View>
     ),
     []
   );
 
-  // Virtualized list header
+  const handleEndReached = useCallback(() => {
+    if (!loadingMore && onEndReached) {
+      onEndReached();
+    }
+  }, [loadingMore, onEndReached]);
+
+  const scrollToTop = useCallback(() => {
+    scrollRef.current?.scrollToOffset({ offset: 0, animated: true });
+  }, []);
+
   const ListHeader = useMemo(
     () =>
       headerImage ? (
@@ -101,9 +148,7 @@ export default function ParallaxScrollView({
           style={[
             styles.header,
             {
-              backgroundColor:
-                headerBackgroundColor ??
-                (colorScheme === "dark" ? "#fff" : "#fff"),
+              backgroundColor: headerBackgroundColor ?? "#fff",
               height: HEADER_HEIGHT,
             },
             headerAnimatedStyle,
@@ -112,41 +157,71 @@ export default function ParallaxScrollView({
           {headerImage}
         </Animated.View>
       ) : null,
-    [
-      headerImage,
-      headerBackgroundColor,
-      colorScheme,
-      HEADER_HEIGHT,
-      headerAnimatedStyle,
-    ]
+    [headerImage, headerBackgroundColor, HEADER_HEIGHT, headerAnimatedStyle]
   );
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <Sidebar />
+  const ListFooter = useMemo(() => {
+    if (!loadingMore) return null;
 
+    return (
+      <View style={styles.loadingFooter}>
+        <ActivityIndicator
+          size="small"
+          color={colorScheme === "dark" ? "#000" : "#000"}
+        />
+        <Animated.Text
+          entering={FadeIn.duration(300)}
+          style={[
+            styles.loadingText,
+            { color: colorScheme === "dark" ? "#000" : "#000" },
+          ]}
+        >
+          جاري تحميل المزيد...
+        </Animated.Text>
+      </View>
+    );
+  }, [loadingMore, colorScheme]);
+
+  return (
+    <>
+      <Sidebar />
       <Animated.FlatList
         ref={scrollRef}
         data={childArray}
         renderItem={renderItem}
         keyExtractor={(item) => item.key}
         scrollEventThrottle={16}
+        onScroll={scrollHandler}
         scrollIndicatorInsets={{ bottom }}
-        contentContainerStyle={{ paddingBottom: bottom }}
+        contentContainerStyle={{ paddingBottom: bottom, flexGrow: 1 }}
+        // أداء
         removeClippedSubviews={true}
         initialNumToRender={10}
-        maxToRenderPerBatch={5}
-        windowSize={11}
+        maxToRenderPerBatch={10}
+        windowSize={15}
         updateCellsBatchingPeriod={50}
+        // رأس وقاع القائمة
         ListHeaderComponent={ListHeader}
-        refreshing={false}
+        ListFooterComponent={ListFooter}
+        // تحميل المزيد
+        onEndReached={handleEndReached}
+        onEndReachedThreshold={0.3}
+        refreshing={refreshing}
         onRefresh={onRefresh}
-        onEndReached={onEndReached}
-        onEndReachedThreshold={0.5}
         progressViewOffset={HEADER_HEIGHT}
         showsVerticalScrollIndicator={false}
       />
-    </SafeAreaView>
+
+      {/* زر الرجوع للأعلى */}
+      <Animated.View style={[styles.scrollTopButton, scrollTopButtonStyle]}>
+        <TouchableOpacity
+          onPress={scrollToTop}
+          style={styles.scrollTopButtonTouch}
+        >
+          <Animated.Text style={styles.scrollTopButtonText}>↑</Animated.Text>
+        </TouchableOpacity>
+      </Animated.View>
+    </>
   );
 }
 
@@ -171,10 +246,40 @@ const styles = StyleSheet.create({
     alignItems: "center",
     zIndex: 10,
   },
+
   loadingFooter: {
-    padding: 16,
+    paddingVertical: 20,
     alignItems: "center",
     justifyContent: "center",
-    height: 60,
+    flexDirection: "row",
+    gap: 10,
+  },
+
+  loadingText: {
+    fontSize: 14,
+    fontWeight: "500",
+  },
+
+  // زر الرجوع للأعلى
+  scrollTopButton: {
+    position: "absolute",
+    bottom: 40, // فوق الـ tab bar
+    right: 16,
+    zIndex: 100,
+  },
+
+  scrollTopButtonTouch: {
+    backgroundColor: THEME.COLORS.primary + "90",
+    width: 30,
+    height: 30,
+    borderRadius: 22,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  scrollTopButtonText: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "600",
   },
 });

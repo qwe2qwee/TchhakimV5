@@ -2,7 +2,7 @@ import {
   getUserWithImageUrl,
   UserImageInfo,
 } from "@/lib/supabaseMssagesUserInfo";
-import { Message } from "@/types/product";
+import { MessageBubbleProps } from "@/types/product";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Text,
@@ -12,16 +12,6 @@ import {
 } from "react-native";
 import ReusableModalDP from "../ReusableModalDP";
 import Avatar from "./Avatar";
-
-interface MessageBubbleProps {
-  message: Message;
-  isMyMessage: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
-  language: string;
-  currentUserId: string;
-  productOwnerId: string;
-}
 
 const formatMessageTime = (dateString: string, language: string) => {
   const date = new Date(dateString);
@@ -96,12 +86,13 @@ const MessageBubble = ({
         if (isMounted) setSenderData(userData);
       } catch (error) {
         console.error("Error loading user data:", error);
-        if (isMounted)
+        if (isMounted) {
           setSenderData({
             fullName: "Unknown User",
             imageFilename: "",
             phone: "",
           });
+        }
       }
     };
 
@@ -125,6 +116,22 @@ const MessageBubble = ({
     }
   }, [isMyMessage]);
 
+  // Memoize bubble styles
+  const bubbleStyles = useMemo(
+    () => ({
+      container: `p-3 rounded-2xl min-w-[120px] ${
+        isMyMessage ? "bg-[#FF6E4E] rounded-br-md" : "bg-gray-100 rounded-bl-md"
+      }`,
+      messageText: `text-base leading-5 ${
+        isMyMessage ? "text-white" : "text-gray-800"
+      }`,
+      timeText: `text-xs mt-2 ${
+        isMyMessage ? "text-white/70" : "text-gray-500"
+      }`,
+    }),
+    [isMyMessage]
+  );
+
   return (
     <View className="mb-3 w-full px-2">
       <ReusableModalDP
@@ -140,6 +147,7 @@ const MessageBubble = ({
           fr: "Options de message",
         }}
       />
+
       <View
         className={`flex-row items-end ${
           isMyMessage ? "justify-end" : "justify-start"
@@ -148,7 +156,7 @@ const MessageBubble = ({
         {!isMyMessage && (
           <View className="mr-2 mb-1">
             <Avatar
-              imageUrl={senderData?.profileImageUrl || ""}
+              imageUrl={senderData?.profileImageUrl}
               name={displayName}
               size={32}
             />
@@ -162,28 +170,35 @@ const MessageBubble = ({
           delayLongPress={300}
         >
           <View
-            className={`p-3 rounded-2xl min-w-[120px] ${
-              isMyMessage
-                ? "bg-[#FF6E4E] rounded-br-md"
-                : "bg-gray-100 rounded-bl-md"
-            }`}
+            className={bubbleStyles.container}
             style={{
               alignSelf: isMyMessage ? "flex-end" : "flex-start",
             }}
           >
             {!isMyMessage && (
-              <Text
-                className="text-xs text-gray-600 mb-1 font-medium"
-                numberOfLines={1}
-              >
-                {displayName}
-              </Text>
+              <View className="flex-row items-center mb-1 gap-x-1">
+                <Text
+                  className="text-xs text-gray-600 font-medium"
+                  numberOfLines={1}
+                >
+                  {displayName}
+                </Text>
+
+                {/* ✅ Badge "صاحب المنتج" */}
+                {message.sender_id === productOwnerId && (
+                  <Text className="text-[10px] text-orange-500 font-bold bg-orange-100 px-2 py-0.5 rounded-full">
+                    {language === "ar"
+                      ? "صاحب المنتج"
+                      : language === "fr"
+                      ? "Propriétaire"
+                      : "Owner"}
+                  </Text>
+                )}
+              </View>
             )}
 
             <Text
-              className={`text-base leading-5 ${
-                isMyMessage ? "text-white" : "text-gray-800"
-              }`}
+              className={bubbleStyles.messageText}
               style={{
                 textAlign: isRTL ? "right" : "left",
                 writingDirection: isRTL ? "rtl" : "ltr",
@@ -193,9 +208,7 @@ const MessageBubble = ({
             </Text>
 
             <Text
-              className={`text-xs mt-2 ${
-                isMyMessage ? "text-white/70" : "text-gray-500"
-              }`}
+              className={bubbleStyles.timeText}
               style={{
                 textAlign: isRTL ? "left" : "right",
               }}

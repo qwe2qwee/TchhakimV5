@@ -159,7 +159,7 @@ export const GuestPrompt = React.memo(
     // Determine theme colors
     const themeColors = useMemo(() => {
       if (theme) return theme;
-      return colorScheme === "dark" ? darkTheme : lightTheme;
+      return colorScheme === "dark" ? lightTheme : lightTheme;
     }, [theme, colorScheme]);
 
     // Static styles with theme

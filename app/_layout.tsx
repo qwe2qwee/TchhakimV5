@@ -1,7 +1,13 @@
+import "../polyfills";
+
 import LoadingScreen from "@/components/Auth/LoadingScreen";
 import { useAuthActions, useAuthComputed, useAuthData } from "@/hooks/useAuth";
-import { setupLastSeenTracking } from "@/lib/lastSeenTracker";
+import {
+  cleanupLastSeenTracking,
+  setupLastSeenTracking,
+} from "@/lib/lastSeenTracker";
 import { cleanOldCache } from "@/lib/services/audioCache";
+import { ChatService } from "@/lib/services/chat-list-service";
 import { useFonts } from "expo-font";
 import { router, Stack, useSegments } from "expo-router";
 import React, { useEffect } from "react";
@@ -51,6 +57,10 @@ export default function RootLayout() {
   useEffect(() => {
     if (user?.id) {
       setupLastSeenTracking().startTracking(user.id);
+      ChatService.startCacheReconciliation(user.id);
+    } else {
+      ChatService.stopCacheReconciliation();
+      cleanupLastSeenTracking();
     }
   }, [user?.id]);
 

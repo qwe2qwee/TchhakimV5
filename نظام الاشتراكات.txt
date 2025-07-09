@@ -1,0 +1,201 @@
+-- ================================================
+-- نظام الاشتراكات فقط + التحقق من الرفع
+-- ================================================
+
+-- 1. إنشاء ENUMs للاشتراكات
+CREATE TYPE plan_type_enum AS ENUM ('free', 'basic', 'premium');
+CREATE TYPE subscription_status_enum AS ENUM ('active', 'inactive', 'expired', 'cancelled');
+
+-- 2. إنشاء جدول خطط الاشتراك
+CREATE TABLE public.subscription_plans (
+    plan_id UUID NOT NULL DEFAULT extensions.uuid_generate_v4(),
+    plan_type plan_type_enum NOT NULL,
+    plan_name_ar VARCHAR(100) NOT NULL,
+    plan_name_en VARCHAR(100) NOT NULL,
+    price NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    duration_months INTEGER NOT NULL,
+    max_products INTEGER NOT NULL,
+    max_images_per_product INTEGER NOT NULL DEFAULT 5,
+    priority_support BOOLEAN NOT NULL DEFAULT false,
+    featured_products_allowed BOOLEAN NOT NULL DEFAULT false,
+    analytics_access BOOLEAN NOT NULL DEFAULT false,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    
+    CONSTRAINT subscription_plans_pkey PRIMARY KEY (plan_id),
+    CONSTRAINT subscription_plans_plan_type_unique UNIQUE (plan_type)
+);
+
+-- 3. إنشاء جدول الاشتراكات
+CREATE TABLE public.subscriptions (
+    subscription_id UUID NOT NULL DEFAULT extensions.uuid_generate_v4(),
+    user_id UUID NOT NULL,
+    plan_type plan_type_enum NOT NULL,
+    status subscription_status_enum NOT NULL DEFAULT 'active',
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    is_current_active BOOLEAN NOT NULL DEFAULT false, -- ✅ مضاف لحل مشكلة الفهرس
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    
+    CONSTRAINT subscriptions_pkey PRIMARY KEY (subscription_id),
+    CONSTRAINT subscriptions_user_id_fkey FOREIGN KEY (user_id) 
+        REFERENCES users (user_id) ON DELETE CASCADE,
+    CONSTRAINT subscriptions_plan_type_fkey FOREIGN KEY (plan_type) 
+        REFERENCES subscription_plans (plan_type) ON DELETE RESTRICT,
+    CONSTRAINT check_dates_valid CHECK (start_date <= end_date)
+);
+
+-- 4. إدخال خطط الاشتراك
+INSERT INTO subscription_plans (
+    plan_type, plan_name_ar, plan_name_en, price, duration_months, 
+    max_products, max_images_per_product, priority_support, 
+    featured_products_allowed, analytics_access
+) VALUES 
+('free', 'مجاني', 'Free', 0.00, 0, 3, 5, false, false, false),
+('basic', 'أساسي', 'Basic', 29.99, 1, 6, 10, true, false, true),
+('premium', 'مميز', 'Premium', 99.99, 1, 6, 15, true, true, true);
+
+-- 5. دالة التحقق من الحد قبل رفع منتج
+CREATE OR REPLACE FUNCTION check_product_limit()
+RETURNS TRIGGER AS $$
+DECLARE
+    current_product_count INTEGER;
+    max_products INTEGER;
+    user_plan_type plan_type_enum;
+BEGIN
+    SELECT COALESCE(s.plan_type, 'free') INTO user_plan_type
+    FROM users u
+    LEFT JOIN subscriptions s ON u.user_id = s.user_id AND s.is_current_active = true
+    WHERE u.user_id = NEW.user_id;
+    
+    SELECT sp.max_products INTO max_products
+    FROM subscription_plans sp
+    WHERE sp.plan_type = user_plan_type;
+    
+    IF max_products IS NULL THEN
+        max_products := 3;
+    END IF;
+    
+    SELECT COUNT(*) INTO current_product_count
+    FROM products 
+    WHERE user_id = NEW.user_id AND status = 'active';
+    
+    IF current_product_count >= max_products THEN
+        RAISE EXCEPTION 'تم تجاوز الحد المسموح به (% من % منتجات). قم بترقية اشتراكك للحصول على المزيد.', 
+            current_product_count, max_products;
+    END IF;
+    
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- 6. دالة للحصول على الحد الحالي للمستخدم (للاستخدام الأمامي)
+CREATE OR REPLACE FUNCTION get_user_product_limit(p_user_id UUID)
+RETURNS TABLE(
+    current_count INTEGER,
+    max_allowed INTEGER,
+    can_add_more BOOLEAN,
+    remaining_slots INTEGER,
+    plan_type plan_type_enum,
+    plan_name VARCHAR
+) AS $$
+DECLARE
+    user_plan_type plan_type_enum;
+    max_products INTEGER;
+    current_products INTEGER;
+    plan_name_result VARCHAR;
+BEGIN
+    SELECT COALESCE(s.plan_type, 'free'), COALESCE(sp.plan_name_ar, 'مجاني') 
+    INTO user_plan_type, plan_name_result
+    FROM users u
+    LEFT JOIN subscriptions s ON u.user_id = s.user_id AND s.is_current_active = true
+    LEFT JOIN subscription_plans sp ON s.plan_type = sp.plan_type
+    WHERE u.user_id = p_user_id;
+    
+    SELECT sp.max_products INTO max_products
+    FROM subscription_plans sp
+    WHERE sp.plan_type = user_plan_type;
+    
+    IF max_products IS NULL THEN
+        max_products := 3;
+    END IF;
+    
+    SELECT COUNT(*) INTO current_products
+    FROM products 
+    WHERE user_id = p_user_id AND status = 'active';
+    
+    RETURN QUERY SELECT 
+        current_products,
+        max_products,
+        (current_products < max_products),
+        (max_products - current_products),
+        user_plan_type,
+        plan_name_result;
+END;
+$$ LANGUAGE plpgsql;
+
+-- 7. دالة لتحديث updated_at
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- 8. تريجر لتحديث is_current_active تلقائيًا
+CREATE OR REPLACE FUNCTION update_is_current_active()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.is_current_active := (
+        NEW.status = 'active' AND
+        NEW.start_date <= CURRENT_DATE AND
+        NEW.end_date >= CURRENT_DATE
+    );
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trigger_update_is_current_active
+BEFORE INSERT OR UPDATE ON subscriptions
+FOR EACH ROW
+EXECUTE FUNCTION update_is_current_active();
+
+-- 9. Triggers لتحديث updated_at
+CREATE TRIGGER update_subscriptions_updated_at
+    BEFORE UPDATE ON subscriptions
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER update_subscription_plans_updated_at
+    BEFORE UPDATE ON subscription_plans
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();
+
+-- 10. Trigger التحقق من الحد قبل رفع المنتج
+CREATE TRIGGER trigger_check_product_limit
+    BEFORE INSERT ON products
+    FOR EACH ROW
+    EXECUTE FUNCTION check_product_limit();
+
+-- 11. ✅ فهرس فريد باستخدام العمود is_current_active
+CREATE UNIQUE INDEX unique_active_subscription_per_user 
+    ON subscriptions(user_id) 
+    WHERE is_current_active = true;
+
+-- ================================================
+-- أمثلة للاستخدام:
+-- ================================================
+
+-- التحقق من حالة المستخدم قبل الرفع
+-- SELECT * FROM get_user_product_limit('user-uuid-here');
+
+-- إضافة اشتراك للمستخدم
+-- INSERT INTO subscriptions (user_id, plan_type, start_date, end_date) 
+-- VALUES ('user-uuid', 'premium', CURRENT_DATE, CURRENT_DATE + INTERVAL '1 month');
+
+-- رفع منتج (يتم التحقق تلقائيًا)
+-- INSERT INTO products (user_id, title, description, price, condition, main_category_id, location)
+-- VALUES ('user-uuid', 'منتج جديد', 'وصف المنتج', 100.00, 'new', 'category-uuid', 'الرياض');

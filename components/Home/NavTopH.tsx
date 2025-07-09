@@ -1,6 +1,6 @@
 import { NavTopHProps } from "@/types/home";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { memo, useCallback, useMemo } from "react";
 import {
   Dimensions,
   Image,
@@ -14,7 +14,7 @@ import ProductCategories from "./ProductCategories";
 
 const { width: screenWidth } = Dimensions.get("window");
 
-// Dynamic sizing based on screen width
+// استخدم useMemo لتجنب إعادة الحساب في كل render
 const getResponsiveSizes = () => {
   const isSmallDevice = screenWidth < 350;
   const isMediumDevice = screenWidth < 400;
@@ -29,111 +29,118 @@ const getResponsiveSizes = () => {
   };
 };
 
-const NavTopH: React.FC<NavTopHProps> = ({
-  title,
-  containerStyle = {},
-  logo = false,
-  toggleSidebar,
-}) => {
-  const router = useRouter();
-  const sizes = getResponsiveSizes();
+const NavTopH: React.FC<NavTopHProps> = memo(
+  ({ title, containerStyle = {}, logo = false, toggleSidebar }) => {
+    const router = useRouter();
 
-  const handleSearchPress = () => {
-    router.push(`/screens/search`);
-  };
+    // استخدم useMemo لتجنب إعادة حساب الأحجام في كل render
+    const sizes = useMemo(() => getResponsiveSizes(), []);
 
-  return (
-    <View style={[styles.container, containerStyle]}>
-      {/* Navigation Header */}
-      <View style={[styles.header, { padding: sizes.headerPadding }]}>
-        <View
-          style={[
-            styles.navBar,
-            { paddingHorizontal: sizes.horizontalPadding },
-          ]}
-        >
-          {/* Logo Section */}
-          {logo && (
-            <View style={styles.logoContainer}>
-              <Image
-                source={icons.logo}
-                style={[
-                  styles.logo,
-                  {
-                    width: sizes.logoSize,
-                    height: sizes.logoSize,
-                  },
-                ]}
-                resizeMode="contain"
-              />
+    // استخدم useCallback لتجنب إعادة إنشاء الدالة في كل render
+    const handleSearchPress = useCallback(() => {
+      router.push(`/screens/search`);
+    }, [router]);
+
+    // استخدم useMemo لتجنب إعادة إنشاء الـ styles في كل render
+    const dynamicStyles = useMemo(
+      () => ({
+        header: {
+          ...styles.header,
+          padding: sizes.headerPadding,
+        },
+        navBar: {
+          ...styles.navBar,
+          paddingHorizontal: sizes.horizontalPadding,
+        },
+        logo: {
+          ...styles.logo,
+          width: sizes.logoSize,
+          height: sizes.logoSize,
+        },
+        actionButtons: {
+          ...styles.actionButtons,
+          gap: sizes.buttonGap,
+        },
+        actionButton: {
+          ...styles.actionButton,
+          width: sizes.actionButtonSize,
+          height: sizes.actionButtonSize,
+          borderRadius: sizes.actionButtonSize / 2,
+        },
+        searchButton: {
+          ...styles.actionButton,
+          ...styles.searchButton,
+          width: sizes.actionButtonSize,
+          height: sizes.actionButtonSize,
+          borderRadius: sizes.actionButtonSize / 2,
+        },
+        actionIcon: {
+          ...styles.actionIcon,
+          width: sizes.actionIconSize,
+          height: sizes.actionIconSize,
+        },
+      }),
+      [sizes]
+    );
+
+    return (
+      <View style={[styles.container, containerStyle]}>
+        {/* Navigation Header */}
+        <View style={dynamicStyles.header}>
+          <View style={dynamicStyles.navBar}>
+            {/* Logo Section */}
+            {logo && (
+              <View style={styles.logoContainer}>
+                <Image
+                  source={icons.logo}
+                  style={dynamicStyles.logo}
+                  resizeMode="contain"
+                />
+              </View>
+            )}
+
+            {/* Action Buttons */}
+            <View style={dynamicStyles.actionButtons}>
+              <TouchableOpacity
+                style={dynamicStyles.actionButton}
+                onPress={toggleSidebar}
+                activeOpacity={0.7}
+              >
+                <Image
+                  source={icons.billH}
+                  style={dynamicStyles.actionIcon}
+                  tintColor="#333333"
+                  resizeMode="contain"
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={dynamicStyles.searchButton}
+                onPress={handleSearchPress}
+                activeOpacity={0.7}
+              >
+                <Image
+                  source={icons.searchH}
+                  style={dynamicStyles.actionIcon}
+                  tintColor="#333333"
+                  resizeMode="contain"
+                />
+              </TouchableOpacity>
             </View>
-          )}
-
-          {/* Action Buttons */}
-          <View style={[styles.actionButtons, { gap: sizes.buttonGap }]}>
-            <TouchableOpacity
-              style={[
-                styles.actionButton,
-                {
-                  width: sizes.actionButtonSize,
-                  height: sizes.actionButtonSize,
-                  borderRadius: sizes.actionButtonSize / 2,
-                },
-              ]}
-              onPress={toggleSidebar}
-              activeOpacity={0.7}
-            >
-              <Image
-                source={icons.billH}
-                style={[
-                  styles.actionIcon,
-                  {
-                    width: sizes.actionIconSize,
-                    height: sizes.actionIconSize,
-                  },
-                ]}
-                tintColor="#333333"
-                resizeMode="contain"
-              />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.actionButton,
-                styles.searchButton,
-                {
-                  width: sizes.actionButtonSize,
-                  height: sizes.actionButtonSize,
-                  borderRadius: sizes.actionButtonSize / 2,
-                },
-              ]}
-              onPress={handleSearchPress}
-              activeOpacity={0.7}
-            >
-              <Image
-                source={icons.searchH}
-                style={[
-                  styles.actionIcon,
-                  {
-                    width: sizes.actionIconSize,
-                    height: sizes.actionIconSize,
-                  },
-                ]}
-                tintColor="#333333"
-                resizeMode="contain"
-              />
-            </TouchableOpacity>
           </View>
         </View>
-      </View>
 
-      {/* Categories Section */}
-      <View style={styles.categoriesSection}>
-        <ProductCategories />
+        {/* Categories Section */}
+        <View style={styles.categoriesSection}>
+          <ProductCategories />
+        </View>
       </View>
-    </View>
-  );
-};
+    );
+  }
+);
+
+// إعطاء اسم للمكون المُحسن (مفيد للـ debugging)
+NavTopH.displayName = "NavTopH";
 
 const styles = StyleSheet.create({
   container: {
@@ -143,25 +150,22 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
     borderBottomColor: "#F5F5F5",
-    // padding will be set dynamically
   },
   navBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    // paddingHorizontal will be set dynamically
   },
   logoContainer: {
     flex: 1,
     justifyContent: "center",
   },
   logo: {
-    // width, height will be set dynamically
+    // الأبعاد ستكون في dynamicStyles
   },
   actionButtons: {
     flexDirection: "row",
     alignItems: "center",
-    // gap will be set dynamically
   },
   actionButton: {
     backgroundColor: "#F8F9FA",
@@ -169,7 +173,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#E9ECEF",
-    // width, height, borderRadius will be set dynamically
     ...Platform.select({
       ios: {
         shadowColor: "#000",
@@ -190,7 +193,7 @@ const styles = StyleSheet.create({
     borderColor: "#FF6E4E",
   },
   actionIcon: {
-    // width, height will be set dynamically
+    // الأبعاد ستكون في dynamicStyles
   },
   categoriesSection: {
     paddingVertical: 8,

@@ -23,6 +23,7 @@ const SafeAreaScrollView: React.FC<SafeAreaScrollViewProps> = ({
 }) => {
   return (
     <SafeAreaView
+      edges={["top", "left", "right"]}
       style={[styles.safeArea, safeAreaProps.style]}
       {...safeAreaProps}
     >
@@ -49,8 +50,6 @@ export default SafeAreaScrollView;
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    width: "100%",
-    height: "100%",
     backgroundColor: "#fff",
   },
   scrollView: {

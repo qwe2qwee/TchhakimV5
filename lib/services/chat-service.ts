@@ -1,20 +1,12 @@
 import { MessageType } from "@/constants";
-import { LocalMessage, RealtimeMessagePayload } from "@/types/chat-types";
-import {
-  ChatBatchUpdate,
-  ChatStartResult,
-  ChatSummary,
-} from "@/types/ChatList";
+import { LocalMessage } from "@/types/chat-types";
+import { updateLastMessageInStore } from "@/utils/updateLastMessageInStore";
 import NetInfo from "@react-native-community/netinfo";
 import uuid from "react-native-uuid";
-
-import { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "../supabase";
 import { OptimizedChatsStorage } from "./chat-storage";
-import { OptimizedChatStorage } from "./ChatListStorage";
 
 // Add concurrent operation locks to prevent race conditions
-const activeChannels = new Map<string, RealtimeChannel>();
 const operationLocks = new Map<string, Promise<any>>();
 const SYNC_CONCURRENCY_LIMIT = 5;
 const CLIENT_ID_BATCH_SIZE = 100;
@@ -29,12 +21,27 @@ export type MessageStatus =
 // Pagination constants
 const DEFAULT_PAGE_SIZE = 20;
 
+async function retryWithBackoff<T>(
+  fn: () => Promise<T>,
+  retries = 3,
+  delay = 500
+): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    if (retries === 0) throw error;
+    await new Promise((res) => setTimeout(res, delay));
+    return retryWithBackoff(fn, retries - 1, delay * 2);
+  }
+}
+
 export class ChatService {
   // =========================================
   // Chat Functions (Individual Chat Operations)
   // =========================================
 
   // مزامنة رسائل الـ "pending" و "failed" بشكل فعال
+
   static async syncOfflineMessages() {
     try {
       const netState = await NetInfo.fetch();
@@ -119,44 +126,50 @@ export class ChatService {
     message: LocalMessage,
     existingClientIds: Set<string>
   ) {
+    if (existingClientIds.has(message.client_id!)) {
+      await OptimizedChatsStorage.editMessage(chatId, message.message_id, {
+        status: "sent",
+      });
+      return;
+    }
+
     try {
-      if (existingClientIds.has(message.client_id!)) {
+      await retryWithBackoff(async () => {
+        const { data, error } = await supabase
+          .from("messages")
+          .insert({
+            chat_id: message.chat_id,
+            sender_id: message.sender_id,
+            content: message.content,
+            message_type: message.message_type,
+            is_read: false,
+            sent_at: message.sent_at,
+            media_url: message.media_url,
+            is_deleted: false,
+            is_edited: false,
+            client_id: message.client_id,
+          })
+          .select()
+          .single();
+
+        if (error) {
+          if (error.code === "23505") {
+            await OptimizedChatsStorage.editMessage(
+              chatId,
+              message.message_id,
+              {
+                status: "sent",
+              }
+            );
+            return;
+          }
+          throw error;
+        }
+
         await OptimizedChatsStorage.editMessage(chatId, message.message_id, {
+          ...data,
           status: "sent",
         });
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from("messages")
-        .insert({
-          chat_id: message.chat_id,
-          sender_id: message.sender_id,
-          content: message.content,
-          message_type: message.message_type,
-          is_read: false,
-          sent_at: message.sent_at,
-          media_url: message.media_url,
-          is_deleted: false,
-          is_edited: false,
-          client_id: message.client_id,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        if (error.code === "23505") {
-          await OptimizedChatsStorage.editMessage(chatId, message.message_id, {
-            status: "sent",
-          });
-          return;
-        }
-        throw error;
-      }
-
-      await OptimizedChatsStorage.editMessage(chatId, message.message_id, {
-        ...data,
-        status: "sent",
       });
     } catch (err) {
       console.error("Message sync failed:", message.message_id, err);
@@ -194,7 +207,9 @@ export class ChatService {
     localUri?: string | null, // ✅ الجديد هنا
     audio_duration?: number // ✅ أضف هذا
   ): Promise<LocalMessage> {
-    const localId = client_id || `local-${uuid.v4()}`;
+    const newId = uuid.v4() as string;
+
+    const localId = client_id || `local-${newId}`;
     const lockKey = `send-${localId}`;
 
     if (operationLocks.has(lockKey)) {
@@ -229,9 +244,16 @@ export class ChatService {
     localUri: string | null,
     localId: string,
     media_url: string | null,
-    audio_duration?: number // ✅ أضف هذا
+    audio_duration?: number
   ): Promise<LocalMessage> {
     const sent_at = new Date().toISOString();
+
+    // ✅ استدعاء الدالة لإعادة المحادثة قبل إرسال الرسالة
+    await supabase.rpc("restore_deleted_chat", {
+      chat_uuid: chat_id,
+      sender_uuid: sender_id,
+    });
+
     const pendingMessage: LocalMessage = {
       message_id: localId,
       client_id: localId,
@@ -252,62 +274,90 @@ export class ChatService {
           : "",
 
       is_deleted: false,
+      created_at: sent_at,
       is_edited: false,
       status: "pending",
       timestamp: sent_at,
-      audio_duration: audio_duration, // ✅ أضف هذه
+      audio_duration: audio_duration,
     };
 
     await OptimizedChatsStorage.addMessage(chat_id, pendingMessage);
 
+    updateLastMessageInStore(
+      chat_id,
+      pendingMessage.content,
+      pendingMessage.sent_at
+    );
+
     try {
-      const netState = await NetInfo.fetch();
-      if (!netState.isConnected) throw new Error("offline");
+      await retryWithBackoff(async () => {
+        const netState = await NetInfo.fetch();
+        if (!netState.isConnected) throw new Error("offline");
 
-      const { data, error } = await supabase
-        .from("messages")
-        .insert({
-          chat_id,
-          sender_id,
-          content,
-          message_type,
-          is_read: false,
-          sent_at,
-          media_url:
-            message_type === "audio"
-              ? JSON.stringify({
-                  audio_uri: localUri,
-                  audio_url: media_url,
-                  audio_duration,
-                })
-              : "",
-          is_deleted: false,
-          is_edited: false,
-          client_id: localId,
-        })
-        .select()
-        .single();
+        const { data, error } = await supabase
+          .from("messages")
+          .insert({
+            chat_id,
+            sender_id,
+            content,
+            message_type,
+            is_read: false,
+            sent_at,
+            media_url:
+              message_type === "audio"
+                ? JSON.stringify({
+                    audio_uri: localUri,
+                    audio_url: media_url,
+                    audio_duration,
+                  })
+                : "",
+            is_deleted: false,
+            is_edited: false,
+            client_id: localId,
+          })
+          .select()
+          .single();
 
-      if (error) {
-        if (error.code === "23505") {
-          return this.handleDuplicateMessage(chat_id, localId, pendingMessage);
+        if (error) {
+          if (error.code === "23505") {
+            return this.handleDuplicateMessage(
+              chat_id,
+              localId,
+              pendingMessage
+            );
+          }
+          throw error;
         }
-        throw error;
-      }
 
-      const sentMessage: LocalMessage = {
-        ...pendingMessage,
-        ...data,
-        status: "sent",
-      };
-      await OptimizedChatsStorage.editMessage(chat_id, localId, sentMessage);
-      return sentMessage;
+        const sentMessage: LocalMessage = {
+          ...pendingMessage,
+          ...data,
+          status: "sent",
+        };
+        await OptimizedChatsStorage.editMessage(chat_id, localId, sentMessage);
+        // ✅ تحديث ملخص المحادثة بالقيم النهائية
+        updateLastMessageInStore(
+          chat_id,
+          pendingMessage.content,
+          pendingMessage.sent_at
+        );
+
+        return sentMessage;
+      });
     } catch (err) {
       await OptimizedChatsStorage.editMessage(chat_id, localId, {
         status: "failed",
       });
+      updateLastMessageInStore(
+        chat_id,
+        pendingMessage.content,
+        pendingMessage.sent_at
+      );
+
       return { ...pendingMessage, status: "failed" };
     }
+
+    return pendingMessage; // fallback return
   }
 
   private static async handleDuplicateMessage(
@@ -356,11 +406,36 @@ export class ChatService {
       this.loadMessagesFromServer(chat_id),
     ]);
 
-    if (serverMessages.length > 0) {
-      await OptimizedChatsStorage.saveMessagesWithLock(chat_id, serverMessages);
-      return serverMessages;
+    if (serverMessages.length === 0) {
+      return localMessages;
     }
-    return localMessages;
+
+    // نحفظ الرسائل من السيرفر في Set للتأكد من عدم التكرار
+    const serverMessageIds = new Set(serverMessages.map((m) => m.message_id));
+    const serverClientIds = new Set(
+      serverMessages.map((m) => m.client_id).filter(Boolean)
+    );
+
+    // نحتفظ برسائل محلية التي مازالت pending أو failed والتي ليست مكررة
+    const pendingLocalMessages = localMessages.filter(
+      (msg) =>
+        (msg.status === "pending" || msg.status === "failed") &&
+        !serverMessageIds.has(msg.message_id) &&
+        (!msg.client_id || !serverClientIds.has(msg.client_id))
+    );
+
+    // دمج القائمتين (الرسائل من السيرفر + الرسائل المحلية المعلقة)
+    const mergedMessages = [...serverMessages, ...pendingLocalMessages];
+
+    // حفظ المدمج في الكاش
+    await OptimizedChatsStorage.saveMessagesWithLock(chat_id, mergedMessages);
+
+    // إرجاع القائمة المدمجة مرتبة زمنياً (إذا تحتاج)
+    mergedMessages.sort(
+      (a, b) => new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime()
+    );
+
+    return mergedMessages;
   }
 
   // تحديث حالة الرسالة
@@ -384,349 +459,6 @@ export class ChatService {
     } catch {
       return false;
     }
-  }
-
-  // =========================================
-  // ChatList Functions (Optimized Implementation)
-  // =========================================
-
-  static async restoreChatForUser(
-    chat_id: string,
-    user_id: string
-  ): Promise<void> {
-    try {
-      console.log("♻️ Restoring chat:", chat_id, "for user:", user_id);
-
-      // Direct update without fetching chat first
-      const { error: updateError } = await supabase.rpc(
-        "restore_chat_for_user",
-        {
-          chat_id_param: chat_id,
-          user_id_param: user_id,
-        }
-      );
-
-      if (updateError) {
-        console.error("❌ Failed to restore chat:", updateError);
-        return;
-      }
-
-      console.log("✅ Chat restored for user");
-    } catch (err) {
-      console.error("❌ Unexpected error in restoreChatForUser:", err);
-    }
-  }
-  private static async applyServerUpdatesToCache(serverChats: ChatSummary[]) {
-    const updates: ChatBatchUpdate = {
-      upsert: [],
-      remove: [],
-    };
-
-    const cachedChats = await OptimizedChatStorage.getAll();
-    const cachedIds = new Set(cachedChats.map((c) => c.chat_id));
-
-    // Find removed chats
-    for (const cachedId of cachedIds) {
-      if (!serverChats.some((c) => c.chat_id === cachedId)) {
-        updates.remove!.push(cachedId);
-      }
-    }
-
-    // Find updated/new chats
-    for (const serverChat of serverChats) {
-      const cachedChat = cachedChats.find(
-        (c) => c.chat_id === serverChat.chat_id
-      );
-
-      if (
-        !cachedChat ||
-        (serverChat.last_message_time ?? "") >
-          (cachedChat.last_message_time ?? "") ||
-        serverChat.unread_count !== cachedChat.unread_count
-      ) {
-        updates.upsert!.push(serverChat);
-      }
-    }
-
-    if (updates.upsert?.length || updates.remove?.length) {
-      await OptimizedChatStorage.batchUpdate(updates);
-    }
-  }
-
-  static async fetchUnreadCounts(
-    user_id: string
-  ): Promise<Record<string, number>> {
-    try {
-      const { data, error } = await supabase.rpc("get_unread_counts", {
-        user_id_param: user_id,
-      });
-
-      if (error) throw error;
-
-      const unreadMap: Record<string, number> = {};
-      const updates: ChatBatchUpdate = { upsert: [] };
-
-      if (Array.isArray(data)) {
-        for (const item of data) {
-          if (item?.chat_id && typeof item.unread_count === "number") {
-            unreadMap[item.chat_id] = item.unread_count;
-
-            updates.upsert!.push({
-              chat_id: item.chat_id,
-              unread_count: item.unread_count,
-            } as ChatSummary);
-          }
-        }
-      }
-
-      // Batch update cache
-      if (updates.upsert?.length) {
-        await OptimizedChatStorage.batchUpdate(updates);
-      }
-
-      return unreadMap;
-    } catch (error) {
-      console.error("Failed to fetch unread counts:", error);
-      return {};
-    }
-  }
-
-  static async fetchChatsFromServer(
-    user_id: string,
-    page = 1,
-    pageSize = DEFAULT_PAGE_SIZE
-  ): Promise<{ chats: ChatSummary[]; hasMore: boolean; total: number }> {
-    const offset = (page - 1) * pageSize;
-
-    const { data, error } = await supabase.rpc("get_user_chats_paginated", {
-      user_id_param: user_id,
-      limit_param: pageSize,
-      offset_param: offset,
-    });
-
-    if (error) {
-      console.error("Failed to fetch chats from server:", error);
-      return { chats: [], hasMore: false, total: 0 };
-    }
-
-    const result = typeof data === "string" ? JSON.parse(data) : data;
-
-    const chats: ChatSummary[] = result.chats || [];
-    const total: number = result.total || 0;
-    const hasMore = offset + chats.length < total;
-
-    return { chats, hasMore, total };
-  }
-
-  static async getChats(
-    user_id: string,
-    page = 1,
-    pageSize = DEFAULT_PAGE_SIZE,
-    forceRefresh = false
-  ): Promise<{ chats: ChatSummary[]; hasMore: boolean; total: number }> {
-    // Return cached version if available and not forcing refresh
-    if (!forceRefresh && page === 1) {
-      const cachedChats = await OptimizedChatStorage.getAll();
-      if (cachedChats.length > 0) {
-        return {
-          chats: cachedChats,
-          hasMore: true, // Conservative estimate
-          total: cachedChats.length,
-        };
-      }
-    }
-
-    // Fetch from server
-    const { chats, hasMore, total } = await this.fetchChatsFromServer(
-      user_id,
-      page,
-      pageSize
-    );
-
-    // Smart cache update for first page
-    if (page === 1) {
-      await this.applyServerUpdatesToCache(chats);
-    }
-    // For subsequent pages, just append to existing cache
-    else {
-      const updates: ChatBatchUpdate = { upsert: chats };
-      await OptimizedChatStorage.batchUpdate(updates);
-    }
-
-    return { chats, hasMore, total };
-  }
-
-  // تحديث محادثة معينة في التخزين المحلي
-
-  // هل أقدر أحدث أجزاء معينة من chat ولا لازم أرسل الكائن كامل؟
-  // نعم، يمكنك تحديث أجزاء معينة من كائن المحادثة في التخزين المحلي دون الحاجة لإرسال الكائن كاملًا.
-  //نعم، تقدر تحدث أجزاء فقط من ChatSummary — ما يحتاج ترسل كل القيم، لأن upsert عندك ذكي ويستخدم الدمج (merge).
-
-  static async updateChat(chat: ChatSummary) {
-    await OptimizedChatStorage.upsert(chat);
-  }
-
-  static async deleteChatForUser(
-    chat_id: string,
-    user_id: string
-  ): Promise<void> {
-    try {
-      console.log("🗑️ Deleting chat:", chat_id, "for user:", user_id);
-
-      // 1. Fetch chat info
-      const { data: chat, error } = await supabase
-        .from("chats")
-        .select("buyer_id, seller_id")
-        .eq("chat_id", chat_id)
-        .single();
-
-      if (error || !chat) {
-        console.error("❌ Failed to fetch chat:", error || "Chat not found");
-        return;
-      }
-
-      const updates: Record<string, boolean> = {};
-
-      if (chat.buyer_id === user_id) {
-        updates.deleted_for_buyer = true;
-      }
-      if (chat.seller_id === user_id) {
-        updates.deleted_for_seller = true;
-      }
-
-      if (Object.keys(updates).length === 0) {
-        console.warn("⚠️ User is not participant in chat:", chat_id);
-        return;
-      }
-
-      // 2. Apply update to Supabase
-      const { error: updateError } = await supabase
-        .from("chats")
-        .update(updates)
-        .eq("chat_id", chat_id);
-
-      if (updateError) {
-        console.error("❌ Failed to update chat deletion flags:", updateError);
-        return;
-      }
-
-      console.log("✅ Chat marked as deleted in Supabase");
-
-      // 3. Remove from local cache
-      await OptimizedChatStorage.remove(chat_id);
-      console.log("🧹 Chat removed from local cache");
-    } catch (err) {
-      console.error("❌ Unexpected error in deleteChatForUser:", err);
-    }
-  }
-
-  static async clearChats() {
-    await OptimizedChatStorage.clear();
-  }
-
-  static async startChat(
-    productId: string,
-    currentUserId: string,
-    otherUserId: string,
-    otherUserInfo?: { name?: string; image?: string }
-  ): Promise<ChatStartResult> {
-    try {
-      const { data, error } = await supabase.rpc("get_or_create_chat", {
-        buyer_id_param: currentUserId,
-        seller_id_param: otherUserId,
-        product_id_param: productId,
-      });
-
-      if (error) {
-        if (error.message?.includes("yourself")) {
-          return { success: false, error: "لا يمكنك مراسلة نفسك." };
-        }
-        console.log("❌ Failed to start chat:", error);
-
-        return { success: false, error: "فشل بدء المحادثة." };
-      }
-
-      const result = typeof data === "string" ? JSON.parse(data) : data;
-      const now = new Date().toISOString();
-
-      const chatSummary: ChatSummary = {
-        chat_id: result.chat_id,
-        product_id: productId,
-        buyer_id: result.buyer_id,
-        seller_id: result.seller_id,
-        unread_count: 0,
-        created_at: result.created_at ?? now,
-        last_message: "",
-        last_message_time: result.last_message_time ?? now,
-        other_full_name: otherUserInfo?.name ?? "",
-        other_profile_image: otherUserInfo?.image ?? "",
-        other_last_seen: "", // Initialize as empty
-      };
-
-      await OptimizedChatStorage.upsert(chatSummary);
-
-      return { success: true, chatId: result.chat_id };
-    } catch (err) {
-      console.error("startChat failed:", err);
-      return { success: false, error: "حدث خطأ أثناء بدء المحادثة." };
-    }
-  }
-
-  // Optional: Periodic cache reconciliation
-  static startCacheReconciliation(user_id: string, intervalMinutes = 5) {
-    setInterval(async () => {
-      try {
-        const { chats } = await this.fetchChatsFromServer(user_id, 1, 100);
-        await this.applyServerUpdatesToCache(chats);
-      } catch (error) {
-        console.error("Cache reconciliation failed:", error);
-      }
-    }, intervalMinutes * 60 * 1000);
-  }
-
-  static subscribeToUserChatsRealtime(
-    chatIds: string[],
-    userId: string,
-    onNewMessage: (msg: RealtimeMessagePayload & { sender_id: string }) => void
-  ) {
-    if (!chatIds.length) return { unsubscribe: () => {} };
-
-    const key = `user-chats-${userId}`;
-    const existingChannel = activeChannels.get(key);
-    if (existingChannel) {
-      supabase.removeChannel(existingChannel);
-      activeChannels.delete(key);
-    }
-
-    const channel = supabase
-      .channel(key)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `chat_id=in.(${chatIds.map((id) => `'${id}'`).join(",")})`, // Ensure IDs are quoted
-        },
-        async (payload) => {
-          const msg = payload.new as RealtimeMessagePayload & {
-            sender_id: string;
-          };
-          if (msg.sender_id !== userId) {
-            onNewMessage(msg);
-          }
-        }
-      )
-      .subscribe();
-
-    activeChannels.set(key, channel);
-
-    return {
-      unsubscribe: () => {
-        supabase.removeChannel(channel);
-        activeChannels.delete(key);
-      },
-    };
   }
 
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

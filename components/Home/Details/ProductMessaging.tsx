@@ -1,3 +1,4 @@
+import { translationProductMessaging } from "@/constants/langs/ProductsLang";
 import { useAuth } from "@/hooks/useAuth";
 import { MessageService } from "@/lib/supabaseMessages";
 import { useChatStore } from "@/stores/useChatStore";
@@ -17,18 +18,27 @@ export default function ProductMessaging() {
   const isGuest = !user || user.isGuest;
   const processedMessages = useRef(new Set<string>());
   const isMountedRef = useRef(true);
+  const messageIdsRef = useRef(new Set<string>());
+  const isSendingRef = useRef(false);
+
+  useEffect(() => {
+    processedMessages.current.clear();
+  }, [currentProduct?.id, user?.id]);
 
   // Load thread when component mounts
   useEffect(() => {
-    if (!currentProduct?.product_id || !user?.id || isGuest) return;
+    if (!currentProduct?.id || !user?.id || isGuest) return;
 
     let subscription: any = null;
+    isMountedRef.current = true;
+
+    messageIdsRef.current.clear();
 
     const initThread = async () => {
       setLoading(true);
       try {
         const threadData = await MessageService.getThreadByProductId(
-          currentProduct.product_id
+          currentProduct.id
         );
 
         if (threadData) {
@@ -37,31 +47,30 @@ export default function ProductMessaging() {
           const fullThread = await MessageService.getThreadWithMessages(
             threadData.thread_id
           );
-
           if (fullThread?.messages) {
             setMessages(fullThread.messages);
+            fullThread.messages.forEach((m) =>
+              messageIdsRef.current.add(m.message_id)
+            );
           }
 
           subscription = MessageService.subscribeToThreadMessages(
             threadData.thread_id,
             (newMsg) => {
               if (!isMountedRef.current) return;
+              if (messageIdsRef.current.has(newMsg.message_id)) return;
 
-              setMessages((prev) => {
-                const exists = prev.some(
-                  (msg) => msg.message_id === newMsg.message_id
-                );
-                return exists ? prev : [...prev, newMsg];
-              });
+              messageIdsRef.current.add(newMsg.message_id);
+              setMessages((prev) => [...prev, newMsg]);
             }
           );
+        } else {
+          console.log("No thread found for this product");
         }
       } catch (err) {
         console.error("Failed to init thread", err);
       } finally {
-        if (isMountedRef.current) {
-          setLoading(false);
-        }
+        if (isMountedRef.current) setLoading(false);
       }
     };
 
@@ -69,21 +78,24 @@ export default function ProductMessaging() {
 
     return () => {
       isMountedRef.current = false;
-      subscription?.unsubscribe();
+      if (subscription && typeof subscription.unsubscribe === "function") {
+        subscription.unsubscribe();
+      }
     };
-  }, [currentProduct?.product_id, user?.id, isGuest]);
+  }, [currentProduct?.id, user?.id, isGuest]);
 
-  const isProductOwner = user?.id === currentProduct?.user_id;
+  const isProductOwner =
+    !!user && !!currentProduct?.owner && user.id === currentProduct.owner.id;
 
-  // Create sendMessage handler
   const sendMessageHandler = useCallback(async () => {
-    if (!user?.id || !thread) return;
+    if (!user?.id || !thread || isSendingRef.current) return;
 
     const { newMessage } = useChatStore.getState();
     const msgText = newMessage.trim();
     if (!msgText) return;
 
     setNewMessage("");
+    isSendingRef.current = true;
 
     try {
       const sent = await MessageService.sendMessage(
@@ -98,6 +110,8 @@ export default function ProductMessaging() {
     } catch (err) {
       console.error("Failed to send", err);
       setNewMessage(msgText);
+    } finally {
+      isSendingRef.current = false;
     }
   }, [thread, user]);
 
@@ -115,6 +129,7 @@ export default function ProductMessaging() {
       const success = await MessageService.deleteMessage(id, user!.id);
       if (success) {
         setMessages((prev) => prev.filter((m) => m.message_id !== id));
+        messageIdsRef.current.delete(id); // <== حذف من الـ ref
       }
     } catch (err) {
       console.error("Delete failed", err);
@@ -147,12 +162,12 @@ export default function ProductMessaging() {
       <View className="mt-6 mx-4 h-96 bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
         <View className="p-4 border-b border-gray-100 bg-gray-50">
           <Text className="text-lg font-semibold text-gray-800">
-            {language === "ar" ? "محادثة حول المنتج" : "Product Conversation"}
+            {translationProductMessaging.title[language]}
           </Text>
         </View>
         <View className="flex-1 justify-center items-center">
           <Text className="text-gray-500">
-            {language === "ar" ? "جارٍ التحميل..." : "Loading..."}
+            {translationProductMessaging.loading[language]}
           </Text>
         </View>
       </View>
@@ -163,23 +178,24 @@ export default function ProductMessaging() {
     <View className="mt-6 mx-4 flex bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
       <View className="p-4 border-b border-gray-100 bg-gray-50">
         <Text className="text-lg font-semibold text-gray-800">
-          {language === "ar" ? "محادثة حول المنتج" : "Product Conversation"}
+          {translationProductMessaging.title[language]}
         </Text>
       </View>
       <ChatView
         messages={messages}
         userId={user?.id || ""}
-        productOwnerId={currentProduct?.user_id || ""}
+        productOwnerId={
+          isProductOwner ? user.id : currentProduct?.owner?.id ?? ""
+        }
         updateMessage={updateMessage}
         deleteMessage={deleteMessage}
         language={language}
       />
+
       {isGuest && (
         <View className="p-4 bg-gray-100 mt-4 rounded-lg mx-4">
           <Text className="text-center text-gray-600">
-            {language === "ar"
-              ? "قم بتسجيل الدخول  للمشاركة في المحادثة حول هذا المنتج"
-              : "Log in to participate in the conversation about this product"}
+            {translationProductMessaging.guestMessage[language]}
           </Text>
         </View>
       )}

@@ -1,7 +1,8 @@
 import { useChatStore } from "@/stores/useChatStore";
 import { Ionicons } from "@expo/vector-icons";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Dimensions,
   Keyboard,
   Platform,
@@ -19,6 +20,7 @@ export default function ChatInput({ language }: ChatInputProps) {
   const { newMessage, setNewMessage, sendMessage, scrollToBottom } =
     useChatStore();
   const insets = useSafeAreaInsets();
+  const [sending, setSending] = useState(false);
 
   const inputRef = useRef<TextInput>(null);
   const [inputHeight, setInputHeight] = useState(40);
@@ -48,27 +50,33 @@ export default function ChatInput({ language }: ChatInputProps) {
   }, []);
 
   const handleSend = async () => {
-    if (disabled) return;
+    if (disabled || sending) return;
 
+    setSending(true);
     Keyboard.dismiss();
 
     try {
       await sendMessage();
       scrollToBottom();
-      setInputHeight(minInputHeight); // Reset input height after sending
-    } catch (error) {
-      console.error("Failed to send message:", error);
+      setInputHeight(minInputHeight);
+    } catch (e) {
+      Alert.alert("Error", "Couldn't send the message.");
+    } finally {
+      setSending(false);
     }
   };
 
-  const handleContentSizeChange = (event: any) => {
-    const { height } = event.nativeEvent.contentSize;
-    const newHeight = Math.max(
-      minInputHeight,
-      Math.min(maxInputHeight, height)
-    );
-    setInputHeight(newHeight);
-  };
+  const handleContentSizeChange = useCallback(
+    (event: any) => {
+      const { height } = event.nativeEvent.contentSize;
+      const newHeight = Math.max(
+        minInputHeight,
+        Math.min(maxInputHeight, height)
+      );
+      setInputHeight((prev) => (prev !== newHeight ? newHeight : prev));
+    },
+    [minInputHeight, maxInputHeight]
+  );
 
   // Auto-focus input when component mounts
   useEffect(() => {
@@ -86,10 +94,7 @@ export default function ChatInput({ language }: ChatInputProps) {
         alignItems: "flex-end",
         paddingHorizontal: containerPadding,
         paddingTop: containerPadding,
-        paddingBottom:
-          Platform.OS === "ios"
-            ? Math.max(insets?.bottom || 0, containerPadding)
-            : containerPadding,
+
         borderTopWidth: 1,
         borderTopColor: "#E5E7EB",
         backgroundColor: "#FFFFFF",

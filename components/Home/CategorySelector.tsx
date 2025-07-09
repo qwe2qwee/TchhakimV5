@@ -1,17 +1,8 @@
 // components/CategorySelector.tsx
 import { styles } from "@/constants/styles/categoriesStyles";
-import { CategoryLevel, language } from "@/types/category";
+import { CategorySelectorProps } from "@/types/category";
 import React from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
-
-interface CategorySelectorProps {
-  level: CategoryLevel;
-  selectedValue: string | null;
-  categoryData: { value: string; label: Record<string, string> }[];
-  onCategoryChange: (level: CategoryLevel, value: string | null) => void;
-  language?: language;
-  t: any;
-}
 
 const CategorySelector: React.FC<CategorySelectorProps> = ({
   level,

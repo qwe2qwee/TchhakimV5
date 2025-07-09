@@ -4,162 +4,157 @@ import * as FileSystem from "expo-file-system";
 const CHAT_CACHE_FILE = FileSystem.documentDirectory + "chat_list_simple.json";
 
 export class OptimizedChatStorage {
-  private static inMemoryCache: ChatSummary[] | null = null;
-  private static writeQueue: Promise<void> = Promise.resolve();
-  private static isSaving = false;
+  private static inMemoryMap: Map<string, ChatSummary> | null = null;
+  private static isLocked = false;
 
-  // Initialize in-memory cache
+  // 📦 التهيئة
   private static async initialize() {
-    if (this.inMemoryCache) return;
+    if (this.inMemoryMap) return;
 
     try {
       const exists = await FileSystem.getInfoAsync(CHAT_CACHE_FILE);
       if (!exists.exists) {
-        this.inMemoryCache = [];
+        this.inMemoryMap = new Map();
         await FileSystem.writeAsStringAsync(CHAT_CACHE_FILE, "[]");
         return;
       }
 
       const content = await FileSystem.readAsStringAsync(CHAT_CACHE_FILE);
-      this.inMemoryCache = JSON.parse(content) as ChatSummary[];
+      const parsed: ChatSummary[] = JSON.parse(content);
+      this.inMemoryMap = new Map(parsed.map((chat) => [chat.chat_id, chat]));
     } catch (error) {
       console.error("📦 Cache init failed:", error);
-      this.inMemoryCache = [];
+      this.inMemoryMap = new Map();
     }
   }
 
-  // Debounced file write
+  // 💾 الحفظ إلى التخزين
   private static async persist() {
-    if (!this.inMemoryCache) return;
+    if (!this.inMemoryMap || this.isLocked) return;
 
-    this.writeQueue = this.writeQueue.then(async () => {
-      if (this.isSaving) return;
-
-      this.isSaving = true;
-      try {
-        const data = JSON.stringify(this.inMemoryCache);
-        await FileSystem.writeAsStringAsync(CHAT_CACHE_FILE, data, {
-          encoding: FileSystem.EncodingType.UTF8,
-        });
-      } catch (error) {
-        console.error("💾 Write failed:", error);
-      } finally {
-        this.isSaving = false;
-      }
-    });
+    this.isLocked = true;
+    try {
+      const data = JSON.stringify([...this.inMemoryMap.values()]);
+      await FileSystem.writeAsStringAsync(CHAT_CACHE_FILE, data, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+    } catch (error) {
+      console.error("💾 Write failed:", error);
+    } finally {
+      this.isLocked = false;
+    }
   }
 
-  // ✅ Get all chats (O(1) after init)
+  // 📥 جلب الكل
   static async getAll(): Promise<ChatSummary[]> {
     await this.initialize();
-    return this.inMemoryCache!;
+    return [...this.inMemoryMap!.values()];
   }
 
-  // ➕ Upsert with O(n) find, O(1) update
+  static async getOne(chat_id: string): Promise<ChatSummary | null> {
+    await this.initialize();
+    const chat = this.inMemoryMap!.get(chat_id);
+    return chat ?? null;
+  }
+
+  // دالة لتحديث محادثة واحدة وترجع المحادثة المحدثة
+  static async upsertAndGet(chat: ChatSummary): Promise<ChatSummary | null> {
+    await this.initialize();
+    const current = this.inMemoryMap!.get(chat.chat_id);
+
+    const updatedChat: ChatSummary = {
+      ...current,
+      ...chat,
+      other_full_name: chat.other_full_name ?? current?.other_full_name,
+      other_profile_image:
+        chat.other_profile_image ?? current?.other_profile_image,
+      other_last_seen: chat.other_last_seen ?? current?.other_last_seen,
+      unread_count: chat.unread_count ?? current?.unread_count ?? 0,
+    };
+
+    this.inMemoryMap!.set(chat.chat_id, updatedChat);
+
+    await this.persist();
+    await this.getOne(chat.chat_id);
+
+    return updatedChat;
+  }
+
+  // 🔄 إدخال أو تحديث محادثة واحدة
   static async upsert(chat: ChatSummary): Promise<void> {
     await this.initialize();
-    const cache = this.inMemoryCache!;
-    const index = cache.findIndex((c) => c.chat_id === chat.chat_id);
+    const current = this.inMemoryMap!.get(chat.chat_id);
 
-    if (index !== -1) {
-      cache[index] = {
-        ...cache[index],
-        ...chat,
-        other_full_name: chat.other_full_name ?? cache[index].other_full_name,
-        other_profile_image:
-          chat.other_profile_image ?? cache[index].other_profile_image,
-        other_last_seen: chat.other_last_seen ?? cache[index].other_last_seen,
-      };
-    } else {
-      cache.unshift({
-        ...chat,
-        unread_count: chat.unread_count ?? 0, // Ensure unread_count is a number
-      });
-    }
+    this.inMemoryMap!.set(chat.chat_id, {
+      ...current,
+      ...chat,
+      other_full_name: chat.other_full_name ?? current?.other_full_name,
+      other_profile_image:
+        chat.other_profile_image ?? current?.other_profile_image,
+      other_last_seen: chat.other_last_seen ?? current?.other_last_seen,
+      unread_count: chat.unread_count ?? current?.unread_count ?? 0,
+    });
+
     this.persist();
   }
 
-  // ❌ Delete with O(n) filter
+  // ❌ حذف محادثة
   static async remove(chat_id: string): Promise<void> {
     await this.initialize();
-    this.inMemoryCache = this.inMemoryCache!.filter(
-      (c) => c.chat_id !== chat_id
-    );
+    this.inMemoryMap!.delete(chat_id);
     this.persist();
   }
 
-  // 🔄 Batch update with O(n + u + r)
-
+  // 🔁 تحديث جماعي
   static async batchUpdate(updates: ChatBatchUpdate): Promise<void> {
     await this.initialize();
-    let cache = [...this.inMemoryCache!];
-    const removeSet = new Set(updates.remove || []);
+    const map = this.inMemoryMap!;
 
-    // Fast removal
-    cache = cache.filter((chat) => !removeSet.has(chat.chat_id));
-
-    // Optimized upsert
-    const updateMap = new Map<string, ChatSummary>();
-    updates.upsert?.forEach((chat) =>
-      updateMap.set(chat.chat_id, {
-        ...chat,
-        unread_count: chat.unread_count ?? 0, // Ensure unread_count is a number
-      } as ChatSummary)
-    );
-
-    cache = cache.map((chat) => {
-      const update = updateMap.get(chat.chat_id);
-      return update
-        ? {
-            ...chat,
-            ...update,
-            unread_count: update.unread_count ?? chat.unread_count,
-            other_full_name: update.other_full_name ?? chat.other_full_name,
-            other_profile_image:
-              update.other_profile_image ?? chat.other_profile_image,
-            other_last_seen: update.other_last_seen ?? chat.other_last_seen,
-          }
-        : chat;
+    // حذف
+    updates.remove?.forEach((id) => {
+      map.delete(id);
     });
 
-    // Add new chats
+    // تحديث أو إدخال
     updates.upsert?.forEach((chat) => {
-      if (!cache.some((c) => c.chat_id === chat.chat_id)) {
-        cache.unshift({
-          ...chat,
-          unread_count: chat.unread_count ?? 0, // Ensure unread_count is a number
-        } as ChatSummary);
-      }
+      const existing = map.get(chat.chat_id);
+      map.set(chat.chat_id, {
+        ...existing,
+        ...chat,
+        other_full_name: chat.other_full_name ?? existing?.other_full_name,
+        other_profile_image:
+          chat.other_profile_image ?? existing?.other_profile_image,
+        other_last_seen: chat.other_last_seen ?? existing?.other_last_seen,
+        unread_count: chat.unread_count ?? existing?.unread_count ?? 0,
+      });
     });
 
-    this.inMemoryCache = cache;
     this.persist();
   }
 
-  // 🗺️ Get map (O(n) once)
+  // 🗺️ إرجاع كـ Map
   static async getMap(): Promise<Map<string, ChatSummary>> {
-    const all = await this.getAll();
-    return new Map(all.map((chat) => [chat.chat_id, chat]));
+    await this.initialize();
+    return new Map(this.inMemoryMap!);
   }
 
-  // 🕒 Optimized last seen update
+  // 🕒 تحديث lastSeen
   static async updateLastSeen(
     chat_id: string,
     lastSeen: string
   ): Promise<void> {
     await this.initialize();
-    const cache = this.inMemoryCache!;
-    const index = cache.findIndex((c) => c.chat_id === chat_id);
-
-    if (index !== -1) {
-      cache[index].other_last_seen = lastSeen;
+    const chat = this.inMemoryMap!.get(chat_id);
+    if (chat) {
+      chat.other_last_seen = lastSeen;
+      this.inMemoryMap!.set(chat_id, chat);
       this.persist();
     }
   }
 
-  // 🗑️ Clear cache
+  // 🧹 مسح الكاش
   static async clear(): Promise<void> {
-    this.inMemoryCache = [];
+    this.inMemoryMap = new Map();
     await FileSystem.deleteAsync(CHAT_CACHE_FILE, { idempotent: true });
   }
 }

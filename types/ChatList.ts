@@ -46,3 +46,34 @@ export interface Chat {
 export type ChatStartResult =
   | { success: true; chatId: string }
   | { success: false; error: string };
+
+// types/swipeable.ts
+export interface SwipeableRef {
+  close: () => void;
+}
+
+export interface UseChatListReturn {
+  loading: boolean;
+  initialLoading: boolean;
+  refreshing: boolean;
+  searchQuery: string;
+  setSearchQuery: (value: string) => void;
+  isConnected: boolean;
+  retryCount: number;
+  hasMore: boolean;
+  chats: ChatSummary[];
+  filteredChats: ChatSummary[];
+
+  initChats: () => Promise<void>;
+  fetchServerChats: (forceRefresh?: boolean) => Promise<void>;
+  handleChatPress: (chat: ChatSummary) => void;
+  handleDeleteChat: (chatId: string) => Promise<void>;
+  loadMoreChats: () => Promise<void>;
+  closeOtherSwipeables: (currentChatId: string) => void;
+  handleSwipeableRef: (chatId: string, ref: SwipeableRef | null) => void;
+  handleEndReached: () => void;
+  handleMomentumScrollBegin: () => void;
+
+  prevUserIdRef: React.MutableRefObject<string | null>;
+  isScreenFocusedRef: React.MutableRefObject<boolean>;
+}

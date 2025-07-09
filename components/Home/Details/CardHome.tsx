@@ -1,19 +1,20 @@
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Dimensions,
   Image,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { icons } from "../../../constants";
+import { getCategoryLabelFromUUID, icons, THEME } from "../../../constants";
 
 import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
 import { translationCardHome } from "@/constants/langs/HomeLang";
 import { useAuthData } from "@/hooks/useAuth";
-import { ChatService } from "@/lib/services/chat-service";
+import { ChatService } from "@/lib/services/chat-list-service";
 import {
   getProductLikesCount,
   getProductViewCount,
@@ -23,428 +24,608 @@ import { useChatListStore } from "@/stores/useChatListStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { useProductViewStore } from "@/stores/useProductViewStore";
-import {
-  ProductList,
-  ProductStructure1,
-  ProductStructure2,
-} from "@/types/product";
+import { CardHomeProps, OwnerUserData } from "@/types/home";
 import Toast from "react-native-toast-message";
 import { ImageAt } from "../../ui/ImageAt";
 import UserTopHome from "../UserTopHome";
 
-// Owner user data type for display
-interface OwnerUserData {
-  fullName: string;
-  profileImage: string;
-  phone: string;
-  isGuest?: boolean;
-  id?: string;
-  isLoading?: boolean;
-}
+// 🔧 تحسين: حسابات الشاشة خارج المكون لتجنب إعادة الحساب
+const { width: screenWidth } = Dimensions.get("window");
+const isSmallScreen = screenWidth < 375;
+const isMediumScreen = screenWidth >= 375 && screenWidth < 768;
+const isLargeScreen = screenWidth >= 768;
 
-// Props interface
-export interface CardHomeProps {
-  item: ProductList;
-  setPhone: (phone: string) => void;
-  setModalVisible: (visible: boolean) => void;
-  isOwnerProduct: boolean;
-  isGuest: boolean;
-  currentUserId?: string;
-}
+// 🔧 تحسين: Dynamic styles مرة واحدة خارج المكون
+const getDynamicStyles = () => ({
+  cardPadding: isSmallScreen ? 8 : 16,
+  cardMargin: isSmallScreen ? 12 : 16,
+  contentPadding: isSmallScreen ? 10 : 12,
+  imagePadding: isSmallScreen ? 8 : 12,
+  bottomPadding: isSmallScreen ? 12 : 16,
+  titleSize: isSmallScreen ? 16 : isMediumScreen ? 18 : 20,
+  descriptionSize: isSmallScreen ? 14 : 16,
+  imageHeight: isSmallScreen ? 120 : isMediumScreen ? 150 : 180,
+  buttonPadding: isSmallScreen ? 8 : 12,
+  buttonMinWidth: isSmallScreen ? 60 : 80,
+  elementSpacing: isSmallScreen ? 4 : 4,
+  sectionSpacing: isSmallScreen ? 12 : 16,
+  statsPadding: isSmallScreen ? 6 : 8,
+  badgePadding: isSmallScreen ? 8 : 12,
+});
 
-// Type guards to differentiate between product structures
-const isProductStructure1 = (item: ProductList): item is ProductStructure1 => {
-  return (
-    "owner_full_name" in item &&
-    "owner_phone" in item &&
-    "owner_profile_image" in item
-  );
+const dynamicStyles = getDynamicStyles();
+
+// 🔧 تحسين: Format price function خارج المكون
+const formatPrice = (price: number): string => {
+  if (price >= 1_000_000) {
+    return `${(price / 1_000_000).toFixed(1)}M`;
+  } else if (price >= 1_000) {
+    return `${(price / 1_000).toFixed(1)}K`;
+  }
+  return price.toString();
 };
 
-const isProductStructure2 = (item: ProductList): item is ProductStructure2 => {
-  return "owner" in item || "users" in item;
-};
+const CardHome: React.FC<CardHomeProps> = React.memo(
+  ({ item, isOwnerProduct, setPhone, setModalVisible, isGuest }) => {
+    const router = useRouter();
+    const [loadingDetails, setLoadingDetails] = useState(false);
+    const [loadingChat, setLoadingChat] = useState(false);
+    const [likeCount, setLikeCount] = useState(0);
+    const [viewsCount, setViewsCount] = useState(0);
 
-// Helper function to extract user data from different product structures
-const extractUserDataFromProduct = (
-  item: ProductList
-): Partial<OwnerUserData> => {
-  if (isProductStructure1(item)) {
-    return {
-      fullName: item.owner_full_name || "Unknown User",
-      profileImage: item.owner_profile_image || "",
-      phone: item.owner_phone || "",
-    };
-  }
+    const { lang: language, user } = useAuthData();
+    const setChats = useChatListStore((state) => state.setChats);
+    const { clearCurrentProduct, setOwnerUser, setCurrentProduct } =
+      useProductDetailsStore();
+    const { clear } = useProductDetailsNStore();
 
-  if (isProductStructure2(item)) {
-    // Try owner first, then users
-    if (item.owner) {
+    // 🔧 تحسين: حسابات ثابتة مع useMemo
+    const memoizedData = useMemo(() => {
+      const productImages = item.images || [];
+      const timeAgo = calculateTimeAgo(item.created_at, language);
+      const city = GetCityName(item.city || "", language);
+      const additionalPhotosCount = Math.max(0, productImages.length - 1);
+      const mainImage = productImages[0];
+      const secondaryImage = productImages[1];
+
       return {
-        fullName: item.owner.fullName || "Unknown User",
-        profileImage: item.owner.profileImage || "",
-        phone: item.owner.phone || "",
-        id: item.owner.id,
+        productImages,
+        timeAgo,
+        city,
+        additionalPhotosCount,
+        mainImage,
+        secondaryImage,
       };
-    }
+    }, [item.images, item.created_at, item.city, language]);
 
-    if (item.users) {
-      return {
-        fullName: item.users.full_name || "Unknown User",
-        profileImage: item.users.profile_image || "",
-        phone: "", // Phone not available in users object
-        id: item.users.user_id,
-      };
-    }
-  }
-
-  return {
-    fullName: "Unknown User",
-    profileImage: "",
-    phone: "",
-  };
-};
-
-// Helper function to extract images from different product structures
-const extractImagesFromProduct = (item: ProductList): string[] => {
-  if (isProductStructure1(item)) {
-    return item.images || [];
-  }
-
-  if (isProductStructure2(item)) {
-    // Try images first, then product_images
-    if (item.images && item.images.length > 0) {
-      return item.images;
-    }
-
-    if (item.product_images && item.product_images.length > 0) {
-      return item.product_images.map((img) => img.image_url);
-    }
-  }
-
-  return [];
-};
-
-const CardHome: React.FC<CardHomeProps> = ({
-  item,
-  isOwnerProduct,
-  setPhone,
-  setModalVisible,
-  isGuest,
-}) => {
-  const router = useRouter();
-  const [loadingDetails, setLoadingDetails] = useState(false);
-  const { lang: language, user } = useAuthData();
-  const [loadingChat, setLoadingChat] = useState(false);
-
-  const setChats = useChatListStore((state) => state.setChats);
-
-  const [likeCount, setLikeCount] = useState(0);
-  const [viewsCount, setViewsCount] = useState(0);
-  const { clearCurrentProduct, setOwnerUser, setCurrentProduct } =
-    useProductDetailsStore();
-  const { clear } = useProductDetailsNStore();
-
-  // Extract images and user data using helper functions
-  const productImages = extractImagesFromProduct(item);
-  const productUserData = extractUserDataFromProduct(item);
-
-  const timeAgo = calculateTimeAgo(item.created_at, language);
-  const city = GetCityName(item.location, language);
-
-  useEffect(() => {
-    const checkAndTrackView = async () => {
-      if (!item || !item.product_id) return;
-      if (!user?.id || isGuest) return;
-
-      await useProductViewStore.getState().loadViews();
-
-      const hasViewed = useProductViewStore
-        .getState()
-        .hasViewedRecently(user.id, item.product_id);
-
-      if (!hasViewed) {
-        await trackProductViewOnce(item.product_id, user.id, isGuest);
-        await useProductViewStore
-          .getState()
-          .trackView(user.id, item.product_id);
-      }
-
-      getProductLikesCount(item.product_id).then(setLikeCount);
-      getProductViewCount(item.product_id).then(setViewsCount);
-    };
-
-    checkAndTrackView();
-  }, [item.product_id, user?.id, isGuest]);
-
-  const t = translationCardHome[language];
-
-  const formatPrice = (price: number): string => {
-    if (price >= 1_000_000) {
-      return `${(price / 1_000_000).toFixed(1)}M`;
-    } else if (price >= 1_000) {
-      return `${(price / 1_000).toFixed(1)}K`;
-    }
-    return price.toString();
-  };
-
-  // User display data logic - determines what user info to show
-  const userDisplayData: OwnerUserData = React.useMemo(() => {
-    if (isOwnerProduct) {
-      // For owner's products, use the data from current user
-      return {
-        fullName: user?.name || "Unknown User",
-        profileImage: user?.profile?.profile_image || "",
-        phone: user?.phone || "",
-        isLoading: false,
-      };
-    } else {
-      // For other users' products, use the data that comes with the product
-      return {
-        fullName: productUserData.fullName || "Unknown User",
-        profileImage: productUserData.profileImage || "",
-        phone: productUserData.phone || "",
-        isLoading: false,
-      };
-    }
-  }, [isOwnerProduct, productUserData, user]);
-
-  const handleSharePress = () => {
-    Toast.show({
-      type: "info",
-      text1: t.share,
-    });
-  };
-
-  const handleChatPress = async () => {
-    if (!user || user.isGuest) {
-      Toast.show({ type: "error", text1: "Please log in to chat." });
-      return;
-    }
-
-    setLoadingChat(true);
-
-    try {
-      const thread = await ChatService.startChat(
-        item.product_id,
-        user.id || "",
-        productUserData.id || "",
-        {
-          name: productUserData.fullName || "Unknown User",
-          image: productUserData.profileImage || "",
-        }
-      );
-
-      if (thread?.success) {
-        // ✅ أعِد تحميل المحادثات بعد إنشاء واحدة جديدة
-
-        const { chats: updatedChats } = await ChatService.getChats(
-          user.id,
-          1,
-          20,
-          true
-        );
-        setChats(updatedChats); // ⬅️ ه
-
-        router.push({
-          pathname: "/screens/ChatRoom/[chatId]",
-          params: { chatId: thread.chatId },
-        });
+    // 🔧 تحسين: User display data مع useMemo
+    const userDisplayData: OwnerUserData = useMemo(() => {
+      if (isOwnerProduct) {
+        return {
+          fullName: user?.name || "Unknown User",
+          profileImage: user?.profile?.profile_image || "",
+          phone: user?.phone || "",
+          isLoading: false,
+        };
       } else {
-        Toast.show({ type: "error", text1: thread?.error || t.chatError });
+        return {
+          fullName: item.owner.fullName || "Unknown User",
+          profileImage: item.owner.profileImage || "",
+          phone: item.owner.phone || "",
+          id: item.owner.id,
+          isLoading: false,
+        };
       }
-    } catch (err) {
-      Toast.show({ type: "error", text1: t.chatError });
-    } finally {
-      setLoadingChat(false);
-    }
-  };
-  const handleCallPress = () => {
-    const phoneNumber = userDisplayData.phone;
+    }, [isOwnerProduct, item.owner, user]);
 
-    if (!phoneNumber) {
-      Toast.show({ type: "error", text1: t.callError });
-      return;
-    }
+    // 🔧 تحسين: Translation مع useMemo
+    const t = useMemo(() => translationCardHome[language], [language]);
 
-    setPhone(phoneNumber);
-    setModalVisible(true);
-  };
+    // 🔧 تحسين: useEffect محسن لتجنب الاستدعاءات الغير ضرورية
+    useEffect(() => {
+      let isMounted = true;
 
-  const handleNavigateToDetails = async () => {
-    if (!item) {
-      Toast.show({ type: "error", text1: t.productDetailsError });
-      return;
-    }
+      const checkAndTrackView = async () => {
+        if (!item?.id) return; // فقط نتأكد من وجود المنتج
 
-    clearCurrentProduct();
-    clear();
+        try {
+          await useProductViewStore.getState().loadViews();
 
-    setCurrentProduct(item);
+          if (!isGuest && user?.id) {
+            // تتبع المشاهدة بس للمستخدمين المسجلين
+            const hasViewed = useProductViewStore
+              .getState()
+              .hasViewedRecently(user.id, item.id);
+            if (!hasViewed) {
+              await trackProductViewOnce(item.id, user.id, isGuest);
+              await useProductViewStore.getState().trackView(user.id, item.id);
+            }
+          }
 
-    setOwnerUser({
-      fullName: userDisplayData.fullName,
-      profileImage: userDisplayData.profileImage,
-      phone: userDisplayData.phone,
-      isGuest: isGuest,
-    });
+          // 🔧 تحسين: جلب البيانات بشكل متوازي
+          const [likes, views] = await Promise.all([
+            getProductLikesCount(item.id),
+            getProductViewCount(item.id),
+          ]);
 
-    setLoadingDetails(true);
-    try {
-      router.push(`/screens/ProductDetailsPage`);
-    } catch (error) {
-      console.error("Error navigating to details:", error);
-      Toast.show({ type: "error", text1: t.productDetailsError });
-    } finally {
-      setLoadingDetails(false);
-    }
-  };
-
-  const handleLikeToggle = () => {
-    setLikeCount((prev) => {
-      // If already liked, decrement; if not, increment
-      const isCurrentlyLiked = prev > (likeCount || 0);
-      return isCurrentlyLiked ? prev - 1 : prev + 1;
-    });
-  };
-
-  const additionalPhotosCount = Math.max(0, productImages.length - 1);
-  const mainImage = productImages[0];
-  const secondaryImage = productImages[1];
-
-  return (
-    <View className="bg-white rounded-2xl mx-3 mb-5 overflow-hidden border border-gray-50">
-      {/* Header Section */}
-      <UserTopHome
-        timeAgo={timeAgo}
-        city={city}
-        lang={language}
-        isOwner={isOwnerProduct}
-        item={item}
-        userId={user?.id || ""}
-        onLikeToggle={(liked) =>
-          setLikeCount((prev) => (liked ? prev + 1 : Math.max(prev - 1, 0)))
+          if (isMounted) {
+            setLikeCount(likes);
+            setViewsCount(views);
+          }
+        } catch (error) {
+          console.error("Error tracking view:", error);
         }
-        isGuest={isGuest}
-        userDisplayData={{
-          fullName: userDisplayData.fullName,
-          profileImage: userDisplayData.profileImage,
-          isLoading: userDisplayData.isLoading ?? false,
-        }}
-      />
+      };
 
-      {/* Image Section */}
-      <View className="px-5 pb-4">
-        <TouchableOpacity
-          onPress={handleNavigateToDetails}
-          disabled={loadingDetails}
-          className="rounded-xl overflow-hidden"
+      checkAndTrackView();
+
+      // 🔧 تحسين: تنظيف الموارد
+      return () => {
+        isMounted = false;
+      };
+    }, [item.id, user?.id, isGuest]);
+
+    // 🔧 تحسين: useCallback لتجنب إعادة إنشاء الوظائف
+    const handleSharePress = useCallback(() => {
+      Toast.show({
+        type: "info",
+        text1: t.share,
+      });
+    }, [t.share]);
+
+    const handleChatPress = useCallback(async () => {
+      if (!user || user.isGuest) {
+        Toast.show({ type: "error", text1: "Please log in to chat." });
+        return;
+      }
+
+      setLoadingChat(true);
+
+      try {
+        const thread = await ChatService.startChat(
+          item.id,
+          user.id || "",
+          item.owner.id || "",
+          {
+            name: item.owner.fullName,
+            image: item.owner.profileImage || "",
+          }
+        );
+
+        if (thread?.success) {
+          const { chats: updatedChats } = await ChatService.getChats(
+            user.id,
+            1,
+            20,
+            true
+          );
+          setChats(updatedChats);
+
+          router.push({
+            pathname: "/screens/ChatRoom/[chatId]",
+            params: { chatId: thread.chatId },
+          });
+        } else {
+          Toast.show({ type: "error", text1: thread?.error || t.chatError });
+        }
+      } catch (err) {
+        Toast.show({ type: "error", text1: t.chatError });
+      } finally {
+        setLoadingChat(false);
+      }
+    }, [user, item.id, item.owner, t.chatError, setChats, router]);
+
+    const handleCallPress = useCallback(() => {
+      const phoneNumber = userDisplayData.phone;
+
+      if (!phoneNumber) {
+        Toast.show({ type: "error", text1: t.callError });
+        return;
+      }
+
+      setPhone(phoneNumber);
+      setModalVisible(true);
+    }, [userDisplayData.phone, t.callError, setPhone, setModalVisible]);
+
+    const handleNavigateToDetails = useCallback(async () => {
+      if (!item) {
+        Toast.show({ type: "error", text1: t.productDetailsError });
+        return;
+      }
+
+      clearCurrentProduct();
+      clear();
+      setCurrentProduct(item);
+      setLoadingDetails(true);
+
+      try {
+        router.push(`/screens/ProductDetailsPage`);
+      } catch (error) {
+        console.error("Error navigating to details:", error);
+        Toast.show({ type: "error", text1: t.productDetailsError });
+      } finally {
+        setLoadingDetails(false);
+      }
+    }, [
+      item,
+      t.productDetailsError,
+      clearCurrentProduct,
+      clear,
+      setCurrentProduct,
+      router,
+    ]);
+
+    // 🔧 تحسين: تحسين دالة toggle like
+    const handleLikeToggle = useCallback((liked: boolean) => {
+      setLikeCount((prev) => (liked ? prev + 1 : Math.max(prev - 1, 0)));
+    }, []);
+
+    // 🔧 تحسين: Memoized styles objects
+    const containerStyle = useMemo(
+      () => ({
+        backgroundColor: THEME.COLORS.white,
+        borderRadius: THEME.BORDER_RADIUS.xl,
+        marginHorizontal: dynamicStyles.cardMargin,
+        marginBottom: dynamicStyles.sectionSpacing,
+        borderWidth: 1,
+        borderColor: THEME.COLORS.border,
+        overflow: "hidden" as const,
+      }),
+      []
+    );
+
+    const titleStyle = useMemo(
+      () => ({
+        fontSize: dynamicStyles.titleSize,
+        fontWeight: "700" as const,
+        color: THEME.COLORS.textDark,
+        marginBottom: dynamicStyles.elementSpacing,
+        lineHeight: dynamicStyles.titleSize * 1,
+      }),
+      []
+    );
+
+    const descriptionStyle = useMemo(
+      () => ({
+        fontSize: dynamicStyles.descriptionSize,
+        color: THEME.COLORS.textLight,
+        lineHeight: dynamicStyles.descriptionSize * 1.4,
+        marginBottom: dynamicStyles.elementSpacing,
+      }),
+      []
+    );
+
+    // 🔧 تحسين: Early return لتجنب الرسم الغير ضروري
+    if (!item) {
+      return null;
+    }
+
+    return (
+      <View style={containerStyle}>
+        {/* Header Section */}
+        <UserTopHome
+          timeAgo={memoizedData.timeAgo}
+          city={memoizedData.city}
+          lang={language}
+          isOwner={isOwnerProduct}
+          item={item}
+          userId={user?.id || ""}
+          onLikeToggle={handleLikeToggle}
+          isGuest={isGuest}
+          userDisplayData={{
+            fullName: userDisplayData.fullName,
+            profileImage: userDisplayData.profileImage,
+            isLoading: userDisplayData.isLoading ?? false,
+          }}
+        />
+
+        {/* Title and Description Section */}
+        <View
+          style={{
+            paddingHorizontal: dynamicStyles.contentPadding,
+            paddingBottom: dynamicStyles.elementSpacing,
+          }}
         >
-          {loadingDetails ? (
-            <View className="h-44 justify-center items-center bg-gradient-to-br from-gray-50 to-gray-100">
-              <ActivityIndicator size="large" color="#FF6E4E" />
-              <Text className="text-gray-400 text-sm mt-2">{t.loading}</Text>
+          <Text style={titleStyle} numberOfLines={2}>
+            {item.title || "Product Title"}
+          </Text>
+
+          {item.description && (
+            <Text style={descriptionStyle} numberOfLines={3}>
+              {item.description}
+            </Text>
+          )}
+
+          {/* Category Badge */}
+          {item.main_category_id && (
+            <View
+              style={{
+                alignSelf: "flex-start",
+                backgroundColor: THEME.COLORS.accent + "20",
+                paddingHorizontal: dynamicStyles.badgePadding,
+                paddingVertical: dynamicStyles.statsPadding,
+                borderRadius: THEME.BORDER_RADIUS.lg,
+                marginBottom: dynamicStyles.elementSpacing,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: THEME.FONT_SIZE.sm,
+                  color: THEME.COLORS.primary,
+                  fontWeight: "600",
+                }}
+              >
+                {getCategoryLabelFromUUID(item.main_category_id, language)}
+              </Text>
             </View>
-          ) : (
-            <View className="flex-row gap-1.5">
-              {/* Main Image */}
-              <View className="flex-1">
-                {mainImage ? (
-                  <ImageAt
-                    source={{ uri: mainImage }}
-                    style={{
-                      width: "100%",
-                      height: 170,
-                      borderRadius: 12,
-                    }}
-                    contentFit="cover"
-                    transition={300}
-                    placeholder={{ blurhash: "L6PZfSi_.AyE_3t7t7R**0o#DgR4" }}
-                  />
-                ) : (
-                  <View className="w-full h-44 bg-gradient-to-br from-gray-100 to-gray-200 rounded-xl justify-center items-center">
-                    <View className="w-12 h-12 bg-gray-300 rounded-full justify-center items-center mb-2">
-                      <Text className="text-gray-500 text-xl">📷</Text>
-                    </View>
-                    <Text className="text-gray-400 text-sm font-medium">
-                      {t.noImage}
-                    </Text>
-                  </View>
-                )}
+          )}
+        </View>
+
+        {/* Image Section */}
+        <View
+          style={{
+            paddingHorizontal: dynamicStyles.imagePadding,
+            paddingBottom: dynamicStyles.sectionSpacing,
+          }}
+        >
+          <TouchableOpacity
+            onPress={handleNavigateToDetails}
+            disabled={loadingDetails}
+            style={{
+              borderRadius: THEME.BORDER_RADIUS.lg,
+              overflow: "hidden",
+            }}
+          >
+            {loadingDetails ? (
+              <View
+                style={{
+                  height: dynamicStyles.imageHeight,
+                  justifyContent: "center",
+                  alignItems: "center",
+                  backgroundColor: THEME.COLORS.background,
+                }}
+              >
+                <ActivityIndicator size="large" color={THEME.COLORS.primary} />
+                <Text
+                  style={{
+                    color: THEME.COLORS.textLight,
+                    fontSize: THEME.FONT_SIZE.sm,
+                    marginTop: THEME.SPACING.md,
+                  }}
+                >
+                  {t.loading}
+                </Text>
               </View>
-
-              {/* Secondary Image with Overlay */}
-              {secondaryImage && (
-                <View className="flex-1 relative">
-                  <ImageAt
-                    source={{ uri: secondaryImage }}
-                    style={{
-                      width: "100%",
-                      height: 170,
-                      borderRadius: 12,
-                    }}
-                    contentFit="cover"
-                    transition={300}
-                    placeholder={{ blurhash: "L6PZfSi_.AyE_3t7t7R**0o#DgR4" }}
-                  />
-
-                  {additionalPhotosCount > 0 && (
+            ) : (
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: dynamicStyles.elementSpacing,
+                  height: dynamicStyles.imageHeight,
+                }}
+              >
+                {/* Main Image */}
+                <View style={{ flex: 1 }}>
+                  {memoizedData.mainImage ? (
+                    <ImageAt
+                      source={{ uri: memoizedData.mainImage }}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        borderRadius: THEME.BORDER_RADIUS.lg,
+                      }}
+                      contentFit="cover"
+                      transition={300}
+                      placeholder={{ blurhash: "L6PZfSi_.AyE_3t7t7R**0o#DgR4" }}
+                    />
+                  ) : (
                     <View
                       style={{
-                        position: "absolute",
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: "rgba(0, 0, 0, 0.7)",
-                        borderRadius: 12,
+                        width: "100%",
+                        height: "100%",
+                        backgroundColor: THEME.COLORS.background,
+                        borderRadius: THEME.BORDER_RADIUS.lg,
                         justifyContent: "center",
                         alignItems: "center",
                       }}
                     >
-                      <View className="bg-white/20 rounded-full px-3 py-2 backdrop-blur-sm">
-                        <Text className="text-white text-lg font-bold">
-                          +{additionalPhotosCount}
-                        </Text>
+                      <View
+                        style={{
+                          width: 48,
+                          height: 48,
+                          backgroundColor: THEME.COLORS.border,
+                          borderRadius: 24,
+                          justifyContent: "center",
+                          alignItems: "center",
+                          marginBottom: dynamicStyles.elementSpacing,
+                        }}
+                      >
+                        <Text style={{ fontSize: 20 }}>📷</Text>
                       </View>
+                      <Text
+                        style={{
+                          color: THEME.COLORS.textLight,
+                          fontSize: THEME.FONT_SIZE.sm,
+                          fontWeight: "500",
+                        }}
+                      >
+                        {t.noImage}
+                      </Text>
                     </View>
                   )}
                 </View>
-              )}
-            </View>
-          )}
-        </TouchableOpacity>
-      </View>
 
-      {/* Bottom Section */}
-      <View className="px-3 sm:px-5 pb-3 sm:pb-5">
-        <View className="flex-col sm:flex-row sm:justify-between sm:items-center gap-3 sm:gap-0">
+                {/* Secondary Image */}
+                {memoizedData.secondaryImage && (
+                  <View style={{ flex: 1, position: "relative" }}>
+                    <ImageAt
+                      source={{ uri: memoizedData.secondaryImage }}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        borderRadius: THEME.BORDER_RADIUS.lg,
+                      }}
+                      contentFit="cover"
+                      transition={300}
+                      placeholder={{ blurhash: "L6PZfSi_.AyE_3t7t7R**0o#DgR4" }}
+                    />
+
+                    {memoizedData.additionalPhotosCount > 0 && (
+                      <View
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          backgroundColor: "rgba(0, 0, 0, 0.7)",
+                          borderRadius: THEME.BORDER_RADIUS.lg,
+                          justifyContent: "center",
+                          alignItems: "center",
+                        }}
+                      >
+                        <View
+                          style={{
+                            backgroundColor: "rgba(255, 255, 255, 0.2)",
+                            borderRadius: THEME.BORDER_RADIUS.xl,
+                            paddingHorizontal: dynamicStyles.badgePadding,
+                            paddingVertical: dynamicStyles.statsPadding,
+                            minWidth: 40,
+                            alignItems: "center",
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: THEME.COLORS.white,
+                              fontSize: THEME.FONT_SIZE.lg,
+                              fontWeight: "bold",
+                            }}
+                          >
+                            +{memoizedData.additionalPhotosCount}
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                )}
+              </View>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {/* Bottom Section */}
+        <View
+          style={{
+            paddingHorizontal: dynamicStyles.contentPadding,
+            paddingBottom: dynamicStyles.bottomPadding,
+          }}
+        >
           {/* Price and Stats */}
-          <View className="flex-row items-center justify-between sm:justify-start sm:gap-4">
-            <View className="bg-gradient-to-r from-orange-500 to-red-500 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-primary">
-              <Text className="text-white font-bold text-sm sm:text-base">
-                <Text className="text-xs opacity-90">XAF </Text>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: dynamicStyles.sectionSpacing,
+              flexWrap: "nowrap",
+              gap: dynamicStyles.elementSpacing,
+            }}
+          >
+            {/* Price */}
+            <View
+              style={{
+                backgroundColor: THEME.COLORS.primary,
+                paddingHorizontal: dynamicStyles.badgePadding,
+                paddingVertical: dynamicStyles.statsPadding,
+                borderRadius: THEME.BORDER_RADIUS.lg,
+                minWidth: dynamicStyles.buttonMinWidth,
+              }}
+            >
+              <Text
+                style={{
+                  color: THEME.COLORS.white,
+                  fontWeight: "bold",
+                  fontSize: dynamicStyles.titleSize,
+                  textAlign: "center",
+                }}
+              >
+                <Text style={{ fontSize: THEME.FONT_SIZE.sm, opacity: 0.9 }}>
+                  XAF{" "}
+                </Text>
                 {formatPrice(item.price)}
               </Text>
             </View>
 
-            <View className="flex-row items-center gap-2 sm:gap-4">
+            {/* Stats */}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: dynamicStyles.elementSpacing,
+                flex: isSmallScreen ? 1 : 0,
+                justifyContent: "flex-end",
+              }}
+            >
               {/* Views */}
-              <View className="flex-row items-center bg-gray-50 px-1.5 sm:px-2 py-1 rounded-lg">
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  backgroundColor: THEME.COLORS.background,
+                  paddingHorizontal: dynamicStyles.statsPadding,
+                  paddingVertical: dynamicStyles.statsPadding,
+                  borderRadius: THEME.BORDER_RADIUS.md,
+                  borderWidth: 1,
+                  borderColor: THEME.COLORS.border,
+                  minWidth: 50,
+                }}
+              >
                 <Image
                   source={icons.anE}
-                  className="w-3 sm:w-3.5 h-3 sm:h-3.5 mr-1"
+                  style={{ width: 14, height: 14, marginRight: 4 }}
                   resizeMode="contain"
                 />
-                <Text className="text-gray-600 text-xs font-medium">
+                <Text
+                  style={{
+                    color: THEME.COLORS.textLight,
+                    fontSize: THEME.FONT_SIZE.sm,
+                    fontWeight: "500",
+                  }}
+                >
                   {viewsCount || 0}
                 </Text>
               </View>
 
               {/* Likes */}
-              <View className="flex-row items-center bg-red-50 px-1.5 sm:px-2 py-1 rounded-lg">
-                <Text className="text-red-500 mr-1 text-sm">♥</Text>
-                <Text className="text-red-600 text-xs font-medium">
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  backgroundColor: THEME.COLORS.error + "10",
+                  paddingHorizontal: dynamicStyles.statsPadding,
+                  paddingVertical: dynamicStyles.statsPadding,
+                  borderRadius: THEME.BORDER_RADIUS.md,
+                  borderWidth: 1,
+                  borderColor: THEME.COLORS.error + "20",
+                  minWidth: 50,
+                }}
+              >
+                <Text
+                  style={{
+                    color: THEME.COLORS.error,
+                    marginRight: 4,
+                    fontSize: 12,
+                  }}
+                >
+                  ♥
+                </Text>
+                <Text
+                  style={{
+                    color: THEME.COLORS.error,
+                    fontSize: THEME.FONT_SIZE.sm,
+                    fontWeight: "500",
+                  }}
+                >
                   {likeCount || 0}
                 </Text>
               </View>
@@ -452,58 +633,126 @@ const CardHome: React.FC<CardHomeProps> = ({
           </View>
 
           {/* Action Buttons */}
-          <View className="flex-row items-center justify-center sm:justify-end gap-2 sm:gap-5">
+          <View
+            style={{
+              flexDirection: isSmallScreen ? "column" : "row",
+              alignItems: "stretch",
+              gap: dynamicStyles.elementSpacing,
+            }}
+          >
             {!isOwnerProduct && (
               <TouchableOpacity
                 onPress={handleChatPress}
-                className="flex-1 sm:flex-none flex-row items-center justify-center bg-green-50 px-2 sm:px-3 py-2 rounded-lg border border-green-100 active:bg-green-100"
+                disabled={loadingChat}
+                style={{
+                  flex: 1,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: THEME.COLORS.success + "10",
+                  paddingHorizontal: dynamicStyles.buttonPadding,
+                  paddingVertical: dynamicStyles.buttonPadding,
+                  borderRadius: THEME.BORDER_RADIUS.md,
+                  borderWidth: 1,
+                  borderColor: THEME.COLORS.success + "20",
+                  minHeight: 44,
+                }}
               >
                 <Image
                   source={icons.chatH}
-                  className="w-3.5 sm:w-4 h-3.5 sm:h-4 mr-1 sm:mr-1.5"
+                  style={{ width: 16, height: 16, marginRight: 6 }}
                   resizeMode="contain"
                 />
-                <Text className="text-green-600 text-xs sm:text-sm font-semibold">
-                  {t.chat}{" "}
-                  {loadingChat && (
-                    <ActivityIndicator size="small" color="#4CAF50" />
-                  )}
+                <Text
+                  style={{
+                    color: THEME.COLORS.success,
+                    fontSize: THEME.FONT_SIZE.sm,
+                    fontWeight: "600",
+                  }}
+                >
+                  {t.chat}
                 </Text>
+                {loadingChat && (
+                  <ActivityIndicator
+                    size="small"
+                    color={THEME.COLORS.success}
+                    style={{ marginLeft: 6 }}
+                  />
+                )}
               </TouchableOpacity>
             )}
 
             <TouchableOpacity
               onPress={handleSharePress}
-              className="flex-1 sm:flex-none flex-row items-center justify-center bg-blue-50 px-2 sm:px-3 py-2 rounded-lg border border-blue-100 active:bg-blue-100"
+              style={{
+                flex: 1,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: "#3B82F6" + "10",
+                paddingHorizontal: dynamicStyles.buttonPadding,
+                paddingVertical: dynamicStyles.buttonPadding,
+                borderRadius: THEME.BORDER_RADIUS.md,
+                borderWidth: 1,
+                borderColor: "#3B82F6" + "20",
+                minHeight: 44,
+              }}
             >
               <Image
                 source={icons.shareH}
-                className="w-3.5 sm:w-4 h-3.5 sm:h-4 mr-1 sm:mr-1.5"
+                style={{ width: 16, height: 16, marginRight: 6 }}
                 resizeMode="contain"
               />
-              <Text className="text-blue-600 text-xs sm:text-sm font-semibold">
+              <Text
+                style={{
+                  color: "#3B82F6",
+                  fontSize: THEME.FONT_SIZE.sm,
+                  fontWeight: "600",
+                }}
+              >
                 {t.share}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={handleCallPress}
-              className="flex-1 sm:flex-none flex-row items-center justify-center bg-orange-50 px-2 sm:px-3 py-2 rounded-lg border border-orange-100 active:bg-orange-100"
+              style={{
+                flex: 1,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: THEME.COLORS.secondary + "10",
+                paddingHorizontal: dynamicStyles.buttonPadding,
+                paddingVertical: dynamicStyles.buttonPadding,
+                borderRadius: THEME.BORDER_RADIUS.md,
+                borderWidth: 1,
+                borderColor: THEME.COLORS.secondary + "20",
+                minHeight: 44,
+              }}
             >
               <Image
                 source={icons.callH}
-                className="w-3.5 sm:w-4 h-3.5 sm:h-4 mr-1 sm:mr-1.5"
+                style={{ width: 16, height: 16, marginRight: 6 }}
                 resizeMode="contain"
               />
-              <Text className="text-orange-600 text-xs sm:text-sm font-semibold">
+              <Text
+                style={{
+                  color: THEME.COLORS.secondary,
+                  fontSize: THEME.FONT_SIZE.sm,
+                  fontWeight: "600",
+                }}
+              >
                 {t.call}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
       </View>
-    </View>
-  );
-};
+    );
+  }
+);
+
+// 🔧 تحسين: إضافة displayName للمكون
+CardHome.displayName = "CardHome";
 
 export default CardHome;

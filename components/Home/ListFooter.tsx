@@ -1,17 +1,13 @@
 import { THEME, useResponsive } from "@/constants";
 import { styles } from "@/constants/styles/categoriesStyles";
-import { language } from "@/types/category";
+import {
+  END_MESSAGES,
+  ListFooterProps,
+  TranslationObject,
+} from "@/types/category";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
-
-interface ListFooterProps {
-  hasMoreData: boolean;
-  loadingMore: boolean;
-  handleLoadMore: () => void;
-  language?: language;
-  t: any;
-}
 
 const ListFooter: React.FC<ListFooterProps> = ({
   hasMoreData,
@@ -22,44 +18,52 @@ const ListFooter: React.FC<ListFooterProps> = ({
 }) => {
   const responsive = useResponsive();
 
-  const END_MESSAGES = {
-    ar: "لا توجد منتجات أخرى",
-    en: "No more products",
-    fr: "Aucun autre produit",
+  // Helper function to get translation text
+  const getTranslation = (key: string): string => {
+    if (typeof t === "function") {
+      return t(key);
+    }
+    return (t as TranslationObject)[key as keyof TranslationObject] || key;
   };
 
+  // Shared FooterMessage component to reduce code duplication
+  const FooterMessage = ({ children }: { children: React.ReactNode }) => (
+    <View style={{ paddingVertical: responsive.height(4) }}>
+      <View
+        style={[
+          styles.footerContainer,
+          {
+            marginHorizontal: responsive.width(4),
+            paddingVertical: responsive.height(2),
+            borderRadius: responsive.width(3),
+          },
+        ]}
+      >
+        {children}
+      </View>
+    </View>
+  );
+
+  // No more data state
   if (!hasMoreData) {
     return (
-      <View style={{ paddingVertical: responsive.height(4) }}>
-        <View
-          style={[
-            styles.footerContainer,
-            {
-              marginHorizontal: responsive.width(4),
-              paddingVertical: responsive.height(2),
-              borderRadius: responsive.width(3),
-            },
-          ]}
-        >
-          <Text style={styles.endMessage}>
-            {END_MESSAGES[language || "ar"]}
-          </Text>
-        </View>
-      </View>
+      <FooterMessage>
+        <Text style={styles.endMessage}>{END_MESSAGES[language || "ar"]}</Text>
+      </FooterMessage>
     );
   }
 
+  // Loading more state
   if (loadingMore) {
     return (
-      <View style={{ paddingVertical: responsive.height(4) }}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="small" color={THEME.COLORS.primary} />
-          <Text style={styles.loadingText}>{t.loading}</Text>
-        </View>
-      </View>
+      <FooterMessage>
+        <ActivityIndicator size="small" color={THEME.COLORS.primary} />
+        <Text style={styles.loadingText}>{getTranslation("loading")}</Text>
+      </FooterMessage>
     );
   }
 
+  // Load more button state
   return (
     <TouchableOpacity
       onPress={handleLoadMore}
@@ -82,7 +86,7 @@ const ListFooter: React.FC<ListFooterProps> = ({
           },
         ]}
       >
-        <Text style={styles.loadMoreText}>{t.loadingMore}</Text>
+        <Text style={styles.loadMoreText}>{getTranslation("loadingMore")}</Text>
       </LinearGradient>
     </TouchableOpacity>
   );

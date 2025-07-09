@@ -22,17 +22,17 @@ export interface Message {
   is_deleted: boolean | null;
   is_edited: boolean | null;
   message_type: MessageType | null;
-  client_id?: string | null; // <-- أضف هذا هنا
+  client_id?: string; // في Message فقط، وورثه LocalMessage
 }
 
 // رسائل الكاش (offline/local) - إضافة client_id, status, progress, إلخ
 export type LocalMessage = Message & {
-  client_id?: string;
+  client_id?: string; // في Message فقط، وورثه LocalMessage
   status?: "pending" | "sent" | "failed" | "read";
   uploadProgress?: number;
   deleted_at?: string | null;
   is_read?: boolean;
-  created_at?: string;
+  created_at: string;
   updated_at?: string;
   is_compressed?: boolean;
   localUri?: string;

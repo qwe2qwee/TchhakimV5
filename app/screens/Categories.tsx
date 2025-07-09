@@ -1,4 +1,4 @@
-// Categories.tsx - الملف الرئيسي المحسّن
+// Categories.tsx - حل جذري لمشكلة التعليق
 import CardHomeSkeleton from "@/components/Home/CardHomeSkeleton";
 import CategorySelector from "@/components/Home/CategorySelector";
 import BackButton from "@/components/Home/Details/Backbottun";
@@ -11,14 +11,15 @@ import { categoryOptions, THEME, useResponsive } from "@/constants";
 import { translationFilterPage } from "@/constants/lang";
 import { styles } from "@/constants/styles/categoriesStyles";
 import { useAuth, useAuthLang } from "@/hooks/useAuth";
-import { fetchFilteredProducts } from "@/lib/services/productService";
-import { CategoryLevel, ProductWithImages } from "@/types/category";
+import { fetchFilteredProducts } from "@/lib/supabaseAPIS/Products";
+import { CategoryLevel } from "@/types/category";
+import { ProductDisplay } from "@/types/product";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
-  Dimensions,
   FlatList,
   RefreshControl,
   StatusBar,
@@ -28,12 +29,39 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+// Constants
+const ITEMS_PER_PAGE = 20;
+const CATEGORY_STORAGE_KEY = "last_selected_categories";
+
+// Helper functions
+const saveCategoriesPreference = async (categories: {
+  main: string | null;
+  sub: string | null;
+  subSub: string | null;
+}) => {
+  try {
+    await AsyncStorage.setItem(
+      CATEGORY_STORAGE_KEY,
+      JSON.stringify(categories)
+    );
+  } catch (error) {
+    console.warn("Failed to save categories preference:", error);
+  }
+};
+
+const loadCategoriesPreference = async () => {
+  try {
+    const stored = await AsyncStorage.getItem(CATEGORY_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : null;
+  } catch (error) {
+    console.warn("Failed to load categories preference:", error);
+    return null;
+  }
+};
 
 const Categories = () => {
   const language = useAuthLang();
   const { user } = useAuth();
-  // Memoize translations
   const t = useMemo(() => translationFilterPage[language || "ar"], [language]);
   const responsive = useResponsive();
 
@@ -51,7 +79,7 @@ const Categories = () => {
   const [subSubCategory, setSubSubCategory] = useState<string | null>(null);
 
   // Product and UI states
-  const [products, setProducts] = useState<ProductWithImages[]>([]);
+  const [products, setProducts] = useState<ProductDisplay[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -59,96 +87,180 @@ const Categories = () => {
   const [phone, setPhone] = useState("");
   const [isModalVisible, setModalVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Pagination states
+  const [totalAvailableProducts, setTotalAvailableProducts] =
+    useState<number>(0);
   const [currentOffset, setCurrentOffset] = useState(0);
   const [
     onEndReachedCalledDuringMomentum,
     setOnEndReachedCalledDuringMomentum,
   ] = useState(false);
-  const ITEMS_PER_PAGE = 20;
 
+  // 🔧 الحل الجذري: فصل منطق التحميل تماماً عن useEffect
+  const loadingRef = useRef(false);
+  const categoriesRef = useRef<string>("");
   const currentUserId = useMemo(() => user?.id, [user?.id]);
 
-  // Load products function with improved error handling
+  // Load saved categories on mount
+  useEffect(() => {
+    const loadSavedCategories = async () => {
+      if (!category) {
+        const saved = await loadCategoriesPreference();
+        if (saved) {
+          setMainCategory(saved.main);
+          setSubCategory(saved.sub);
+          setSubSubCategory(saved.subSub);
+        }
+      }
+    };
+
+    loadSavedCategories();
+  }, [category]);
+
+  // 🔧 دالة التحميل مستقلة تماماً بدون dependencies معقدة
+  const loadProductsData = async (
+    main: string | null,
+    sub: string | null,
+    subSub: string | null,
+    isRefresh: boolean = false,
+    isLoadMore: boolean = false,
+    currentProducts: ProductDisplay[] = [],
+    offset: number = 0
+  ) => {
+    try {
+      const actualOffset = isRefresh ? 0 : isLoadMore ? offset : 0;
+
+      const fetchedProducts = await fetchFilteredProducts(
+        main,
+        sub,
+        subSub,
+        ITEMS_PER_PAGE,
+        actualOffset
+      );
+
+      return {
+        products: fetchedProducts,
+        success: true,
+        error: null,
+      };
+    } catch (err) {
+      console.error("Error in loadProductsData:", err);
+      return {
+        products: [],
+        success: false,
+        error: t.fetchError || "Failed to load products",
+      };
+    }
+  };
+
+  // 🔧 دالة التحميل الرئيسية
   const loadProducts = useCallback(
     async (isRefresh: boolean = false, isLoadMore: boolean = false) => {
-      try {
-        const offset = isRefresh ? 0 : isLoadMore ? currentOffset : 0;
+      // منع التحميل المتكرر
+      if (loadingRef.current) return;
+      loadingRef.current = true;
 
+      try {
         if (isRefresh) setRefreshing(true);
         else if (isLoadMore) setLoadingMore(true);
         else setLoading(true);
 
-        const fetchedProducts = await fetchFilteredProducts(
+        const result = await loadProductsData(
           mainCategory,
           subCategory,
           subSubCategory,
-          ITEMS_PER_PAGE,
-          offset
+          isRefresh,
+          isLoadMore,
+          products,
+          currentOffset
         );
 
-        if (isRefresh) {
-          setProducts(fetchedProducts);
-          setCurrentOffset(ITEMS_PER_PAGE);
-          setHasMoreData(fetchedProducts.length === ITEMS_PER_PAGE);
-        } else if (isLoadMore) {
-          // Improved duplicate prevention
-          const existingIds = new Set(products.map((p) => p.product_id));
-          const newProducts = fetchedProducts.filter(
-            (p) => !existingIds.has(p.product_id)
-          );
+        if (result.success) {
+          if (isRefresh) {
+            setProducts(result.products);
+            setCurrentOffset(ITEMS_PER_PAGE);
+            setHasMoreData(result.products.length === ITEMS_PER_PAGE);
+            setTotalAvailableProducts(result.products.length);
+          } else if (isLoadMore) {
+            const existingIds = new Set(products.map((p) => p.id));
+            const newProducts = result.products.filter(
+              (p) => !existingIds.has(p.id)
+            );
 
-          if (newProducts.length > 0) {
-            setProducts((prev) => [...prev, ...newProducts]);
+            if (newProducts.length > 0) {
+              setProducts((prev) => [...prev, ...newProducts]);
+              setTotalAvailableProducts((prev) => prev + newProducts.length);
+            }
+            setCurrentOffset((prev) => prev + ITEMS_PER_PAGE);
+            setHasMoreData(result.products.length === ITEMS_PER_PAGE);
+          } else {
+            setProducts(result.products);
+            setCurrentOffset(ITEMS_PER_PAGE);
+            setHasMoreData(result.products.length === ITEMS_PER_PAGE);
+            setTotalAvailableProducts(result.products.length);
           }
-          setCurrentOffset((prev) => prev + ITEMS_PER_PAGE);
-          setHasMoreData(fetchedProducts.length === ITEMS_PER_PAGE);
+          setError(null);
         } else {
-          setProducts(fetchedProducts);
-          setCurrentOffset(ITEMS_PER_PAGE);
-          setHasMoreData(fetchedProducts.length === ITEMS_PER_PAGE);
-        }
-
-        setError(null);
-      } catch (err) {
-        const errorMessage = t.fetchError || "Failed to load products";
-        console.error("Error in loadProducts:", err);
-        setError(errorMessage);
-
-        // Show alert only if not loading more (to avoid interrupting user)
-        if (!isLoadMore) {
-          Alert.alert(t.errorTitle, errorMessage);
+          setError(result.error);
+          if (!isLoadMore) {
+            Alert.alert(t.errorTitle, result.error || t.fetchError);
+          }
         }
       } finally {
         setLoading(false);
         setRefreshing(false);
         setLoadingMore(false);
+        loadingRef.current = false;
       }
     },
-    [mainCategory, subCategory, subSubCategory, currentOffset, products, t]
+    [mainCategory, subCategory, subSubCategory, products, currentOffset, t]
   );
 
-  // Reset pagination when categories change
+  // 🔧 useEffect منفصل للتحقق من تغيير التصنيفات فقط
   useEffect(() => {
-    setCurrentOffset(0);
-    setHasMoreData(true);
-    setProducts([]); // Clear products immediately for better UX
-    loadProducts(false, false);
-  }, [mainCategory, subCategory, subSubCategory]);
+    const categoryKey = `${mainCategory}-${subCategory}-${subSubCategory}`;
+
+    // التحقق من تغيير التصنيفات فعلياً
+    if (categoryKey !== categoriesRef.current) {
+      categoriesRef.current = categoryKey;
+
+      // حفظ التصنيفات
+      saveCategoriesPreference({
+        main: mainCategory,
+        sub: subCategory,
+        subSub: subSubCategory,
+      });
+
+      // إعادة تعيين البيانات
+      setProducts([]);
+      setCurrentOffset(0);
+      setHasMoreData(true);
+      setTotalAvailableProducts(0);
+      setError(null);
+
+      // تحميل البيانات الجديدة
+      if (!loadingRef.current) {
+        loadProducts(false, false);
+      }
+    }
+  }, [mainCategory, subCategory, subSubCategory]); // dependencies محدودة
 
   // Handle refresh
   const handleRefresh = useCallback(() => {
+    if (loadingRef.current) return;
+
     setCurrentOffset(0);
     setHasMoreData(true);
+    setError(null);
     loadProducts(true, false);
   }, [loadProducts]);
 
-  // Improved handleLoadMore with momentum protection
+  // Handle load more
   const handleLoadMore = useCallback(() => {
     if (
       !onEndReachedCalledDuringMomentum &&
       !loadingMore &&
+      !loading &&
+      !loadingRef.current &&
       hasMoreData &&
       products.length > 0
     ) {
@@ -158,6 +270,7 @@ const Categories = () => {
   }, [
     onEndReachedCalledDuringMomentum,
     loadingMore,
+    loading,
     hasMoreData,
     products.length,
     loadProducts,
@@ -179,27 +292,30 @@ const Categories = () => {
     },
     []
   );
-  console.log(products[0]);
 
-  // Memoized render functions
+  // Modal handlers
+  const openPhoneModal = useCallback(() => setModalVisible(true), []);
+  const closePhoneModal = useCallback(() => setModalVisible(false), []);
+
+  // Render product card
   const renderProductCard = useCallback(
-    ({ item }: { item: ProductWithImages }) => (
+    ({ item }: { item: ProductDisplay }) => (
       <View style={styles.productCardContainer}>
         <CardHome
-          key={item.product_id}
-          item={item as any} // Removed 'as any' - fix CardHome props type instead
+          key={item.id}
+          item={item}
           currentUserId={currentUserId}
           isGuest={isGuest}
-          setModalVisible={() => setModalVisible(true)}
+          setModalVisible={openPhoneModal}
           setPhone={setPhone}
-          isOwnerProduct={item.user_id === currentUserId}
+          isOwnerProduct={item.owner.id === currentUserId}
         />
       </View>
     ),
-    [currentUserId, isGuest]
+    [currentUserId, isGuest, openPhoneModal]
   );
 
-  // Memoized category data
+  // Get category data
   const getCategoryData = useCallback(
     (level: number) => {
       if (level === 1) {
@@ -214,18 +330,25 @@ const Categories = () => {
       if (level === 2 && mainCategory) {
         return [
           { value: "all", label: { ar: "الكل", en: "All", fr: "Tous" } },
-          ...categoryOptions.category2[mainCategory],
+          ...(categoryOptions.category2?.[mainCategory] ?? []),
         ];
       }
 
       if (level === 3 && subCategory) {
-        return categoryOptions.category3[subCategory] || [];
+        return categoryOptions.category3?.[subCategory] ?? [];
       }
 
       return [];
     },
     [mainCategory, subCategory]
   );
+
+  // Key extractor
+  const keyExtractor = useCallback((item: ProductDisplay) => {
+    return item.updated_at
+      ? `${item.id}-${item.updated_at}`
+      : item.id.toString();
+  }, []);
 
   return (
     <View style={styles.container}>
@@ -246,7 +369,6 @@ const Categories = () => {
           style={styles.headerGradient}
         >
           <View style={styles.headerContent}>
-            {/* Header with Back Button */}
             <View style={styles.headerRow}>
               <View style={styles.headerBack}>
                 <BackButton
@@ -263,7 +385,6 @@ const Categories = () => {
               <View style={styles.headerSpacer} />
             </View>
 
-            {/* Category Selectors */}
             <View style={styles.categorySelectors}>
               {mainCategory && (
                 <CategorySelector
@@ -315,7 +436,7 @@ const Categories = () => {
               <FlatList
                 data={products}
                 renderItem={renderProductCard}
-                keyExtractor={(item) => `${item.product_id}-${item.updated_at}`}
+                keyExtractor={keyExtractor}
                 contentContainerStyle={styles.flatListContent}
                 onEndReached={handleLoadMore}
                 onEndReachedThreshold={0.1}
@@ -352,11 +473,10 @@ const Categories = () => {
           )}
         </View>
 
-        {/* Phone Modal */}
         <PhoneNumberModal
           phoneNumber={phone}
           isVisible={isModalVisible}
-          onClose={() => setModalVisible(false)}
+          onClose={closePhoneModal}
           lang={language}
         />
       </SafeAreaView>

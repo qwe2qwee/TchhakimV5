@@ -1,3 +1,18 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+// import { useKeyboard } from "@react-native-community/hooks"; // اختياري
+
 import Backbottun from "@/components/Home/Details/Backbottun";
 import ChatInput from "@/components/Home/Details/messaging/ChatInput";
 import ProductDetailsN from "@/components/Home/Details/NHome/ProductDetailssN";
@@ -9,170 +24,253 @@ import GetCityName from "@/constants/GetArabicCityName";
 import { useAuth } from "@/hooks/useAuth";
 import { getProductById } from "@/lib/supabaseAPIS/Products";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
-import { useEffect, useState } from "react";
-import {
-  Dimensions,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+// مكونات محسنة للذاكرة - أسماء أوضح
+const UserTopHomeMemo = React.memo(UserTopHome);
+const ProductDetailsNMemo = React.memo(ProductDetailsN);
+const ProductMessagingNMemo = React.memo(ProductMessagingN);
+const BackButtonMemo = React.memo(Backbottun);
+const ChatInputMemo = React.memo(ChatInput);
+
+// مكون التحميل المحسن
+const LoadingScreen = React.memo(() => (
+  <View style={styles.loadingContainer}>
+    <ActivityIndicator size="large" color="#FF6E4E" />
+    <Text style={styles.loadingText}>جاري التحميل...</Text>
+  </View>
+));
+
+// مكون الخطأ المحسن
+const ErrorScreen = React.memo(
+  ({ error, onRetry }: { error: string; onRetry: () => void }) => (
+    <View style={styles.errorContainer}>
+      <Text style={styles.errorText}>حدث خطأ: {error}</Text>
+      <TouchableOpacity style={styles.retryButton} onPress={onRetry}>
+        <Text style={styles.retryButtonText}>إعادة المحاولة</Text>
+      </TouchableOpacity>
+    </View>
+  )
+);
+
+// أنماط ثابتة خارج الكومبوننت
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: "#666",
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    padding: 20,
+  },
+  errorText: {
+    fontSize: 16,
+    color: "#FF6E4E",
+    textAlign: "center",
+    marginBottom: 20,
+  },
+  retryButton: {
+    backgroundColor: "#FF6E4E",
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "600",
+  },
+});
 
 export default function ProductDetailsPageN() {
   const { lang: language, user } = useAuth();
   const insets = useSafeAreaInsets();
-  const isGuest = !user || user.isGuest;
+  const screenData = useWindowDimensions();
+
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  // const keyboard = useKeyboard(); // طريقة بديلة
+  // const keyboardVisible = keyboard.keyboardShown;
 
   const {
     currentProduct,
-    currentOwnerUser,
     productId,
-    setCurrentOwnerUser,
     setCurrentProduct,
+    error,
+    setLoading,
+    setError,
   } = useProductDetailsNStore();
 
-  useEffect(() => {
-    async function loadProduct() {
-      useProductDetailsNStore.getState().setLoading(true);
-      const { product, error } = await getProductById(productId!);
-      useProductDetailsNStore.getState().setLoading(false);
+  const isGuest = !user || user.isGuest;
+
+  // دالة تحميل المنتج محسنة
+  const loadProduct = useCallback(async () => {
+    if (!productId) return;
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const { product, error } = await getProductById(productId);
 
       if (error) {
-        useProductDetailsNStore
-          .getState()
-          .setError(
-            typeof error === "object" && error && "message" in error
-              ? (error as { message?: string }).message || "Unknown error"
-              : "Unknown error"
-          );
+        const errorMessage =
+          typeof error === "object" && error && "message" in error
+            ? (error as { message?: string }).message || "Unknown error"
+            : "Unknown error";
+        setError(errorMessage);
         return;
       }
 
       if (product) {
-        setCurrentProduct({
-          id: product.product_id,
-          ...product,
-        });
-        setCurrentOwnerUser(product.owner);
+        setCurrentProduct(product);
       }
+    } catch (err) {
+      setError("حدث خطأ في تحميل البيانات");
+    } finally {
+      setLoading(false);
     }
+  }, [productId, setCurrentProduct, setLoading, setError]);
 
-    if (productId) loadProduct();
-  }, [productId]);
-
-  const [screenData, setScreenData] = useState(Dimensions.get("window"));
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-
+  // تحميل المنتج عند تغيير productId
   useEffect(() => {
-    const subscription = Dimensions.addEventListener("change", ({ window }) => {
-      setScreenData(window);
-    });
+    loadProduct();
+  }, [loadProduct]);
 
+  // معالجة الكيبورد محسنة
+  useEffect(() => {
     const keyboardDidShowListener = Keyboard.addListener(
       "keyboardDidShow",
-      () => {
-        setKeyboardVisible(true);
-      }
+      () => setKeyboardVisible(true)
     );
 
     const keyboardDidHideListener = Keyboard.addListener(
       "keyboardDidHide",
-      () => {
-        setKeyboardVisible(false);
-      }
+      () => setKeyboardVisible(false)
     );
 
     return () => {
-      subscription?.remove();
       keyboardDidShowListener.remove();
       keyboardDidHideListener.remove();
     };
   }, []);
 
-  const timeAgo = calculateTimeAgo(currentProduct?.created_at, language);
-  const city = GetCityName(currentProduct?.location ?? "", language);
+  // حسابات محسنة باستخدام useMemo
+  const timeAgo = useMemo(
+    () => calculateTimeAgo(currentProduct?.created_at, language),
+    [currentProduct?.created_at, language]
+  );
 
-  // Dynamic sizing calculations
-  const isSmallDevice = screenData.width < 350;
-  const isTablet = screenData.width >= 768;
+  const city = useMemo(
+    () => GetCityName(currentProduct?.location ?? "", language),
+    [currentProduct?.location, language]
+  );
 
-  // Calculate keyboard offset dynamically
-  const keyboardVerticalOffset =
-    Platform.OS === "ios" ? insets.top : isSmallDevice ? 10 : 20;
+  // حسابات الشاشة محسنة
+  const deviceMetrics = useMemo(() => {
+    const isSmallDevice = screenData.width < 350;
+    const isTablet = screenData.width >= 768;
 
-  // Calculate chat input height for proper spacing
-  const chatInputHeight =
-    Platform.OS === "ios"
-      ? (isSmallDevice ? 50 : 60) + insets.bottom
-      : isSmallDevice
-      ? 40
-      : 50;
+    const keyboardVerticalOffset =
+      Platform.OS === "ios" ? insets.top + 10 : isSmallDevice ? 10 : 20;
 
-  const styles = StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "#FFFFFF",
-    },
-    contentContainer: {
-      flex: 1,
-    },
-    scrollableContent: {
-      paddingHorizontal: isSmallDevice ? 4 : isTablet ? 4 : 4,
-      paddingBottom: chatInputHeight + 30, // Minimal extra space for chat input
-    },
-  });
+    const chatInputHeight =
+      Platform.OS === "ios"
+        ? (isSmallDevice ? 50 : 60) + insets.bottom
+        : isSmallDevice
+        ? 40
+        : 50;
+
+    return {
+      isSmallDevice,
+      isTablet,
+      keyboardVerticalOffset,
+      chatInputHeight,
+    };
+  }, [screenData.width, insets.top, insets.bottom]);
+
+  // بيانات المستخدم محسنة
+  const userDisplayData = useMemo(() => {
+    return {
+      fullName: currentProduct?.owner?.fullName ?? "Unknown",
+      profileImage: currentProduct?.owner?.profileImage ?? "",
+      isLoading: false,
+    };
+  }, [currentProduct?.owner?.fullName, currentProduct?.owner?.profileImage]);
+
+  // الأنماط الديناميكية محسنة
+  const dynamicStyles = useMemo(
+    () =>
+      StyleSheet.create({
+        container: {
+          flex: 1,
+          backgroundColor: "#FFFFFF",
+        },
+        contentContainer: {
+          flex: 1,
+        },
+        scrollableContent: {
+          paddingHorizontal: deviceMetrics.isSmallDevice
+            ? 4
+            : deviceMetrics.isTablet
+            ? 4
+            : 4,
+          paddingBottom: deviceMetrics.chatInputHeight + 30,
+        },
+      }),
+    [deviceMetrics]
+  );
+
+  if (error) {
+    return <ErrorScreen error={error} onRetry={loadProduct} />;
+  }
+
+  if (!currentProduct) {
+    return <LoadingScreen />;
+  }
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={dynamicStyles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+      keyboardVerticalOffset={deviceMetrics.keyboardVerticalOffset}
       enabled={keyboardVisible}
     >
-      <View style={styles.contentContainer}>
-        {/* Scrollable content area */}
+      <View style={dynamicStyles.contentContainer}>
+        {/* المحتوى القابل للتمرير */}
         <ReusableSafeAreaView
-          contentContainerStyle={styles.scrollableContent}
+          contentContainerStyle={dynamicStyles.scrollableContent}
           keyboardShouldPersistTaps="handled"
-          dynamicPadding={false} // We handle padding manually for better control
-          showsVerticalScrollIndicator={!isSmallDevice}
+          dynamicPadding={false}
+          showsVerticalScrollIndicator={!deviceMetrics.isSmallDevice}
         >
-          <Backbottun tintColor="#FF6E4E" variant="primary" />
+          <BackButtonMemo tintColor="#FF6E4E" variant="primary" />
 
-          {currentProduct && (
-            <UserTopHome
-              timeAgo={timeAgo}
-              city={city}
-              lang={language}
-              isOwner={true}
-              item={currentProduct as any}
-              userId={user?.id || ""}
-              isGuest={currentOwnerUser?.isGuest ?? false}
-              userDisplayData={
-                currentOwnerUser &&
-                typeof currentOwnerUser.isLoading === "boolean"
-                  ? {
-                      fullName: currentOwnerUser.fullName ?? "Unknown",
-                      profileImage: currentOwnerUser.profileImage ?? "",
-                      isLoading: currentOwnerUser.isLoading ?? false,
-                    }
-                  : {
-                      fullName: currentOwnerUser?.fullName ?? "Unknown",
-                      profileImage: currentOwnerUser?.profileImage ?? "",
-                      isLoading: currentOwnerUser?.isLoading ?? false,
-                    }
-              }
-            />
-          )}
+          <UserTopHomeMemo
+            timeAgo={timeAgo}
+            city={city}
+            lang={language}
+            isOwner={true}
+            item={currentProduct}
+            userId={user?.id || ""}
+            isGuest={isGuest}
+            userDisplayData={userDisplayData}
+          />
 
-          <ProductDetailsN />
-          <ProductMessagingN />
+          <ProductDetailsNMemo />
+          <ProductMessagingNMemo />
         </ReusableSafeAreaView>
 
-        {/* Fixed ChatInput outside the scrollable area */}
-        {!isGuest && <ChatInput language={language} />}
+        {/* مدخل الدردشة المثبت */}
+        {!isGuest && <ChatInputMemo language={language} />}
       </View>
     </KeyboardAvoidingView>
   );

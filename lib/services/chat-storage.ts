@@ -1,7 +1,7 @@
 import { LocalMessage } from "@/types/chat-types";
 import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system";
-import { v4 as uuidv4 } from "uuid";
+import uuid from "react-native-uuid";
 
 const MESSAGE_DIR = FileSystem.documentDirectory + "messages/";
 
@@ -33,9 +33,11 @@ export class OptimizedChatsStorage {
     }
   }
 
-  static async loadMessages(chatId: string): Promise<LocalMessage[]> {
-    // Check cache first
-    if (this.messageCache[chatId]) {
+  static async loadMessages(
+    chatId: string,
+    forceReload = false
+  ): Promise<LocalMessage[]> {
+    if (!forceReload && this.messageCache[chatId]) {
       return this.messageCache[chatId];
     }
 
@@ -59,36 +61,41 @@ export class OptimizedChatsStorage {
   }
 
   static async saveMessagesWithLock(chatId: string, messages: LocalMessage[]) {
-    // Get existing queue or create new one
-    let queue = this.writeQueue.get(chatId);
-    if (!queue) {
-      queue = Promise.resolve();
-    }
+    let queue = this.writeQueue.get(chatId) ?? Promise.resolve();
 
-    // Chain write operations
-    const newQueue = queue.then(async () => {
-      try {
-        await this.ensureMessageDir();
-        const path = this.getMessageFilePath(chatId);
-        await FileSystem.writeAsStringAsync(path, JSON.stringify(messages));
-        this.messageCache[chatId] = messages;
-      } catch (error) {
-        console.error("Write operation failed:", error);
-      }
-    });
+    const newQueue = queue
+      .then(async () => {
+        try {
+          await this.ensureMessageDir();
+          const path = this.getMessageFilePath(chatId);
+          await FileSystem.writeAsStringAsync(path, JSON.stringify(messages));
+          this.messageCache[chatId] = messages;
+        } catch (error) {
+          console.error("Write operation failed:", error);
+        }
+      })
+      .finally(() => {
+        // cleanup or optional: remove from queue
+      });
 
     this.writeQueue.set(chatId, newQueue);
     return newQueue;
   }
 
   static async addMessage(chatId: string, message: LocalMessage) {
-    // Ensure client_id exists for local tracking
     if (!message.client_id) {
-      message.client_id = `local_${uuidv4()}`;
+      message.client_id = `local_${uuid.v4()}`;
     }
 
     const messages = await this.loadMessages(chatId);
     messages.push(message);
+
+    // Sort by created_at to preserve order
+    messages.sort(
+      (a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+
     await this.saveMessagesWithLock(chatId, messages);
   }
 
@@ -167,14 +174,29 @@ export class OptimizedChatsStorage {
     return updated;
   }
 
-  // New optimization: Batch message saving
+  static async getLastMessage(chatId: string): Promise<LocalMessage | null> {
+    const messages = await this.loadMessages(chatId);
+    if (!messages.length) return null;
+
+    // الرسائل مرتبة حسب التاريخ، لكن نضمن ذلك
+    const sorted = messages.sort(
+      (a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+
+    return sorted[sorted.length - 1] ?? null;
+  }
+
   static async batchAddMessages(chatId: string, newMessages: LocalMessage[]) {
     const messages = await this.loadMessages(chatId);
-    const updatedMessages = [...messages, ...newMessages];
+    const updatedMessages = [...messages, ...newMessages].sort(
+      (a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+
     await this.saveMessagesWithLock(chatId, updatedMessages);
   }
 
-  // New feature: Paginated loading
   static async getPaginatedMessages(
     chatId: string,
     page: number = 1,

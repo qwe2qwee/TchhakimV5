@@ -121,12 +121,26 @@ export interface Message {
 }
 
 export interface Thread {
-  thread_id: string;
-  product_id: string;
-  created_at: string;
-  updated_at: string;
-  messages?: Message[];
-  participants?: Array<{ thread_id: string; user_id: string }>;
+  thread_id: string; // UUID
+  product_id: string; // UUID
+  created_at: string; // ISO Timestamp string
+  updated_at: string; // ISO Timestamp string
+  messages?: Message[]; // اختياري عند جلب الـ Thread مع الرسائل
+  participants?: Participant[]; // اختياري عند جلب المشاركين
+}
+
+export interface Message {
+  message_id: string; // UUID
+  thread_id: string; // UUID (FK إلى Thread)
+  sender_id: string; // UUID (FK إلى User)
+  message: string;
+  is_read: boolean;
+  created_at: string; // ISO Timestamp string
+}
+
+export interface Participant {
+  thread_id: string; // UUID
+  user_id: string; // UUID (FK إلى User)
 }
 
 // at the bottom of supabase.ts (after your other exports):
@@ -211,6 +225,30 @@ export interface ProductStructure2 extends ProductBase {
 
 // Union type for all possible product structures
 export type ProductList = ProductStructure1 | ProductStructure2;
+export interface ProductDisplay {
+  id: string;
+  title: string;
+  description?: string;
+  price: number;
+  condition: string;
+  is_featured: boolean;
+  is_negotiable: boolean;
+  location?: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  city?: string;
+  images: string[];
+  owner: {
+    id: string;
+    fullName: string;
+    profileImage: string | null;
+    phone?: string; // إذا كنت تسحب رقم الهاتف
+  };
+  main_category_id?: string;
+  sub_category_id?: string;
+  sub_sub_category_id?: string;
+}
 
 export interface WishlistItem {
   added_at: string;
@@ -233,4 +271,28 @@ export interface WishlistItem {
       profile_image: string;
     };
   };
+}
+
+export interface MessageBubbleProps {
+  message: Message;
+  isMyMessage: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+  language: string;
+  currentUserId: string;
+  productOwnerId: string;
+}
+
+export interface ProductPayload {
+  title: string;
+  description: string;
+  price: number;
+  is_negotiable: boolean;
+  condition: "new";
+  main_category_id: string;
+  sub_category_id?: string;
+  sub_sub_category_id?: string;
+  location: string;
+  images: string[];
+  tag_ids: string[];
 }

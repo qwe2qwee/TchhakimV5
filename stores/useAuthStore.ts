@@ -4,6 +4,7 @@ import {
   signInErrorMessages,
 } from "@/constants/langs/AuthLang";
 import { cleanupLastSeenTracking } from "@/lib/lastSeenTracker";
+import { ChatService } from "@/lib/services/chat-list-service";
 import { Language } from "@/types";
 import { language } from "@/types/category";
 import { UserProfile } from "@/types/product";
@@ -409,7 +410,7 @@ export const useAuthStore = create<AuthState>()(
 
         try {
           const currentUser = get().user;
-
+          ChatService.stopCacheReconciliation();
           await cleanupLastSeenTracking();
 
           if (currentUser && !currentUser.isGuest) {

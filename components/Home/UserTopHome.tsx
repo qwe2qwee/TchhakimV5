@@ -1,11 +1,18 @@
 import { translationUserTop } from "@/constants/langs/HomeLang";
-import { ProductList } from "@/types/product";
-import React, { useCallback, useEffect, useState } from "react";
+import { ProductDisplay } from "@/types/product";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
   Animated,
   Dimensions,
   Image,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -21,7 +28,7 @@ interface UserTopHomeProps {
   lang: "ar" | "en" | "fr";
   timeAgo: string;
   city: string;
-  item: ProductList;
+  item: ProductDisplay;
   userId: string;
   isGuest: boolean;
   isOwner: boolean;
@@ -36,7 +43,261 @@ interface UserTopHomeProps {
   isLiked?: boolean;
   loading?: boolean;
   showShadow?: boolean;
+  // إضافة prop للترجمة لتحسين الأداء
+  translations?: {
+    loginRequired: string;
+    productDetailsError: string;
+    share: string;
+  };
 }
+
+// مكون Loading/Fallback للحالات الغير متوقعة
+const LoadingFallback: React.FC<{ message?: string }> = ({
+  message = "جاري التحميل...",
+}) => (
+  <View style={[styles.container, styles.loadingContainer]}>
+    <ActivityIndicator size="small" color="#6b7280" />
+    <Text style={styles.loadingText}>{message}</Text>
+  </View>
+);
+const IconButton: React.FC<{
+  onPress: () => void;
+  icon: any;
+  size: number;
+  iconSize: number;
+  backgroundColor: string;
+  iconColor: string;
+  borderColor?: string;
+  disabled?: boolean;
+  isLoading?: boolean;
+  style?: any;
+}> = ({
+  onPress,
+  icon,
+  size,
+  iconSize,
+  backgroundColor,
+  iconColor,
+  borderColor,
+  disabled = false,
+  isLoading = false,
+  style,
+}) => (
+  <TouchableOpacity
+    activeOpacity={0.7}
+    disabled={disabled}
+    onPress={onPress}
+    style={[
+      {
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor,
+        justifyContent: "center",
+        alignItems: "center",
+        borderWidth: borderColor ? 1 : 0,
+        borderColor: borderColor || "transparent",
+      },
+      style,
+    ]}
+  >
+    {isLoading ? (
+      <ActivityIndicator size="small" color={iconColor} />
+    ) : (
+      <Image
+        source={icon}
+        style={{
+          width: iconSize,
+          height: iconSize,
+          tintColor: iconColor,
+        }}
+        resizeMode="contain"
+      />
+    )}
+  </TouchableOpacity>
+);
+
+// مكون صورة المستخدم
+const ProfileImage: React.FC<{
+  image?: string;
+  isLoading: boolean;
+  isOwner: boolean;
+  isGuest: boolean;
+  size: number;
+  onPress: () => void;
+}> = ({ image, isLoading, isOwner, isGuest, size, onPress }) => (
+  <TouchableOpacity
+    activeOpacity={isOwner ? 1 : 0.7}
+    onPress={onPress}
+    disabled={isOwner}
+    style={{ position: "relative" }}
+  >
+    <View style={{ position: "relative" }}>
+      {image ? (
+        <Image
+          source={{ uri: image }}
+          style={[
+            styles.profileImage,
+            {
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+            },
+          ]}
+          resizeMode="cover"
+        />
+      ) : (
+        <View
+          style={[
+            styles.profilePlaceholder,
+            {
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+            },
+          ]}
+        >
+          {isLoading ? (
+            <ActivityIndicator size="small" color="#6b7280" />
+          ) : (
+            <Image
+              source={isGuest && icons.unUser}
+              style={[
+                styles.profileIcon,
+                {
+                  width: size * 0.5,
+                  height: size * 0.5,
+                },
+              ]}
+              resizeMode="contain"
+            />
+          )}
+        </View>
+      )}
+      {/* مؤشر الحالة للمالك */}
+      {isOwner && (
+        <View
+          style={[
+            styles.onlineIndicator,
+            {
+              width: size * 0.25,
+              height: size * 0.25,
+              borderRadius: size * 0.125,
+            },
+          ]}
+        />
+      )}
+    </View>
+  </TouchableOpacity>
+);
+
+// مكون شارة المعلومات
+const InfoBadge: React.FC<{
+  icon: any;
+  text: string;
+  bgColor: string;
+  textColor: string;
+  iconColor: string;
+  lang: "ar" | "en" | "fr";
+  isSmallScreen: boolean;
+  screenWidth: number;
+}> = ({
+  icon,
+  text,
+  bgColor,
+  textColor,
+  iconColor,
+  lang,
+  isSmallScreen,
+  screenWidth,
+}) => {
+  const fontSize = isSmallScreen ? 10 : 11;
+  const paddingHorizontal = isSmallScreen ? 6 : 8;
+  const paddingVertical = isSmallScreen ? 2 : 3;
+  const smallIconSize = isSmallScreen ? 10 : 12;
+
+  return (
+    <View
+      style={[
+        styles.infoBadge,
+        {
+          flexDirection: lang === "ar" ? "row-reverse" : "row",
+          backgroundColor: bgColor,
+          paddingHorizontal,
+          paddingVertical,
+          maxWidth: screenWidth * 0.25,
+        },
+      ]}
+    >
+      <Image
+        source={icon}
+        style={{
+          width: smallIconSize,
+          height: smallIconSize,
+          tintColor: iconColor,
+          marginLeft: lang === "ar" ? 4 : 0,
+          marginRight: lang === "ar" ? 0 : 4,
+        }}
+        resizeMode="contain"
+      />
+      <Text
+        style={{
+          color: textColor,
+          fontSize,
+          fontWeight: "500",
+        }}
+        numberOfLines={1}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+};
+
+// مكون زر الإعجاب
+const LikeButton: React.FC<{
+  liked: boolean;
+  isLoading: boolean;
+  onPress: () => void;
+  size: number;
+  iconSize: number;
+  isDisabled: boolean;
+  animation: Animated.Value;
+}> = ({ liked, isLoading, onPress, size, iconSize, isDisabled, animation }) => (
+  <Animated.View style={{ transform: [{ scale: animation }] }}>
+    <IconButton
+      onPress={onPress}
+      icon={liked ? icons.heartFill : icons.heart}
+      size={size}
+      iconSize={iconSize}
+      backgroundColor={liked ? "#ec4899" : "#f3f4f6"}
+      iconColor={liked ? "#ffffff" : "#6b7280"}
+      borderColor={liked ? undefined : "#e5e7eb"}
+      disabled={isDisabled}
+      isLoading={isLoading}
+      style={{ opacity: isDisabled ? 0.5 : 1 }}
+    />
+  </Animated.View>
+);
+
+// مكون زر المشاركة
+const ShareButton: React.FC<{
+  onPress: () => void;
+  size: number;
+  iconSize: number;
+  isDisabled: boolean;
+}> = ({ onPress, size, iconSize, isDisabled }) => (
+  <IconButton
+    onPress={onPress}
+    icon={icons.shareH}
+    size={size}
+    iconSize={iconSize}
+    backgroundColor="#fb923c"
+    iconColor="#ffffff"
+    disabled={isDisabled}
+    style={{ opacity: isDisabled ? 0.5 : 1 }}
+  />
+);
 
 const UserTopHome: React.FC<UserTopHomeProps> = ({
   lang,
@@ -50,32 +311,68 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
   onShare,
   isGuest,
   onUserPress,
-  isLiked = false,
+  isLiked,
   loading = false,
   showShadow = true,
+  translations: propTranslations,
 }) => {
-  const t = translationUserTop[lang];
-  const [liked, setLiked] = useState(isLiked);
+  // التحقق من صحة البيانات مع fallback أفضل
+  if (!item?.id) {
+    return <LoadingFallback message="لا توجد بيانات للعرض" />;
+  }
+
+  const likeAnimation = useRef(new Animated.Value(1)).current;
+  const [liked, setLiked] = useState(isLiked ?? false);
   const [isLoadingLike, setIsLoadingLike] = useState(false);
-  const [likeAnimation] = useState(new Animated.Value(1));
+  const [screenWidth, setScreenWidth] = useState(
+    Dimensions.get("window").width
+  );
 
-  // Dynamic sizing based on screen width
-  const screenWidth = Dimensions.get("window").width;
-  const isSmallScreen = screenWidth < 380;
-  const isMediumScreen = screenWidth >= 380 && screenWidth < 414;
+  // تحسين الترجمة - استخدام prop إذا متوفر، وإلا الافتراضي
+  const translations = useMemo(() => {
+    if (propTranslations) return propTranslations;
 
-  // Dynamic sizes
-  const profileSize = isSmallScreen ? 48 : isMediumScreen ? 52 : 56;
-  const actionButtonSize = isSmallScreen ? 38 : isMediumScreen ? 42 : 48;
-  const iconSize = isSmallScreen ? 20 : isMediumScreen ? 22 : 24;
-  const smallIconSize = isSmallScreen ? 10 : 12;
-  const containerPadding = isSmallScreen ? 12 : isMediumScreen ? 16 : 20;
+    const t = translationUserTop[lang];
+    return {
+      loginRequired: t.loginRequired,
+      productDetailsError: t.productDetailsError,
+      share: t.share,
+    };
+  }, [lang, propTranslations]);
 
+  // تحديث أبعاد الشاشة عند التغيير
   useEffect(() => {
-    if (!isOwner && item?.product_id) {
+    const updateSize = () => {
+      const { width } = Dimensions.get("window");
+      setScreenWidth(width);
+    };
+
+    const subscription = Dimensions.addEventListener("change", updateSize);
+    return () => subscription?.remove?.();
+  }, []);
+
+  // الأبعاد والأحجام الديناميكية
+  const screenDimensions = useMemo(() => {
+    const isSmallScreen = screenWidth < 380;
+    const isMediumScreen = screenWidth >= 380 && screenWidth < 414;
+
+    return {
+      screenWidth,
+      isSmallScreen,
+      isMediumScreen,
+      profileSize: isSmallScreen ? 48 : isMediumScreen ? 52 : 56,
+      actionButtonSize: isSmallScreen ? 38 : isMediumScreen ? 42 : 48,
+      iconSize: isSmallScreen ? 20 : isMediumScreen ? 22 : 24,
+      containerPadding: isSmallScreen ? 12 : isMediumScreen ? 16 : 20,
+    };
+  }, [screenWidth]);
+
+  // جلب حالة الإعجاب فقط إذا لم تكن متوفرة - تحسين الشرط
+  useEffect(() => {
+    if (!isOwner && item.id && typeof isLiked !== "boolean") {
       const checkLikeStatus = async () => {
         try {
-          const isLiked = await isProductLikedByUser(userId, item.product_id);
+          const isLiked = await isProductLikedByUser(userId, item.id);
           setLiked(isLiked);
         } catch (error) {
           console.error("Failed to check like status:", error);
@@ -83,7 +380,14 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
       };
       checkLikeStatus();
     }
-  }, [userId, item?.product_id, isOwner]);
+  }, [userId, item.id, isOwner, isLiked]);
+
+  // تحديث الحالة المحلية عند تغيير isLiked
+  useEffect(() => {
+    if (typeof isLiked === "boolean") {
+      setLiked(isLiked);
+    }
+  }, [isLiked]);
 
   const animateLike = useCallback(() => {
     Animated.sequence([
@@ -101,19 +405,19 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
   }, [likeAnimation]);
 
   const handleLikePress = useCallback(async () => {
-    if (isLoadingLike || !item?.product_id) return;
+    if (isLoadingLike) return;
 
     if (isGuest) {
       Toast.show({
         type: "info",
-        text1: t.loginRequired,
+        text1: translations.loginRequired,
       });
       return;
     }
 
     setIsLoadingLike(true);
     try {
-      const { liked: newLiked } = await toggleLike(userId, item.product_id);
+      const { liked: newLiked } = await toggleLike(userId, item.id);
       setLiked(newLiked);
       if (newLiked) animateLike();
       onLikeToggle?.(newLiked);
@@ -121,19 +425,19 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
       console.error("Failed to toggle like:", error);
       Toast.show({
         type: "error",
-        text1: t.productDetailsError,
+        text1: translations.productDetailsError,
       });
     } finally {
       setIsLoadingLike(false);
     }
   }, [
     isLoadingLike,
-    item?.product_id,
-    userId,
     isGuest,
+    userId,
+    item.id,
     onLikeToggle,
     animateLike,
-    t,
+    translations,
   ]);
 
   const handleSharePress = useCallback(() => {
@@ -142,10 +446,10 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
     } else {
       Toast.show({
         type: "info",
-        text1: t.share,
+        text1: translations.share,
       });
     }
-  }, [onShare, t]);
+  }, [onShare, translations]);
 
   const handleUserPress = useCallback(() => {
     if (onUserPress && !isOwner) {
@@ -153,287 +457,212 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
     }
   }, [onUserPress, isOwner]);
 
-  const renderActionButton = () => {
-    if (isOwner) {
-      return (
-        <TouchableOpacity
-          activeOpacity={0.7}
-          disabled={loading}
-          style={{
-            width: actionButtonSize,
-            height: actionButtonSize,
-            borderRadius: actionButtonSize / 2,
-            backgroundColor: "#fb923c",
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-          onPress={handleSharePress}
-        >
-          <Image
-            source={icons.shareH}
-            style={{
-              width: iconSize,
-              height: iconSize,
-              tintColor: "#ffffff",
-            }}
-            resizeMode="contain"
-          />
-        </TouchableOpacity>
-      );
-    } else {
-      return (
-        <Animated.View style={{ transform: [{ scale: likeAnimation }] }}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            disabled={loading || isLoadingLike}
-            style={{
-              width: actionButtonSize,
-              height: actionButtonSize,
-              borderRadius: actionButtonSize / 2,
-              backgroundColor: liked ? "#ec4899" : "#f3f4f6",
-              justifyContent: "center",
-              alignItems: "center",
-              borderWidth: liked ? 0 : 1,
-              borderColor: "#e5e7eb",
-            }}
-            onPress={handleLikePress}
-          >
-            {isLoadingLike ? (
-              <ActivityIndicator
-                size="small"
-                color={liked ? "#ffffff" : "#6b7280"}
-              />
-            ) : (
-              <Image
-                source={liked ? icons.heartFill : icons.heart}
-                style={{
-                  width: iconSize,
-                  height: iconSize,
-                  tintColor: liked ? "#ffffff" : "#6b7280",
-                }}
-                resizeMode="contain"
-              />
-            )}
-          </TouchableOpacity>
-        </Animated.View>
-      );
-    }
-  };
-
-  const renderProfileImage = () => {
-    const { profileImage: image, isLoading } = userDisplayData;
-
-    return (
-      <TouchableOpacity
-        activeOpacity={isOwner ? 1 : 0.7}
-        onPress={handleUserPress}
-        disabled={isOwner}
-        style={{ position: "relative" }}
-      >
-        <View style={{ position: "relative" }}>
-          {image ? (
-            <Image
-              source={{ uri: image }}
-              style={{
-                width: profileSize,
-                height: profileSize,
-                borderRadius: profileSize / 2,
-                borderWidth: 2,
-                borderColor: "#ffffff",
-              }}
-              resizeMode="cover"
-            />
-          ) : (
-            <View
-              style={{
-                width: profileSize,
-                height: profileSize,
-                borderRadius: profileSize / 2,
-                borderWidth: 2,
-                borderColor: "#e5e7eb",
-                backgroundColor: "#f9fafb",
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              {isLoading ? (
-                <ActivityIndicator size="small" color="#6b7280" />
-              ) : (
-                <Image
-                  source={icons.unUser}
-                  style={{
-                    width: profileSize * 0.5,
-                    height: profileSize * 0.5,
-                    tintColor: "#9ca3af",
-                  }}
-                  resizeMode="contain"
-                />
-              )}
-            </View>
-          )}
-          {/* Online indicator for non-owners */}
-          {isOwner && (
-            <View
-              style={{
-                position: "absolute",
-                bottom: 0,
-                right: 0,
-                width: profileSize * 0.25,
-                height: profileSize * 0.25,
-                borderRadius: profileSize * 0.125,
-                backgroundColor: "#10b981",
-                borderWidth: 2,
-                borderColor: "#ffffff",
-              }}
-            />
-          )}
-        </View>
-      </TouchableOpacity>
-    );
-  };
-
-  const renderInfoBadge = (
-    icon: any,
-    text: string,
-    bgColor: string,
-    textColor: string,
-    iconColor: string
-  ) => {
-    const fontSize = isSmallScreen ? 10 : 11;
-    const paddingHorizontal = isSmallScreen ? 6 : 8;
-    const paddingVertical = isSmallScreen ? 2 : 3;
-
-    return (
-      <View
-        style={{
-          flexDirection: lang === "ar" ? "row-reverse" : "row",
-          alignItems: "center",
-          backgroundColor: bgColor,
-          paddingHorizontal,
-          paddingVertical,
-          borderRadius: 12,
-          maxWidth: screenWidth * 0.25,
-        }}
-      >
-        <Image
-          source={icon}
-          style={{
-            width: smallIconSize,
-            height: smallIconSize,
-            tintColor: iconColor,
-            marginLeft: lang === "ar" ? 4 : 0,
-            marginRight: lang === "ar" ? 0 : 4,
-          }}
-          resizeMode="contain"
-        />
-        <Text
-          style={{
-            color: textColor,
-            fontSize,
-            fontWeight: "500",
-          }}
-          numberOfLines={1}
-        >
-          {text}
-        </Text>
-      </View>
-    );
-  };
+  const isActionDisabled = loading || (isGuest && !isOwner);
 
   return (
     <View
-      style={{
-        backgroundColor: "#ffffff",
-        borderTopLeftRadius: 16,
-        borderTopRightRadius: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: "#f3f4f6",
-        padding: containerPadding,
-        marginBottom: 16,
-      }}
+      style={[styles.container, { padding: screenDimensions.containerPadding }]}
     >
       <View
-        style={{
-          flexDirection: lang === "ar" ? "row-reverse" : "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
-        {/* User Info */}
-        <View
-          style={{
+        style={[
+          styles.content,
+          {
             flexDirection: lang === "ar" ? "row-reverse" : "row",
-            alignItems: "center",
-            flex: 1,
-          }}
+          },
+        ]}
+      >
+        {/* معلومات المستخدم */}
+        <View
+          style={[
+            styles.userInfo,
+            {
+              flexDirection: lang === "ar" ? "row-reverse" : "row",
+            },
+          ]}
         >
-          {renderProfileImage()}
+          <ProfileImage
+            image={userDisplayData.profileImage}
+            isLoading={userDisplayData.isLoading}
+            isOwner={isOwner}
+            isGuest={isGuest}
+            size={screenDimensions.profileSize}
+            onPress={handleUserPress}
+          />
           <View
-            style={{
-              marginLeft: lang === "ar" ? 0 : 12,
-              marginRight: lang === "ar" ? 12 : 0,
-              flex: 1,
-              alignItems: lang === "ar" ? "flex-end" : "flex-start",
-            }}
+            style={[
+              styles.userDetails,
+              {
+                marginLeft: lang === "ar" ? 0 : 12,
+                marginRight: lang === "ar" ? 12 : 0,
+                alignItems: lang === "ar" ? "flex-end" : "flex-start",
+              },
+            ]}
           >
             <TouchableOpacity
               activeOpacity={isOwner ? 1 : 0.7}
               onPress={handleUserPress}
               disabled={isOwner}
-              style={{ marginBottom: 4 }}
+              style={styles.userName}
             >
               <Text
-                style={{
-                  fontSize: isSmallScreen ? 16 : isMediumScreen ? 17 : 18,
-                  fontWeight: "bold",
-                  color: isOwner ? "#ea580c" : "#111827",
-                  textAlign: lang === "ar" ? "right" : "left",
-                }}
+                style={[
+                  styles.userNameText,
+                  {
+                    fontSize: screenDimensions.isSmallScreen
+                      ? 16
+                      : screenDimensions.isMediumScreen
+                      ? 17
+                      : 18,
+                    color: isOwner ? "#ea580c" : "#111827",
+                    textAlign: lang === "ar" ? "right" : "left",
+                  },
+                ]}
                 numberOfLines={1}
               >
                 {userDisplayData.fullName}
               </Text>
             </TouchableOpacity>
             <View
-              style={{
-                flexDirection: lang === "ar" ? "row-reverse" : "row",
-                alignItems: "center",
-                gap: 8,
-                flexWrap: "wrap",
-              }}
+              style={[
+                styles.badgeContainer,
+                {
+                  flexDirection: lang === "ar" ? "row-reverse" : "row",
+                },
+              ]}
             >
-              {timeAgo &&
-                renderInfoBadge(
-                  icons.datePP,
-                  timeAgo,
-                  "#f9fafb",
-                  "#6b7280",
-                  "#9ca3af"
-                )}
-              {city &&
-                renderInfoBadge(
-                  icons.located,
-                  city,
-                  "#eff6ff",
-                  "#2563eb",
-                  "#3b82f6"
-                )}
+              {timeAgo && (
+                <InfoBadge
+                  icon={icons.datePP}
+                  text={timeAgo}
+                  bgColor="#f9fafb"
+                  textColor="#6b7280"
+                  iconColor="#9ca3af"
+                  lang={lang}
+                  isSmallScreen={screenDimensions.isSmallScreen}
+                  screenWidth={screenDimensions.screenWidth}
+                />
+              )}
+              {city && (
+                <InfoBadge
+                  icon={icons.located}
+                  text={city}
+                  bgColor="#eff6ff"
+                  textColor="#2563eb"
+                  iconColor="#3b82f6"
+                  lang={lang}
+                  isSmallScreen={screenDimensions.isSmallScreen}
+                  screenWidth={screenDimensions.screenWidth}
+                />
+              )}
             </View>
           </View>
         </View>
 
-        {/* Action Button */}
+        {/* زر الإجراء */}
         <View
-          style={{
-            marginLeft: lang === "ar" ? 0 : 12,
-            marginRight: lang === "ar" ? 12 : 0,
-          }}
+          style={[
+            styles.actionButton,
+            {
+              marginLeft: lang === "ar" ? 0 : 12,
+              marginRight: lang === "ar" ? 12 : 0,
+            },
+          ]}
         >
-          {renderActionButton()}
+          {isOwner ? (
+            <ShareButton
+              onPress={handleSharePress}
+              size={screenDimensions.actionButtonSize}
+              iconSize={screenDimensions.iconSize}
+              isDisabled={isActionDisabled}
+            />
+          ) : (
+            <LikeButton
+              liked={liked}
+              isLoading={isLoadingLike}
+              onPress={handleLikePress}
+              size={screenDimensions.actionButtonSize}
+              iconSize={screenDimensions.iconSize}
+              isDisabled={isActionDisabled}
+              animation={likeAnimation}
+            />
+          )}
         </View>
       </View>
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: "#ffffff",
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f3f4f6",
+    marginBottom: 16,
+  },
+  loadingContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 20,
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: "#6b7280",
+  },
+  content: {
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  userInfo: {
+    alignItems: "center",
+    flex: 1,
+  },
+  userDetails: {
+    flex: 1,
+  },
+  userName: {
+    marginBottom: 4,
+  },
+  userNameText: {
+    fontWeight: "bold",
+  },
+  badgeContainer: {
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  actionButton: {
+    // يمكن إضافة styles إضافية هنا
+  },
+  profileImage: {
+    borderWidth: 2,
+    borderColor: "#ffffff",
+  },
+  profilePlaceholder: {
+    borderWidth: 2,
+    borderColor: "#e5e7eb",
+    backgroundColor: "#f9fafb",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  profileIcon: {
+    tintColor: "#9ca3af",
+  },
+  onlineIndicator: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    backgroundColor: "#10b981",
+    borderWidth: 2,
+    borderColor: "#ffffff",
+  },
+  infoBadge: {
+    alignItems: "center",
+    borderRadius: 12,
+  },
+});
 
 export default UserTopHome;

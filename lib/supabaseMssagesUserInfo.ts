@@ -1,4 +1,5 @@
 // supabaseMssagesUserInfo.ts
+import { Image } from "expo-image";
 import { supabase } from "./supabase";
 
 // Configuration
@@ -13,12 +14,22 @@ export interface UserImageInfo {
   profileImageUrl?: string;
 }
 
-// Cache for storing resolved image URLs
-const imageUrlCache = new Map<string, string>();
+// Simple in-memory cache for user data to reduce database calls
+const userDataCache = new Map<
+  string,
+  { data: UserImageInfo; timestamp: number }
+>();
+const CACHE_EXPIRY = 5 * 60 * 1000; // 5 minutes
 
 export async function getUserNameAndImageFilenameById(
   userId: string
 ): Promise<UserImageInfo | null> {
+  // Check cache first
+  const cached = userDataCache.get(userId);
+  if (cached && Date.now() - cached.timestamp < CACHE_EXPIRY) {
+    return cached.data;
+  }
+
   try {
     const { data, error } = await supabase
       .from("users")
@@ -28,11 +39,16 @@ export async function getUserNameAndImageFilenameById(
 
     if (error) throw error;
 
-    return {
+    const userData: UserImageInfo = {
       fullName: data.full_name || "",
       imageFilename: data.profile_image || "",
       phone: data.phone || "",
     };
+
+    // Cache the result
+    userDataCache.set(userId, { data: userData, timestamp: Date.now() });
+
+    return userData;
   } catch (error) {
     console.error("Failed to fetch user:", error);
     return null;
@@ -44,14 +60,8 @@ export async function getImageUrl(
 ): Promise<string | null> {
   if (!imageFilenameOrUrl) return null;
 
-  // Check cache first
-  if (imageUrlCache.has(imageFilenameOrUrl)) {
-    return imageUrlCache.get(imageFilenameOrUrl) || null;
-  }
-
   // Handle full URLs directly
   if (PUBLIC_URL_PATTERN.test(imageFilenameOrUrl)) {
-    imageUrlCache.set(imageFilenameOrUrl, imageFilenameOrUrl);
     return imageFilenameOrUrl;
   }
 
@@ -62,7 +72,6 @@ export async function getImageUrl(
       .createSignedUrl(imageFilenameOrUrl, IMAGE_URL_EXPIRY);
 
     if (!error && data?.signedUrl) {
-      imageUrlCache.set(imageFilenameOrUrl, data.signedUrl);
       return data.signedUrl;
     }
   } catch (error) {
@@ -71,12 +80,7 @@ export async function getImageUrl(
 
   // Fallback to public URL
   const publicUrl = getPublicImageUrl(imageFilenameOrUrl);
-  if (publicUrl) {
-    imageUrlCache.set(imageFilenameOrUrl, publicUrl);
-    return publicUrl;
-  }
-
-  return null;
+  return publicUrl;
 }
 
 export function getPublicImageUrl(imageFilename: string): string | null {
@@ -111,5 +115,49 @@ export async function getUserWithImageUrl(
   // Generate URL from filename
   const imageUrl = await getImageUrl(userData.imageFilename);
   userData.profileImageUrl = imageUrl ?? undefined;
+
+  // Prefetch the image using expo-image for better performance
+  if (userData.profileImageUrl) {
+    try {
+      await Image.prefetch(userData.profileImageUrl, "memory-disk");
+    } catch (error) {
+      console.error("Error prefetching image:", error);
+    }
+  }
+
   return userData;
+}
+
+// Utility function to clear expo-image cache when needed
+export async function clearImageCache(): Promise<void> {
+  try {
+    await Promise.all([Image.clearDiskCache(), Image.clearMemoryCache()]);
+
+    // Also clear our user data cache
+    userDataCache.clear();
+
+    console.log("Image cache cleared successfully");
+  } catch (error) {
+    console.error("Error clearing image cache:", error);
+  }
+}
+
+// Function to prefetch multiple user images
+export async function prefetchUserImages(userIds: string[]): Promise<void> {
+  try {
+    const imageUrls: string[] = [];
+
+    for (const userId of userIds) {
+      const userData = await getUserWithImageUrl(userId);
+      if (userData?.profileImageUrl) {
+        imageUrls.push(userData.profileImageUrl);
+      }
+    }
+
+    if (imageUrls.length > 0) {
+      await Image.prefetch(imageUrls, "memory-disk");
+    }
+  } catch (error) {
+    console.error("Error prefetching user images:", error);
+  }
 }

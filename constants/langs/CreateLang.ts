@@ -30,6 +30,8 @@ export const translationsProdut = {
     saving: "جاري الحفظ...",
     loading: "جاري التحميل...",
     goBack: "الرجوع",
+    productLimitExceeded:
+      "لقد تجاوزت الحد الأقصى للمنتجات المسموح به. يرجى ترقية اشتراكك.",
 
     // Status messages
     success: "نجح",
@@ -178,6 +180,8 @@ export const translationsProdut = {
     ok: "OK",
     yes: "Yes",
     no: "No",
+    productLimitExceeded:
+      "You have exceeded the product limit. Please upgrade your subscription.",
 
     mainPhotoUploaded: "Main photo uploaded",
     additionalPhotosCount: (count: number) => `${count} additional photos`,
@@ -311,6 +315,8 @@ export const translationsProdut = {
     delete: "Supprimer",
     saving: "Enregistrement...",
     loading: "Chargement...",
+    productLimitExceeded:
+      "Vous avez dépassé la limite de produits autorisés. Veuillez améliorer votre abonnement.",
 
     // Status messages
     success: "Succès",

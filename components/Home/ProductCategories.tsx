@@ -1,8 +1,8 @@
-import { icons } from "@/constants";
+import { CATEGORIES } from "@/constants";
 import { useAuthData } from "@/hooks/useAuth";
 import { Category } from "@/types/home";
 import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useCallback } from "react";
 import {
   Dimensions,
   FlatList,
@@ -15,7 +15,7 @@ import {
 
 const { width: screenWidth } = Dimensions.get("window");
 
-// Dynamic sizing based on screen width
+// ⚙️ Responsive sizing
 const getResponsiveSizes = () => {
   const isSmallDevice = screenWidth < 350;
   const isMediumDevice = screenWidth < 400;
@@ -37,57 +37,9 @@ const ProductCategories: React.FC = () => {
   const { lang } = useAuthData();
   const sizes = getResponsiveSizes();
 
-  // Enhanced categories with better organization
-  const [categories] = useState<Category[]>([
-    {
-      id: 1,
-      imageUrl: icons.devices,
-      title: { ar: "الأجهزة", en: "Devices", fr: "Appareils" },
-      category: "devices",
-    },
-    {
-      id: 2,
-      imageUrl: icons.real_estate,
-      title: { ar: "العقارات", en: "Real Estate", fr: "Immobilier" },
-      category: "real_estate",
-    },
-    {
-      id: 3,
-      imageUrl: icons.cars,
-      title: { ar: "السيارات", en: "Cars", fr: "Voitures" },
-      category: "cars",
-    },
-    {
-      id: 4,
-      imageUrl: icons.home_appliance,
-      title: {
-        ar: "أدوات منزلية",
-        en: "Home Appliances",
-        fr: "Électroménager",
-      },
-      category: "home_appliance",
-    },
-    {
-      id: 5,
-      imageUrl: icons.jobs,
-      title: { ar: "اعمال", en: "Jobs", fr: "Emplois" },
-      category: "jobs",
-    },
-    {
-      id: 6,
-      imageUrl: icons.personal_items,
-      title: {
-        ar: "مستلزمات",
-        en: "Personal Items",
-        fr: "Articles Personnels",
-      },
-      category: "personal_items",
-    },
-  ]);
-
-  // Memoize navigation handler
-  const handleCategoryPress = useMemo(
-    () => (item: Category) => {
+  // ✅ التنقل للصفحة عند الضغط
+  const handleCategoryPress = useCallback(
+    (item: Category) => {
       router.push({
         pathname: "/screens/Categories",
         params: {
@@ -100,6 +52,7 @@ const ProductCategories: React.FC = () => {
     [router, lang]
   );
 
+  // ✅ عرض كل عنصر تصنيف
   const renderCategoryItem = ({
     item,
     index,
@@ -120,6 +73,9 @@ const ProductCategories: React.FC = () => {
         style={styles.categoryButton}
         onPress={() => handleCategoryPress(item)}
         activeOpacity={0.8}
+        accessible={true}
+        accessibilityLabel={`اختر ${item.title[lang]}`}
+        accessibilityRole="button"
       >
         <View
           style={[
@@ -133,14 +89,13 @@ const ProductCategories: React.FC = () => {
         >
           <Image
             source={item.imageUrl}
-            style={[
-              styles.categoryIcon,
-              {
-                width: sizes.iconImageSize,
-                height: sizes.iconImageSize,
-              },
-            ]}
+            style={{
+              width: sizes.iconImageSize,
+              height: sizes.iconImageSize,
+              tintColor: "#333333",
+            }}
             resizeMode="contain"
+            defaultSource={require("@/assets/images/fallback.png")} // Fallback محلي في حالة الفشل
           />
         </View>
       </TouchableOpacity>
@@ -165,37 +120,30 @@ const ProductCategories: React.FC = () => {
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}
-        data={categories}
+        data={CATEGORIES}
         renderItem={renderCategoryItem}
         keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={[
-          styles.listContainer,
-          { paddingRight: sizes.horizontalPadding },
-        ]}
+        contentContainerStyle={{
+          paddingRight: sizes.horizontalPadding,
+        }}
       />
     </View>
   );
 };
 
+// 🎨 الأنماط
 const styles = StyleSheet.create({
   container: {
     paddingVertical: 8,
     backgroundColor: "#fff",
   },
-  listContainer: {
-    // paddingRight will be set dynamically
-  },
   categoryContainer: {
     alignItems: "center",
     marginRight: 1,
-    // width will be set dynamically
   },
   categoryButton: {
     shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
@@ -206,18 +154,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#F0F0F0",
-    // width, height, borderRadius will be set dynamically
-  },
-  categoryIcon: {
-    tintColor: "#333333",
-    // width, height will be set dynamically
   },
   categoryTitle: {
     fontWeight: "600",
     color: "#333333",
     textAlign: "center",
     fontFamily: "zainBold",
-    // marginTop, fontSize, lineHeight will be set dynamically
   },
 });
 

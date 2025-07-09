@@ -1,73 +1,101 @@
-// Avatar.tsx - Create this file in your components folder
-import React, { useState } from "react";
-import { ActivityIndicator, Image, Text, View } from "react-native";
+import { Image } from "expo-image";
+import React, { useMemo } from "react";
+import { Text, View } from "react-native";
 
 interface AvatarProps {
   imageUrl?: string;
   name: string;
   size?: number;
-  showLoadingIndicator?: boolean;
 }
 
-export default function Avatar({
-  imageUrl,
-  name,
-  size = 32,
-  showLoadingIndicator = false,
-}: AvatarProps) {
-  const [imageLoading, setImageLoading] = useState(true);
-  const [imageError, setImageError] = useState(false);
+const Avatar: React.FC<AvatarProps> = ({ imageUrl, name, size = 40 }) => {
+  // Generate initials from name
+  const initials = useMemo(() => {
+    if (!name) return "U";
 
-  const initials = name
-    .split(" ")
-    .map((n) => n.charAt(0))
-    .join("")
-    .toUpperCase()
-    .substring(0, 2);
+    const words = name.trim().split(/\s+/);
+    if (words.length === 1) {
+      return words[0].charAt(0).toUpperCase();
+    }
 
-  const avatarStyle = {
+    return (
+      words[0].charAt(0) + words[words.length - 1].charAt(0)
+    ).toUpperCase();
+  }, [name]);
+
+  // Generate a consistent color based on name
+  const backgroundColor = useMemo(() => {
+    if (!name) return "#6B7280";
+
+    const colors = [
+      "#EF4444",
+      "#F97316",
+      "#F59E0B",
+      "#EAB308",
+      "#84CC16",
+      "#22C55E",
+      "#10B981",
+      "#14B8A6",
+      "#06B6D4",
+      "#0EA5E9",
+      "#3B82F6",
+      "#6366F1",
+      "#8B5CF6",
+      "#A855F7",
+      "#D946EF",
+      "#EC4899",
+      "#F43F5E",
+    ];
+
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+      hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+
+    return colors[Math.abs(hash) % colors.length];
+  }, [name]);
+
+  const containerStyle = {
+    width: size,
+    height: size,
+    borderRadius: size / 2,
+    backgroundColor,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+  };
+
+  const imageStyle = {
     width: size,
     height: size,
     borderRadius: size / 2,
   };
 
-  if (!imageUrl || imageError) {
+  const textStyle = {
+    fontSize: size * 0.4,
+    fontWeight: "600" as const,
+    color: "white",
+  };
+
+  if (imageUrl) {
     return (
-      <View
-        className="bg-gray-300 items-center justify-center"
-        style={avatarStyle}
-      >
-        <Text
-          className="text-gray-600 font-semibold"
-          style={{ fontSize: size * 0.4 }}
-        >
-          {initials}
-        </Text>
+      <View style={containerStyle}>
+        <Image
+          source={{ uri: imageUrl }}
+          style={imageStyle}
+          contentFit="cover"
+          placeholder={{ blurhash: "L6PZfSi_.AyE_3t7t7R**0o#DgR4" }}
+          cachePolicy="memory-disk"
+          transition={200}
+        />
       </View>
     );
   }
 
   return (
-    <View style={avatarStyle}>
-      <Image
-        source={{ uri: imageUrl }}
-        style={avatarStyle}
-        onLoadStart={() => setImageLoading(true)}
-        onLoadEnd={() => setImageLoading(false)}
-        onError={() => {
-          setImageError(true);
-          setImageLoading(false);
-        }}
-      />
-
-      {imageLoading && showLoadingIndicator && (
-        <View
-          className="absolute inset-0 bg-gray-200 items-center justify-center"
-          style={avatarStyle}
-        >
-          <ActivityIndicator size="small" color="#666" />
-        </View>
-      )}
+    <View style={containerStyle}>
+      <Text style={textStyle}>{initials}</Text>
     </View>
   );
-}
+};
+
+export default React.memo(Avatar);

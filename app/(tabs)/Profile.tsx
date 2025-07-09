@@ -15,6 +15,7 @@ import {
   useAuthLang,
   useIsGuest,
 } from "@/hooks/useAuth";
+import { searchCache } from "@/lib/searchCache";
 import { countFollowers, countFollowing } from "@/lib/supabaseAPIS/Auth";
 
 // ✅ الترجمة
@@ -78,6 +79,7 @@ const Profile = () => {
     try {
       setIsLoading(true);
       await signOut();
+      searchCache.invalidateCache();
     } catch (e) {
       console.error("Error logging out", e);
     } finally {

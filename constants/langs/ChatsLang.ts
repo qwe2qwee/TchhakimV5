@@ -8,6 +8,7 @@ export const translationChats = {
     errorFetchingChats: "حدث خطأ أثناء جلب الدردشات.",
     errorNavigating: "حدث خطأ أثناء التنقل إلى الدردشة.",
     confirmDelete: "ماذا تريد أن تفعل مع دردشة",
+    searchPlaceholder: "ابحث عن دردشة...",
   },
   en: {
     myChats: "My Chats",
@@ -18,6 +19,7 @@ export const translationChats = {
     errorFetchingChats: "An error occurred while fetching chats.",
     errorNavigating: "An error occurred while navigating to the chat.",
     confirmDelete: "What do you want to do with the chat",
+    searchPlaceholder: "Search for a chat...",
   },
   fr: {
     myChats: "Mes Discussions",
@@ -30,5 +32,6 @@ export const translationChats = {
     errorNavigating:
       "Une erreur s'est produite lors de la navigation vers la discussion.",
     confirmDelete: "Que voulez-vous faire avec la discussion",
+    searchPlaceholder: "Rechercher une discussion...",
   },
 };

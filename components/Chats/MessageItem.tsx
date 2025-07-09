@@ -605,7 +605,6 @@ const createDynamicStyles = (width: number, height: number): DynamicStyles => {
       fontWeight: "500",
       color: "#FFFFFF",
     },
-
     // Dynamic values
     iconSize: iconSize,
     modalIconSize: modalIconSize,

@@ -1,148 +1,234 @@
-import React, { useEffect, useRef } from "react";
-import { Animated, View } from "react-native";
+import React, { memo, useEffect, useMemo, useRef } from "react";
+import { StyleSheet, View } from "react-native";
+import Animated, {
+  Extrapolate,
+  interpolate,
+  runOnUI,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 
-const CardHomeSkeleton = () => {
-  const opacity = useRef(new Animated.Value(0.3)).current;
+interface SkeletonProps {
+  visible?: boolean; // للتحكم في عرض الـ skeleton
+  animationSpeed?: number; // سرعة الأنيميشن
+}
 
-  useEffect(() => {
-    const pulse = () => {
-      Animated.sequence([
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 0.3,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-      ]).start(() => pulse());
-    };
-    pulse();
-  }, [opacity]);
+const CardHomeSkeleton = memo<SkeletonProps>(
+  ({ visible = true, animationSpeed = 800 }) => {
+    const progress = useSharedValue(0);
+    const animationRef = useRef<boolean>(true);
 
-  return (
-    <View className="bg-white rounded-2xl mx-3 mb-5 overflow-hidden border border-gray-50">
-      {/* Header */}
-      <View className="flex-row items-center p-4">
-        <Animated.View
-          style={[
-            { opacity },
-            {
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: "#e5e7eb",
-              marginRight: 10,
-            },
-          ]}
-        />
-        <View className="flex-1">
+    // حفظ الـ styles لتجنب إعادة إنشائها
+    const staticStyles = useMemo(
+      () => ({
+        avatar: {
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          marginRight: 10,
+        },
+        titleLine: {
+          height: 14,
+          borderRadius: 4,
+          marginBottom: 5,
+        },
+        subtitleLine: {
+          height: 10,
+          borderRadius: 4,
+        },
+        imageBlock: {
+          height: 170,
+          flex: 1,
+          borderRadius: 12,
+        },
+        priceBlock: {
+          height: 18,
+          borderRadius: 6,
+          marginBottom: 12,
+        },
+        actionButton: {
+          height: 32,
+          borderRadius: 8,
+          flex: 1,
+        },
+      }),
+      []
+    );
+
+    // أنيميشن محسن باستخدام interpolate لتحسين الأداء
+    const animatedStyle = useAnimatedStyle(() => {
+      const opacity = interpolate(
+        progress.value,
+        [0, 0.5, 1],
+        [0.3, 1, 0.3],
+        Extrapolate.CLAMP
+      );
+
+      return { opacity };
+    });
+
+    useEffect(() => {
+      if (!visible) return;
+
+      // بدء الأنيميشن المحسن
+      progress.value = withRepeat(
+        withTiming(1, { duration: animationSpeed }),
+        -1,
+        false
+      );
+
+      return () => {
+        animationRef.current = false;
+        // إيقاف الأنيميشن عند unmount
+        runOnUI(() => {
+          "worklet";
+          progress.value = 0;
+        })();
+      };
+    }, [visible, animationSpeed]);
+
+    // لا تعرض شيء إذا كان غير مرئي
+    if (!visible) return null;
+
+    return (
+      <View style={styles.container}>
+        {/* Header */}
+        <View style={styles.header}>
           <Animated.View
             style={[
-              { opacity },
-              {
-                height: 14,
-                backgroundColor: "#e5e7eb",
-                borderRadius: 4,
-                width: "60%",
-                marginBottom: 5,
-              },
+              animatedStyle,
+              staticStyles.avatar,
+              styles.skeletonBackground,
+            ]}
+          />
+          <View style={styles.headerContent}>
+            <Animated.View
+              style={[
+                animatedStyle,
+                staticStyles.titleLine,
+                styles.titleLineWidth,
+                styles.skeletonBackground,
+              ]}
+            />
+            <Animated.View
+              style={[
+                animatedStyle,
+                staticStyles.subtitleLine,
+                styles.subtitleLineWidth,
+                styles.skeletonBackground,
+              ]}
+            />
+          </View>
+        </View>
+
+        {/* Images */}
+        <View style={styles.imagesContainer}>
+          <Animated.View
+            style={[
+              animatedStyle,
+              staticStyles.imageBlock,
+              styles.skeletonBackground,
             ]}
           />
           <Animated.View
             style={[
-              { opacity },
-              {
-                height: 10,
-                backgroundColor: "#e5e7eb",
-                borderRadius: 4,
-                width: "40%",
-              },
+              animatedStyle,
+              staticStyles.imageBlock,
+              styles.skeletonBackground,
             ]}
           />
         </View>
-      </View>
 
-      {/* Images */}
-      <View className="px-5 pb-4 flex-row gap-2">
-        <Animated.View
-          style={[
-            { opacity },
-            {
-              height: 170,
-              flex: 1,
-              borderRadius: 12,
-              backgroundColor: "#e5e7eb",
-            },
-          ]}
-        />
-        <Animated.View
-          style={[
-            { opacity },
-            {
-              height: 170,
-              flex: 1,
-              borderRadius: 12,
-              backgroundColor: "#e5e7eb",
-            },
-          ]}
-        />
-      </View>
-
-      {/* Bottom section */}
-      <View className="px-5 pb-5">
-        <Animated.View
-          style={[
-            { opacity },
-            {
-              height: 18,
-              backgroundColor: "#e5e7eb",
-              borderRadius: 6,
-              width: "30%",
-              marginBottom: 12,
-            },
-          ]}
-        />
-        <View className="flex-row justify-between gap-2">
+        {/* Bottom section */}
+        <View style={styles.bottomSection}>
           <Animated.View
             style={[
-              { opacity },
-              {
-                height: 32,
-                borderRadius: 8,
-                backgroundColor: "#e5e7eb",
-                flex: 1,
-              },
+              animatedStyle,
+              staticStyles.priceBlock,
+              styles.priceBlockWidth,
+              styles.skeletonBackground,
             ]}
           />
-          <Animated.View
-            style={[
-              { opacity },
-              {
-                height: 32,
-                borderRadius: 8,
-                backgroundColor: "#e5e7eb",
-                flex: 1,
-              },
-            ]}
-          />
-          <Animated.View
-            style={[
-              { opacity },
-              {
-                height: 32,
-                borderRadius: 8,
-                backgroundColor: "#e5e7eb",
-                flex: 1,
-              },
-            ]}
-          />
+          <View style={styles.actionsContainer}>
+            <Animated.View
+              style={[
+                animatedStyle,
+                staticStyles.actionButton,
+                styles.skeletonBackground,
+              ]}
+            />
+            <Animated.View
+              style={[
+                animatedStyle,
+                staticStyles.actionButton,
+                styles.skeletonBackground,
+              ]}
+            />
+            <Animated.View
+              style={[
+                animatedStyle,
+                staticStyles.actionButton,
+                styles.skeletonBackground,
+              ]}
+            />
+          </View>
         </View>
       </View>
-    </View>
-  );
-};
+    );
+  }
+);
 
-export default React.memo(CardHomeSkeleton);
+// StyleSheet للأداء الأفضل
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    marginHorizontal: 12,
+    marginBottom: 20,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#f9fafb",
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+  },
+  headerContent: {
+    flex: 1,
+  },
+  imagesContainer: {
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    flexDirection: "row",
+    gap: 8,
+  },
+  bottomSection: {
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  },
+  actionsContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  skeletonBackground: {
+    backgroundColor: "#e5e7eb",
+  },
+  // إضافة styles للعرض المئوي
+  titleLineWidth: {
+    width: "60%",
+  },
+  subtitleLineWidth: {
+    width: "40%",
+  },
+  priceBlockWidth: {
+    width: "30%",
+  },
+});
+
+CardHomeSkeleton.displayName = "CardHomeSkeleton";
+
+export default CardHomeSkeleton;

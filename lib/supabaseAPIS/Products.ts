@@ -1,10 +1,10 @@
 import { uuidMap } from "@/constants";
 import {
   CreateProductData,
+  ProductDisplay,
   ProductImage,
   ProductList,
   ProductWithRelations,
-  ProductWithRelations2,
   UpdateProductData,
 } from "@/types/product";
 import { Product } from "@/types/supabase";
@@ -15,36 +15,298 @@ import { supabase } from "../supabase";
 ////////// Product CRUD //////////
 // ===============================
 
-export async function getProductById(productId: string) {
+// Home////////////////////////////////
+
+export const getAllProductsWithUser = async (
+  limit: number = 2,
+  offset: number = 0
+): Promise<{
+  products: ProductDisplay[];
+  total: number;
+  nextOffset: number | null;
+  error: any | null;
+}> => {
+  trackUserActivity("PURCHASE");
+
+  try {
+    const { data: rows, count } = await supabase
+      .from("products")
+      .select(
+        `
+        product_id, title, description, price, condition, is_featured, is_negotiable,
+        status, created_at, updated_at, location,
+        main_category_id, sub_category_id, sub_sub_category_id,location,
+        product_images(image_url),
+        users:user_id (
+          user_id,
+          full_name,
+          profile_image,
+          phone
+        )
+      `,
+        { count: "exact" }
+      )
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1)
+      .throwOnError();
+
+    const formatted: ProductDisplay[] = (rows ?? []).map((row) => {
+      const user = Array.isArray(row.users) ? row.users[0] : row.users;
+
+      return {
+        id: row.product_id,
+        title: row.title,
+        description: row.description,
+        price: row.price,
+        condition: row.condition,
+        is_featured: row.is_featured,
+        is_negotiable: row.is_negotiable,
+        status: row.status,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        city: row.location,
+        images: row.product_images?.map((img) => img.image_url) || [],
+        owner: {
+          id: user?.user_id ?? "",
+          fullName: user?.full_name ?? "Unknown",
+          profileImage: user?.profile_image ?? null,
+          phone: user?.phone ?? null,
+        },
+        main_category_id: row.main_category_id,
+        sub_category_id: row.sub_category_id,
+        sub_sub_category_id: row.sub_sub_category_id,
+      };
+    });
+
+    const nextOffset = rows?.length === limit ? offset + limit : null;
+
+    return {
+      products: formatted,
+      total: count || 0,
+      nextOffset,
+      error: null,
+    };
+  } catch (err) {
+    console.error("Exception fetching enriched products:", err);
+    return { products: [], total: 0, nextOffset: null, error: err };
+  }
+};
+
+export async function searchProductsByTerm(
+  searchTerm: string,
+  langCode: string = "en",
+  pageSize: number = 20,
+  offset: number = 0
+): Promise<{
+  products: ProductDisplay[];
+  total: number;
+  nextOffset: number | null;
+  error: any;
+}> {
+  try {
+    const { data, error } = await supabase.rpc("search_products_by_term", {
+      search_term: searchTerm,
+      lang_code: langCode,
+      page_size: pageSize,
+      page_offset: offset,
+    });
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      return { products: [], total: 0, nextOffset: null, error: null };
+    }
+
+    const productIds = data.map((item: any) => item.product_id);
+
+    const { data: fullData, error: enrichError } = await supabase
+      .from("products")
+      .select(
+        `
+        product_id, title, description, price, condition, is_featured, is_negotiable,
+        status, created_at, updated_at, location,
+        main_category_id, sub_category_id, sub_sub_category_id,
+        product_images(image_url),
+        users:user_id (
+          user_id,
+          full_name,
+          profile_image,
+          phone
+        )
+      `
+      )
+      .in("product_id", productIds)
+      .throwOnError();
+
+    if (enrichError) throw enrichError;
+
+    const formatted: ProductDisplay[] = (fullData ?? []).map((row) => {
+      const user = Array.isArray(row.users) ? row.users[0] : row.users;
+
+      return {
+        id: row.product_id,
+        title: row.title,
+        description: row.description,
+        price: row.price,
+        condition: row.condition,
+        is_featured: row.is_featured,
+        is_negotiable: row.is_negotiable,
+        status: row.status,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        city: row.location,
+        images: row.product_images?.map((img) => img.image_url) || [],
+        owner: {
+          id: user?.user_id ?? "",
+          fullName: user?.full_name ?? "Unknown",
+          profileImage: user?.profile_image ?? null,
+          phone: user?.phone ?? null,
+        },
+        main_category_id: row.main_category_id,
+        sub_category_id: row.sub_category_id,
+        sub_sub_category_id: row.sub_sub_category_id,
+      };
+    });
+
+    const nextOffset = data.length === pageSize ? offset + pageSize : null;
+
+    return {
+      products: formatted,
+      total: formatted.length, // Or use `count(*)` logic if needed
+      nextOffset,
+      error: null,
+    };
+  } catch (error) {
+    console.error("searchProductsByTerm error:", error);
+    return { products: [], total: 0, nextOffset: null, error };
+  }
+}
+
+export const fetchFilteredProducts = async (
+  main_category_id: string | null,
+  sub_category_id: string | null,
+  sub_sub_category_id: string | null,
+  limit: number = 20,
+  offset: number = 0
+): Promise<ProductDisplay[]> => {
+  try {
+    let query = supabase
+      .from("products")
+      .select(
+        `
+        product_id, title, description, price, condition, is_featured, is_negotiable,
+        status, created_at, updated_at, location,
+        main_category_id, sub_category_id, sub_sub_category_id,
+        product_images(image_url),
+        users:user_id (
+          user_id,
+          full_name,
+          profile_image,
+          phone
+        )
+        `
+      )
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    // Apply filters if values are provided
+    if (main_category_id)
+      query = query.eq("main_category_id", uuidMap[main_category_id]);
+    if (sub_category_id)
+      query = query.eq("sub_category_id", uuidMap[sub_category_id]);
+    if (sub_sub_category_id)
+      query = query.eq("sub_sub_category_id", uuidMap[sub_sub_category_id]);
+
+    const { data, error } = await query;
+
+    if (error) {
+      console.error("Error fetching filtered products:", error);
+      throw new Error("Failed to fetch products.");
+    }
+
+    return (data ?? []).map((row: any): ProductDisplay => {
+      const user = Array.isArray(row.users) ? row.users[0] : row.users;
+
+      return {
+        id: row.product_id,
+        title: row.title,
+        description: row.description,
+        price: row.price,
+        condition: row.condition,
+        is_featured: row.is_featured,
+        is_negotiable: row.is_negotiable,
+        status: row.status,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        city: row.location,
+        images: row.product_images?.map((img: any) => img.image_url) || [],
+        owner: {
+          id: user?.user_id ?? "",
+          fullName: user?.full_name ?? "Unknown",
+          profileImage: user?.profile_image ?? null,
+          phone: user?.phone ?? null,
+        },
+        main_category_id: row.main_category_id,
+        sub_category_id: row.sub_category_id,
+        sub_sub_category_id: row.sub_sub_category_id,
+      };
+    });
+  } catch (error) {
+    console.error("Exception in fetchFilteredProducts:", error);
+    throw error;
+  }
+};
+
+export async function getProductById(
+  productId: string
+): Promise<{ product: ProductDisplay | null; error: any }> {
   try {
     const { data, error } = await supabase
       .from("products")
       .select(
         `
-        *,
-        product_images (
-          image_url
-        ),
-        users!products_user_id_fkey (
+        product_id, title, description, price, condition, is_featured, is_negotiable,
+        status, created_at, updated_at, location,
+        main_category_id, sub_category_id, sub_sub_category_id,
+        product_images(image_url),
+        users:user_id (
           user_id,
           full_name,
-          profile_image
+          profile_image,
+          phone
         )
-      `
+        `
       )
       .eq("product_id", productId)
       .single();
 
     if (error) throw error;
 
-    const product: ProductWithRelations = {
-      ...data,
+    const user = Array.isArray(data.users) ? data.users[0] : data.users;
+
+    const product: ProductDisplay = {
+      id: data.product_id,
+      title: data.title,
+      description: data.description,
+      price: data.price,
+      condition: data.condition,
+      is_featured: data.is_featured,
+      is_negotiable: data.is_negotiable,
+      status: data.status,
+      created_at: data.created_at,
+      updated_at: data.updated_at,
+      location: data.location,
+      city: data.location, // city و location نفس القيمة مثل fetchFilteredProducts
       images: data.product_images?.map((img: any) => img.image_url) || [],
       owner: {
-        id: data.users.user_id,
-        fullName: data.users.full_name,
-        profileImage: data.users.profile_image,
+        id: user?.user_id ?? "",
+        fullName: user?.full_name ?? "Unknown",
+        profileImage: user?.profile_image ?? null,
+        phone: user?.phone ?? null,
       },
+      main_category_id: data.main_category_id,
+      sub_category_id: data.sub_category_id,
+      sub_sub_category_id: data.sub_sub_category_id,
     };
 
     return { product, error: null };
@@ -53,6 +315,78 @@ export async function getProductById(productId: string) {
     return { product: null, error };
   }
 }
+
+// Search products with filters
+export const searchProductsAdvanced = async (filters: {
+  query?: string;
+  category_id?: string;
+  min_price?: number;
+  max_price?: number;
+  condition?: string;
+  location?: string;
+  is_negotiable?: boolean;
+  limit?: number;
+  offset?: number;
+}): Promise<{ products: Product[]; error: any | null }> => {
+  try {
+    let query = supabase.from("products").select("*").eq("status", "active");
+
+    // Apply filters
+    if (filters.query) {
+      query = query.or(
+        `title.ilike.%${filters.query}%,description.ilike.%${filters.query}%`
+      );
+    }
+
+    if (filters.category_id) {
+      query = query.or(
+        `main_category_id.eq.${filters.category_id},sub_category_id.eq.${filters.category_id},sub_sub_category_id.eq.${filters.category_id}`
+      );
+    }
+
+    if (filters.min_price !== undefined) {
+      query = query.gte("price", filters.min_price);
+    }
+
+    if (filters.max_price !== undefined) {
+      query = query.lte("price", filters.max_price);
+    }
+
+    if (filters.condition) {
+      query = query.eq("condition", filters.condition);
+    }
+
+    if (filters.location) {
+      query = query.ilike("location", `%${filters.location}%`);
+    }
+
+    if (filters.is_negotiable !== undefined) {
+      query = query.eq("is_negotiable", filters.is_negotiable);
+    }
+
+    // Apply pagination and sorting
+    const limit = filters.limit || 20;
+    const offset = filters.offset || 0;
+
+    query = query
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    const { data, error } = await query;
+
+    if (error) {
+      console.error("Error searching products:", error);
+      return { products: [], error };
+    }
+
+    return { products: data as Product[], error: null };
+  } catch (error) {
+    console.error("Exception searching products:", error);
+    return { products: [], error };
+  }
+};
+
+// end Home////////////////////////////////
 
 // Create a new product and its message thread
 export const createProduct = async (
@@ -155,189 +489,6 @@ export const createProduct = async (
   } catch (error) {
     console.error("Exception creating product:", error);
     return { product: null, error };
-  }
-};
-
-export const getAllProducts = async (
-  limit: number = 20,
-  offset: number = 0
-): Promise<{
-  products: (ProductList & { images: string[] })[];
-  total: number;
-  nextOffset: number | null;
-  error: any | null;
-}> => {
-  try {
-    const {
-      data: rows,
-      count,
-      error,
-    } = await supabase
-      .from("products")
-      .select("*, product_images(image_url)", { count: "exact" })
-      .order("created_at", { ascending: false })
-      .range(offset, offset + limit - 1);
-
-    if (error) {
-      console.error("Error fetching products with images:", error);
-      return { products: [], total: count || 0, nextOffset: null, error };
-    }
-
-    const formatted = (rows ?? []).map((row) => {
-      // Fixed type safety without 'any'
-      const productImages = row.product_images as { image_url: string }[];
-      const images = productImages.map((img) => img.image_url);
-      const { product_images, ...rest } = row;
-      return {
-        ...rest,
-        images,
-      };
-    });
-
-    // Fixed pagination logic
-    const nextOffset = rows?.length === limit ? offset + limit : null;
-
-    return {
-      products: formatted,
-      total: count || 0,
-      nextOffset,
-      error: null,
-    };
-  } catch (err) {
-    console.error("Exception fetching products with images:", err);
-    return { products: [], total: 0, nextOffset: null, error: err };
-  }
-};
-
-export const getAllProductsWithUser = async (
-  limit: number = 20,
-  offset: number = 0
-): Promise<{
-  products: (ProductList & [] & { images: string[] })[];
-  total: number;
-  nextOffset: number | null;
-  error: any | null;
-}> => {
-  trackUserActivity("PURCHASE");
-
-  try {
-    const {
-      data: rows,
-      count,
-      error,
-    } = await supabase
-      .from("products")
-      .select(
-        `
-        *,
-        product_images(image_url),
-        users:user_id (
-          user_id,
-          full_name,
-          profile_image
-        )
-      `,
-        { count: "exact" }
-      )
-      .order("created_at", { ascending: false })
-      .range(offset, offset + limit - 1);
-
-    if (error) throw error;
-
-    const formatted = (rows ?? []).map((row) => {
-      const images = row.product_images?.map((img: any) => img.image_url) || [];
-      return {
-        ...row,
-        images,
-        owner: {
-          id: row.users.user_id,
-          fullName: row.users.full_name,
-          profileImage: row.users.profile_image,
-        },
-      };
-    });
-
-    const nextOffset = rows?.length === limit ? offset + limit : null;
-
-    return {
-      products: formatted,
-      total: count || 0,
-      nextOffset,
-      error: null,
-    };
-  } catch (err) {
-    console.error("Exception fetching enriched products:", err);
-    return { products: [], total: 0, nextOffset: null, error: err };
-  }
-};
-
-// Search products with filters
-export const searchProductsAdvanced = async (filters: {
-  query?: string;
-  category_id?: string;
-  min_price?: number;
-  max_price?: number;
-  condition?: string;
-  location?: string;
-  is_negotiable?: boolean;
-  limit?: number;
-  offset?: number;
-}): Promise<{ products: Product[]; error: any | null }> => {
-  try {
-    let query = supabase.from("products").select("*").eq("status", "active");
-
-    // Apply filters
-    if (filters.query) {
-      query = query.or(
-        `title.ilike.%${filters.query}%,description.ilike.%${filters.query}%`
-      );
-    }
-
-    if (filters.category_id) {
-      query = query.or(
-        `main_category_id.eq.${filters.category_id},sub_category_id.eq.${filters.category_id},sub_sub_category_id.eq.${filters.category_id}`
-      );
-    }
-
-    if (filters.min_price !== undefined) {
-      query = query.gte("price", filters.min_price);
-    }
-
-    if (filters.max_price !== undefined) {
-      query = query.lte("price", filters.max_price);
-    }
-
-    if (filters.condition) {
-      query = query.eq("condition", filters.condition);
-    }
-
-    if (filters.location) {
-      query = query.ilike("location", `%${filters.location}%`);
-    }
-
-    if (filters.is_negotiable !== undefined) {
-      query = query.eq("is_negotiable", filters.is_negotiable);
-    }
-
-    // Apply pagination and sorting
-    const limit = filters.limit || 20;
-    const offset = filters.offset || 0;
-
-    query = query
-      .order("created_at", { ascending: false })
-      .range(offset, offset + limit - 1);
-
-    const { data, error } = await query;
-
-    if (error) {
-      console.error("Error searching products:", error);
-      return { products: [], error };
-    }
-
-    return { products: data as Product[], error: null };
-  } catch (error) {
-    console.error("Exception searching products:", error);
-    return { products: [], error };
   }
 };
 
@@ -806,18 +957,20 @@ export async function trackProductViewOnce(
 
 // Get product views count
 export async function getProductViewCount(productId: string) {
-  const { count, error } = await supabase
-    .from("product_views")
-    .select("*", { count: "exact", head: true })
-    .eq("product_id", productId);
+  const { data, error } = await supabase
+    .from("product_views_count")
+    .select("view_count")
+    .eq("product_id", productId)
+    .single();
 
   if (error) {
-    console.error("Count view error:", error.message);
+    console.error("Error getting view count:", error.message);
     return 0;
   }
 
-  return count ?? 0;
+  return data?.view_count || 0;
 }
+
 // Add tags to existing product tags
 export const addTagsToProduct = async (
   productId: string,
@@ -1066,117 +1219,43 @@ export async function isProductLikedByUser(userId: string, productId: string) {
 }
 
 // Get product likes count
-export async function getProductLikesCount(productId: string) {
-  const { count, error } = await supabase
-    .from("wishlists")
-    .select("*", { count: "exact", head: true })
+export async function getProductLikesCount(productId: string): Promise<number> {
+  const { data, error } = await supabase
+    .from("product_likes_count")
+    .select("like_count")
     .eq("product_id", productId);
 
   if (error) {
-    console.error("Error getting likes count:", error.message);
+    console.error("Error getting likes count:", error);
     return 0;
   }
 
-  return count || 0;
-}
+  if (!data || data.length === 0) return 0;
 
+  if (data.length > 1) {
+    console.warn(
+      "More than one like_count row returned for productId:",
+      productId
+    );
+  }
+
+  // هنا نأخذ أول صف فقط
+  return data[0].like_count ?? 0;
+}
 export async function getTotalViewsByUser(userId: string, isGuest: boolean) {
-  // Step 1: Get product IDs created by this user
-  if (isGuest) {
-    return 0;
-  }
-  const { data: products, error: productError } = await supabase
-    .from("products")
-    .select("product_id")
-    .eq("user_id", userId);
+  if (isGuest) return 0;
 
-  if (productError || !products) {
-    console.error("Failed to get user's products:", productError?.message);
-    return 0;
-  }
+  // Count views directly using a join
+  const { data, error } = await supabase.rpc("get_total_views_by_user", {
+    user_uuid: userId,
+  }); // ← لو استخدمت الدالة SQL
 
-  const productIds = products.map((p) => p.product_id);
-
-  if (productIds.length === 0) {
+  if (error) {
+    console.error("Failed to get total views:", error.message);
     return 0;
   }
 
-  // Step 2: Count all views for those product IDs
-  const { count, error: viewError } = await supabase
-    .from("product_views")
-    .select("view_id", { count: "exact", head: true })
-    .in("product_id", productIds);
-
-  if (viewError) {
-    console.error("Failed to count views:", viewError.message);
-    return 0;
-  }
-
-  return count ?? 0;
-}
-
-export async function searchProductsByTerm(
-  searchTerm: string,
-  langCode: string = "en",
-  pageSize: number = 20
-): Promise<{ products: ProductWithRelations2[]; error: any }> {
-  try {
-    const { data, error } = await supabase.rpc("search_products_by_term", {
-      search_term: searchTerm,
-      lang_code: langCode,
-      page_size: pageSize,
-    });
-
-    if (error) throw error;
-    if (!data || data.length === 0) return { products: [], error: null };
-
-    const products: ProductWithRelations2[] = [];
-
-    for (const item of data) {
-      const { data: fullData, error: enrichError } = await supabase
-        .from("products")
-        .select(
-          `
-          *,
-          product_images (
-            image_url
-          ),
-          users!products_user_id_fkey (
-            user_id,
-            full_name,
-            profile_image
-          )
-        `
-        )
-        .eq("product_id", item.product_id)
-        .single();
-
-      if (enrichError) {
-        console.error(
-          "Enrichment error for product_id:",
-          item.product_id,
-          enrichError
-        );
-        continue;
-      }
-
-      products.push({
-        ...item,
-        ...fullData,
-        images: fullData.product_images?.map((img: any) => img.image_url) || [],
-        owner: {
-          id: fullData.users.user_id,
-          fullName: fullData.users.full_name,
-          profileImage: fullData.users.profile_image,
-        },
-      });
-    }
-
-    return { products, error: null };
-  } catch (error) {
-    console.error("searchProductsByTerm error:", error);
-    return { products: [], error };
-  }
+  return data ?? 0;
 }
 
 // If you need to add a new function to Products.ts for fetching liked products

@@ -1,3 +1,16 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+// import { useKeyboard } from "@react-native-community/hooks"; // اختياري - إذا كنت تستخدم المكتبة
+
 import Backbottun from "@/components/Home/Details/Backbottun";
 import ChatInput from "@/components/Home/Details/messaging/ChatInput";
 import ProductDetailss from "@/components/Home/Details/ProductDetails";
@@ -8,134 +21,163 @@ import calculateTimeAgo from "@/constants/calculateTimeAgo";
 import GetCityName from "@/constants/GetArabicCityName";
 import { useAuth } from "@/hooks/useAuth";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
-import { useEffect, useState } from "react";
-import {
-  Dimensions,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+// مكونات محسنة للذاكرة - أسماء أوضح
+const UserTopHomeMemo = React.memo(UserTopHome);
+const ProductDetailsMemo = React.memo(ProductDetailss);
+const ProductMessagingMemo = React.memo(ProductMessaging);
+const BackButtonMemo = React.memo(Backbottun);
+const ChatInputMemo = React.memo(ChatInput);
 
 export default function ProductDetailsPage() {
-  const { currentProduct, currentOwnerUser } = useProductDetailsStore();
+  const { currentProduct } = useProductDetailsStore();
   const { lang: language, user } = useAuth();
   const insets = useSafeAreaInsets();
+  const screenData = useWindowDimensions(); // استخدام الـ hook المدمج بدلاً من الاشتراك يدويًا
+
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  // const keyboard = useKeyboard(); // طريقة بديلة باستخدام مكتبة hooks
+  // const keyboardVisible = keyboard.keyboardShown;
+
+  // تحميل احتياطي عند غياب المنتج
+  if (!currentProduct) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: "#FFFFFF",
+        }}
+      >
+        <ActivityIndicator size="large" color="#FF6E4E" />
+      </View>
+    );
+  }
+
   const isGuest = !user || user.isGuest;
 
-  const [screenData, setScreenData] = useState(Dimensions.get("window"));
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  // حسابات محسنة باستخدام useMemo
+  const timeAgo = useMemo(
+    () => calculateTimeAgo(currentProduct?.created_at, language),
+    [currentProduct?.created_at, language]
+  );
 
+  const city = useMemo(
+    () => GetCityName(currentProduct?.city ?? "", language),
+    [currentProduct?.city, language]
+  );
+
+  // حسابات الشاشة محسنة
+  const deviceMetrics = useMemo(() => {
+    const isSmallDevice = screenData.width < 350;
+    const isTablet = screenData.width >= 768;
+
+    const chatInputHeight =
+      Platform.OS === "ios"
+        ? (isSmallDevice ? 50 : 60) + insets.bottom
+        : isSmallDevice
+        ? 40
+        : 50;
+
+    return {
+      isSmallDevice,
+      isTablet,
+      chatInputHeight,
+    };
+  }, [screenData.width, insets.bottom]);
+
+  // معالجة الكيبورد بشكل محسن
   useEffect(() => {
-    const subscription = Dimensions.addEventListener("change", ({ window }) => {
-      setScreenData(window);
-    });
-
     const keyboardDidShowListener = Keyboard.addListener(
       "keyboardDidShow",
-      () => {
-        setKeyboardVisible(true);
-      }
+      () => setKeyboardVisible(true)
     );
 
     const keyboardDidHideListener = Keyboard.addListener(
       "keyboardDidHide",
-      () => {
-        setKeyboardVisible(false);
-      }
+      () => setKeyboardVisible(false)
     );
 
     return () => {
-      subscription?.remove();
       keyboardDidShowListener.remove();
       keyboardDidHideListener.remove();
     };
   }, []);
 
-  const timeAgo = calculateTimeAgo(currentProduct?.created_at, language);
-  const city = GetCityName(currentProduct?.location ?? "", language);
+  // بيانات المستخدم محسنة
+  const userDisplayData = useMemo(
+    () => ({
+      fullName: currentProduct.owner.fullName ?? "Unknown",
+      profileImage: currentProduct.owner.profileImage ?? "",
+      isLoading: false,
+    }),
+    [currentProduct.owner.fullName, currentProduct.owner.profileImage]
+  );
 
-  // Dynamic sizing calculations
-  const isSmallDevice = screenData.width < 350;
-  const isTablet = screenData.width >= 768;
+  // الأنماط محسنة
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        container: {
+          flex: 1,
+          backgroundColor: "#FFFFFF",
+        },
+        contentContainer: {
+          flex: 1,
+        },
+        scrollableContent: {
+          paddingHorizontal: deviceMetrics.isSmallDevice
+            ? 4
+            : deviceMetrics.isTablet
+            ? 4
+            : 4,
+          paddingBottom: deviceMetrics.chatInputHeight + 30,
+        },
+      }),
+    [deviceMetrics]
+  );
 
-  // Calculate keyboard offset dynamically
-  const keyboardVerticalOffset =
-    Platform.OS === "ios" ? insets.top : isSmallDevice ? 10 : 20;
-
-  // Calculate chat input height for proper spacing
-  const chatInputHeight =
-    Platform.OS === "ios"
-      ? (isSmallDevice ? 50 : 60) + insets.bottom
-      : isSmallDevice
-      ? 40
-      : 50;
-
-  const styles = StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "#FFFFFF",
-    },
-    contentContainer: {
-      flex: 1,
-    },
-    scrollableContent: {
-      paddingHorizontal: isSmallDevice ? 4 : isTablet ? 4 : 4,
-      paddingBottom: chatInputHeight + 30, // Minimal extra space for chat input
-    },
-  });
+  // تحسين keyboardVerticalOffset
+  const keyboardVerticalOffset = useMemo(
+    () => (Platform.OS === "ios" ? insets.top + 10 : 0),
+    [insets.top]
+  );
 
   return (
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+      keyboardVerticalOffset={keyboardVerticalOffset}
       enabled={keyboardVisible}
     >
       <View style={styles.contentContainer}>
-        {/* Scrollable content area */}
+        {/* المحتوى القابل للتمرير */}
         <ReusableSafeAreaView
           contentContainerStyle={styles.scrollableContent}
           keyboardShouldPersistTaps="handled"
-          dynamicPadding={false} // We handle padding manually for better control
-          showsVerticalScrollIndicator={!isSmallDevice}
+          dynamicPadding={false}
+          showsVerticalScrollIndicator={!deviceMetrics.isSmallDevice}
         >
-          <Backbottun tintColor="#FF6E4E" variant="primary" />
+          <BackButtonMemo tintColor="#FF6E4E" variant="primary" />
 
-          {currentProduct && (
-            <UserTopHome
-              timeAgo={timeAgo}
-              city={city}
-              lang={language}
-              isOwner={true}
-              item={currentProduct}
-              userId={user?.id || ""}
-              isGuest={currentOwnerUser?.isGuest ?? false}
-              userDisplayData={
-                currentOwnerUser &&
-                typeof currentOwnerUser.isLoading === "boolean"
-                  ? {
-                      fullName: currentOwnerUser.fullName ?? "Unknown",
-                      profileImage: currentOwnerUser.profileImage ?? "",
-                      isLoading: currentOwnerUser.isLoading ?? false,
-                    }
-                  : {
-                      fullName: currentOwnerUser?.fullName ?? "Unknown",
-                      profileImage: currentOwnerUser?.profileImage ?? "",
-                      isLoading: currentOwnerUser?.isLoading ?? false,
-                    }
-              }
-            />
-          )}
+          <UserTopHomeMemo
+            timeAgo={timeAgo}
+            city={city}
+            lang={language}
+            isOwner={true}
+            item={currentProduct}
+            userId={user?.id || ""}
+            isGuest={isGuest}
+            userDisplayData={userDisplayData}
+          />
 
-          <ProductDetailss />
-          <ProductMessaging />
+          <ProductDetailsMemo />
+          <ProductMessagingMemo />
         </ReusableSafeAreaView>
 
-        {/* Fixed ChatInput outside the scrollable area */}
-        {!isGuest && <ChatInput language={language} />}
+        {/* مدخل الدردشة المثبت */}
+        {!isGuest && <ChatInputMemo language={language} />}
       </View>
     </KeyboardAvoidingView>
   );

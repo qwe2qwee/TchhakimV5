@@ -1,11 +1,11 @@
-import { ownerUserData } from "@/components/Home/Details/CardHome";
-import { ProductList } from "@/types/product";
+import { ownerUserData } from "@/components/Home/CardHome";
+import { ProductDisplay } from "@/types/product";
 import { create } from "zustand";
 
 interface ProductStore {
-  currentProduct: ProductList | null;
+  currentProduct: ProductDisplay | null;
   currentOwnerUser: ownerUserData | null;
-  setCurrentProduct: (product: ProductList) => void;
+  setCurrentProduct: (product: ProductDisplay) => void;
   setOwnerUser: (currentOwnerUser: ownerUserData) => void;
   clearCurrentProduct: () => void;
 }
@@ -13,7 +13,8 @@ interface ProductStore {
 export const useProductDetailsStore = create<ProductStore>((set) => ({
   currentProduct: null,
   currentOwnerUser: null,
-  setCurrentProduct: (product: ProductList) => set({ currentProduct: product }),
+  setCurrentProduct: (product: ProductDisplay) =>
+    set({ currentProduct: product }),
 
   clearCurrentProduct: () =>
     set({ currentProduct: null, currentOwnerUser: null }),

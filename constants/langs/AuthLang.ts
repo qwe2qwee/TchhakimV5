@@ -926,37 +926,58 @@ export const translationVerifyResetOtp = {
 // Translation strings for supported locales
 export const translationGust = {
   en: {
-    defaultTitle: "Sign in to start planning your next trip",
+    defaultTitle: "Sign in to start buying and selling",
     defaultSubtitle:
-      "Save your favorite products, experiences, and places to plan your next trip",
-    messageHosts: "Sign in to message hosts and start a conversation",
+      "Join our marketplace to buy and sell new and used products safely",
+    messageUsers: "Sign in to message other users and start conversations",
     viewProfile: "Sign in to access and manage your profile",
-    viewProducts: "Sign in to view and manage your wishlists",
+    viewProducts: "Sign in to view and manage your listings",
     signIn: "Sign In",
     signUp: "Sign Up",
-    createProduct: "Sign in to create and manage your products",
+    createProduct: "Sign in to list your products for sale",
+    manageProducts: "Sign in to manage and update your product listings",
+    buyProducts: "Sign in to purchase products and contact sellers",
+    viewWishlist: "Sign in to save products to your wishlist",
+    signInHint: "Tap to sign in to your account",
+    welcomeBack: "Welcome back!",
+    joinMarketplace: "Join our marketplace today",
   },
   ar: {
-    defaultTitle: "تسجيل الدخول لبدء تخطيط رحلتك القادمة",
+    defaultTitle: "سجل الدخول لبدء البيع والشراء",
     defaultSubtitle:
-      "احتفظ بمنتجاتك وتجاربك وأماكنك المفضلة للتخطيط لرحلتك القادمة",
-    messageHosts: "تسجيل الدخول لمراسلة المضيفين وبدء محادثة",
-    viewProfile: "تسجيل الدخول للوصول إلى ملفك الشخصي وإدارته",
-    viewProducts: "تسجيل الدخول لعرض قوائم الأمنيات الخاصة بك وإدارتها",
+      "انضم إلى منصتنا لبيع وشراء المنتجات الجديدة والمستعملة بأمان",
+    messageUsers: "سجل الدخول لمراسلة المستخدمين الآخرين وبدء المحادثات",
+    viewProfile: "سجل الدخول للوصول إلى ملفك الشخصي وإدارته",
+    viewProducts: "سجل الدخول لعرض وإدارة منتجاتك المعروضة",
     signIn: "تسجيل الدخول",
-    signUp: "التسجيل",
-    createProduct: "سجّل الدخول لإنشاء وإدارة منتجاتك",
+    signUp: "إنشاء حساب",
+    createProduct: "سجل الدخول لعرض منتجاتك للبيع",
+    manageProducts: "سجل الدخول لإدارة وتحديث منتجاتك المعروضة",
+    buyProducts: "سجل الدخول لشراء المنتجات والتواصل مع البائعين",
+    viewWishlist: "سجل الدخول لحفظ المنتجات في قائمة المفضلة",
+    signInHint: "اضغط لتسجيل الدخول إلى حسابك",
+    welcomeBack: "أهلاً بعودتك!",
+    joinMarketplace: "انضم إلى منصتنا اليوم",
   },
   fr: {
-    defaultTitle: "Connectez-vous pour planifier votre prochain voyage",
+    defaultTitle: "Connectez-vous pour commencer à acheter et vendre",
     defaultSubtitle:
-      "Enregistrez vos produits, expériences et lieux préférés pour planifier votre prochain voyage",
-    messageHosts:
-      "Connectez-vous pour envoyer un message aux hôtes et démarrer une conversation",
+      "Rejoignez notre marketplace pour acheter et vendre des produits neufs et d'occasion en toute sécurité",
+    messageUsers:
+      "Connectez-vous pour envoyer des messages aux autres utilisateurs et démarrer des conversations",
     viewProfile: "Connectez-vous pour accéder à votre profil et le gérer",
-    viewProducts: "Connectez-vous pour voir et gérer vos listes de souhaits",
+    viewProducts: "Connectez-vous pour voir et gérer vos annonces",
     signIn: "Se Connecter",
     signUp: "S'inscrire",
-    createProduct: "Connectez-vous pour créer et gérer vos produits",
+    createProduct: "Connectez-vous pour mettre vos produits en vente",
+    manageProducts:
+      "Connectez-vous pour gérer et mettre à jour vos annonces de produits",
+    buyProducts:
+      "Connectez-vous pour acheter des produits et contacter les vendeurs",
+    viewWishlist:
+      "Connectez-vous pour sauvegarder des produits dans votre liste de souhaits",
+    signInHint: "Appuyez pour vous connecter à votre compte",
+    welcomeBack: "Bon retour parmi nous!",
+    joinMarketplace: "Rejoignez notre marketplace aujourd'hui",
   },
 };

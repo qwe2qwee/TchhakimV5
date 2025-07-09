@@ -6,8 +6,9 @@ import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
 import { useAuth } from "@/hooks/useAuth";
 import { getAllProductsWithUser } from "@/lib/supabaseAPIS/Products";
 import { useAuthStore } from "@/stores/useAuthStore";
-import { ProductList } from "@/types/product";
+import { ProductDisplay } from "@/types/product";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SafeAreaView } from "react-native-safe-area-context";
 import "../../global.css";
 
 export default function HomeScreen() {
@@ -16,7 +17,7 @@ export default function HomeScreen() {
 
   const isGuest = !user || user.isGuest;
 
-  const [products, setProducts] = useState<ProductList[]>([]);
+  const [products, setProducts] = useState<ProductDisplay[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
   const [phone, setPhone] = useState<string>("");
@@ -72,8 +73,8 @@ export default function HomeScreen() {
 
     // Efficient deduplication with Set and O(n) complexity
     setProducts((prev) => {
-      const prevIds = new Set(prev.map((p) => p.product_id));
-      const newItems = more.filter((item) => !prevIds.has(item.product_id));
+      const prevIds = new Set(prev.map((p) => p.id));
+      const newItems = more.filter((item) => !prevIds.has(item.id));
       return [...prev, ...newItems];
     });
 
@@ -96,45 +97,47 @@ export default function HomeScreen() {
     () =>
       products.map((item) => (
         <CardHome
-          key={item.product_id}
+          key={item.id}
           item={item}
           currentUserId={currentUserId}
           isGuest={isGuest}
           setModalVisible={openModal}
           setPhone={setPhone}
-          isOwnerProduct={item.user_id === currentUserId}
+          isOwnerProduct={item.owner.id === currentUserId}
         />
       )),
     [products, currentUserId, isGuest, openModal]
   );
 
   return (
-    <ParallaxScrollView
-      headerImage={
-        <NavTopH toggleSidebar={() => setSidebarOpen(true)} title="home" />
-      }
-      refreshing={refreshing}
-      onRefresh={handleRefresh}
-      onEndReached={loadMore}
-      loadingMore={false}
-    >
-      {refreshing || (loadingMore && products.length === 0) ? (
-        <>
-          {/* عرض 3 Skeletons أثناء التحميل */}
-          <CardHomeSkeleton />
-          <CardHomeSkeleton />
-          <CardHomeSkeleton />
-        </>
-      ) : (
-        productCards
-      )}
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1 }}>
+      <ParallaxScrollView
+        headerImage={
+          <NavTopH toggleSidebar={() => setSidebarOpen(true)} title="home" />
+        }
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
+        onEndReached={loadMore}
+        loadingMore={loadingMore}
+      >
+        {refreshing || (loadingMore && products.length === 0) ? (
+          <>
+            {/* عرض 3 Skeletons أثناء التحميل */}
+            <CardHomeSkeleton />
+            <CardHomeSkeleton />
+            <CardHomeSkeleton />
+          </>
+        ) : (
+          productCards
+        )}
 
-      <PhoneNumberModal
-        phoneNumber={phone}
-        isVisible={isModalVisible}
-        onClose={closeModal}
-        lang={lang}
-      />
-    </ParallaxScrollView>
+        <PhoneNumberModal
+          phoneNumber={phone}
+          isVisible={isModalVisible}
+          onClose={closeModal}
+          lang={lang}
+        />
+      </ParallaxScrollView>
+    </SafeAreaView>
   );
 }

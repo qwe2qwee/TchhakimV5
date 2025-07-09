@@ -1,31 +1,49 @@
 {
   "expo": {
-    "name": "TchhakimV5",
-    "slug": "TchhakimV5",
+    "name": "Tchakim",
+    "slug": "tchakim",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": ["tchhakimv5", "com.supabase"],
+    "scheme": [
+      "tchhakimv5",
+      "com.supabase"
+    ],
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "customBuildFlags": [
-        "-DSQLITE_ENABLE_DBSTAT_VTAB=1 -DSQLITE_ENABLE_SNAPSHOT=1"
-      ],
+      "bundleIdentifier": "com.tchakim.app",
       "infoPlist": {
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": [
+          "audio",
+          "background-fetch"
+        ],
+        "NSCameraUsageDescription": "يحتاج التطبيق للوصول للكاميرا لالتقاط الصور",
+        "NSPhotoLibraryUsageDescription": "يحتاج التطبيق للوصول لمكتبة الصور",
+        "NSMicrophoneUsageDescription": "يحتاج التطبيق للوصول للميكروفون للتسجيل الصوتي"
       }
     },
     "android": {
+      "package": "com.tchakim.app",
+      "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      // Override the shared configuration for Android
-      "enableFTS": false,
-      "useSQLCipher": false,
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "READ_MEDIA_IMAGES",
+        "READ_MEDIA_VIDEO",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE",
+        "RECEIVE_BOOT_COMPLETED",
+        "WAKE_LOCK"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -34,7 +52,6 @@
     },
     "plugins": [
       "expo-router",
-
       [
         "expo-splash-screen",
         {
@@ -44,17 +61,41 @@
           "backgroundColor": "#ffffff"
         }
       ],
-      "expo-sqlite",
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow Sound Studio to access your microphone"
+          "microphonePermission": "Allow Tchakim to access your microphone for audio recording"
         }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Tchakim to access your photos to select images",
+          "cameraPermission": "Allow Tchakim to access your camera to take photos"
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow Tchakim to access your microphone for video recording"
+        }
+      ],
+      "expo-background-fetch",
+      "expo-task-manager",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true
     },
-    "platforms": ["ios", "android", "web"]
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "your-project-id-here"
+      }
+    }
   }
 }
