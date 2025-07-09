@@ -975,6 +975,36 @@ export const getUserStats = async (
 // FOLLOW SYSTEM HELPERS (with unified response)
 // ===============================
 
+// أنواع اللغة (حسب تعريفك)
+
+// شكل الخطأ الموحد
+export interface ApiError {
+  message: string;
+  type: string;
+  originalError?: any;
+}
+
+// شكل الرد العام لجميع الدوال
+
+// نوع بيانات المستخدم في getFollowers/getFollowing (مبسط حسب البيانات المتوقعة)
+export interface FollowerUser {
+  user_id: string;
+  full_name: string;
+  profile_image?: string | null;
+  city?: string | null;
+  // ممكن تضيف المزيد حسب بيانات الـ RPC ترجعها
+}
+
+// نوع بيانات المنتجات في getProductsByUser
+export interface ProductSummary {
+  product_id: string;
+  title: string;
+  price: number;
+  status: string; // product_status_enum كسلسلة نصية
+  created_at: string; // ISO date string
+  main_image_url?: string | null;
+}
+
 export const followUser = async (
   followerId: string,
   followedId: string,
@@ -1046,7 +1076,7 @@ export const unfollowUser = async (
 export const getFollowers = async (
   userId: string,
   lang: LangType
-): Promise<ApiResponse<any[]>> => {
+): Promise<ApiResponse<FollowerUser[]>> => {
   try {
     const { data, error } = await supabase.rpc("get_followers", {
       user_id: userId,
@@ -1081,7 +1111,7 @@ export const getFollowers = async (
 export const getFollowing = async (
   userId: string,
   lang: LangType
-): Promise<ApiResponse<any[]>> => {
+): Promise<ApiResponse<FollowerUser[]>> => {
   try {
     const { data, error } = await supabase.rpc("get_following", {
       user_id: userId,
@@ -1214,6 +1244,41 @@ export const countFollowing = async (
       success: false,
       error: {
         message: getProfileErrorMessage("fetch_error", lang),
+        type: "network_error",
+      },
+    };
+  }
+};
+
+export const getProductsByUser = async (
+  userId: string,
+  lang: LangType
+): Promise<Promise<ApiResponse<ProductSummary[]>>> => {
+  try {
+    const { data, error } = await supabase.rpc("get_products_by_user", {
+      target_user_id: userId,
+    });
+
+    if (error) {
+      return {
+        success: false,
+        error: {
+          message: getProfileErrorMessage("fetch_error", lang),
+          type: "fetch_error",
+          originalError: error,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: data ?? [],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: getProfileErrorMessage("network_error", lang),
         type: "network_error",
       },
     };

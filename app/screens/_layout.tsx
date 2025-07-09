@@ -37,6 +37,18 @@ export default function StackLayout() {
         name="VerifyResetOtpScreen"
         options={{ headerShown: false }}
       />
+      <Stack.Screen
+        name="Profile/UserProfileScreen"
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Profile/FollowingScreen"
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Profile/FollowersScreen"
+        options={{ headerShown: false }}
+      />
     </Stack>
   );
 }
