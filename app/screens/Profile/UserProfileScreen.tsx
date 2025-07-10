@@ -177,6 +177,8 @@ const UserProfileScreen = () => {
 
   // Hooks
   const { lang, user } = useAuth();
+  const isGuest = !user || user.isGuest;
+
   const router = useRouter();
   const currentUserId = user?.id || "";
   const {
@@ -566,7 +568,7 @@ const UserProfileScreen = () => {
 
   // Memoized Follow button component
   const FollowButton = useMemo(() => {
-    if (isOwnProfile) return null;
+    if (isOwnProfile || isGuest) return null;
 
     return (
       <TouchableOpacity

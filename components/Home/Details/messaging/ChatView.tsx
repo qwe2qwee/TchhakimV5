@@ -52,12 +52,11 @@ export default function ChatView({
     ),
     [userId, language, updateMessage, deleteMessage, productOwnerId]
   );
-
   useEffect(() => {
     setScrollFunction(scrollToBottom);
     scrollToBottom();
     return () => setScrollFunction(() => {});
-  }, [setScrollFunction]);
+  }, [setScrollFunction, scrollToBottom]);
 
   // Render empty state
   if (sortedMessages.length === 0) {
