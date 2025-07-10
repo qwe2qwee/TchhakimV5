@@ -221,9 +221,7 @@ const EmptyProductsState: React.FC<EmptyProductsStateProps> = ({
           <Text style={dynamicStyles.alternativeTitle}>
             {texts.noProductsYet}
           </Text>
-          <Text style={dynamicStyles.alternativeSubtitle}>
-            {texts.checkLater}
-          </Text>
+          <Text style={dynamicStyles.alternativeSubtitle}>{""}</Text>
         </View>
       </View>
     </View>
