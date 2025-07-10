@@ -1,5 +1,7 @@
+// HomeScreen.tsx - Updated with EmptyProductsState integration
 import CardHomeSkeleton from "@/components/Home/CardHomeSkeleton";
 import CardHome from "@/components/Home/Details/CardHome";
+import EmptyProductsState from "@/components/Home/EmptyProductsState"; // Import the new component
 import NavTopH from "@/components/Home/NavTopH";
 import ParallaxScrollView from "@/components/Home/ParallaxScrollView";
 import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
@@ -109,8 +111,38 @@ export default function HomeScreen() {
     [products, currentUserId, isGuest, openModal]
   );
 
+  const renderContent = () => {
+    // Show skeletons while loading
+    if (refreshing || (loadingMore && products.length === 0)) {
+      return (
+        <>
+          <CardHomeSkeleton />
+          <CardHomeSkeleton />
+          <CardHomeSkeleton />
+        </>
+      );
+    }
+
+    // Show empty state if no products
+    if (products.length === 0) {
+      return (
+        <EmptyProductsState
+          lang={lang}
+          onRefresh={handleRefresh}
+          showRefreshButton={true}
+        />
+      );
+    }
+
+    // Show products
+    return productCards;
+  };
+
   return (
-    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1 }}>
+    <SafeAreaView
+      edges={["top", "left", "right"]}
+      style={{ flex: 1, backgroundColor: "#FAFAFA" }}
+    >
       <ParallaxScrollView
         headerImage={
           <NavTopH toggleSidebar={() => setSidebarOpen(true)} title="home" />
@@ -120,16 +152,7 @@ export default function HomeScreen() {
         onEndReached={loadMore}
         loadingMore={loadingMore}
       >
-        {refreshing || (loadingMore && products.length === 0) ? (
-          <>
-            {/* عرض 3 Skeletons أثناء التحميل */}
-            <CardHomeSkeleton />
-            <CardHomeSkeleton />
-            <CardHomeSkeleton />
-          </>
-        ) : (
-          productCards
-        )}
+        {renderContent()}
 
         <PhoneNumberModal
           phoneNumber={phone}

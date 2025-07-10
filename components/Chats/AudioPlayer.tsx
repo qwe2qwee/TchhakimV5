@@ -1,5 +1,5 @@
 import { cacheAudio } from "@/lib/services/audioCache";
-import { useAudioPlayer } from "expo-audio";
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import React, {
   useCallback,
   useEffect,
@@ -24,8 +24,8 @@ const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
 // --- Types ---
 interface AudioPlayerMethods {
   id: string;
-  pause: () => Promise<void>;
-  play: () => Promise<void>;
+  pause: () => void;
+  play: () => void;
   seekTo: (position: number) => Promise<void>;
 }
 
@@ -39,13 +39,13 @@ interface AudioState {
   currentPlayerId: string | null;
   players: Record<string, AudioPlaybackState>;
   actions: {
-    setCurrentPlayer: (player: AudioPlayerMethods) => Promise<void>;
+    setCurrentPlayer: (player: AudioPlayerMethods) => void;
     clearCurrentPlayer: () => void;
     updatePlaybackState: (
       id: string,
       state: Partial<AudioPlaybackState>
     ) => void;
-    togglePlayPause: (id: string) => Promise<void>;
+    togglePlayPause: (id: string) => void;
     seekAudio: (id: string, position: number) => Promise<void>;
   };
 }
@@ -59,14 +59,15 @@ export const useAudioStore = create<AudioState>((set, get) => ({
   players: {},
 
   actions: {
-    setCurrentPlayer: async (player) => {
+    setCurrentPlayer: (player) => {
       const { currentPlayerId, players } = get();
       if (currentPlayerId === player.id) return;
 
+      // إيقاف المشغل السابق
       if (currentPlayerId && players[currentPlayerId]?.isPlaying) {
         const prevPlayer = playerRegistry.get(currentPlayerId);
         if (prevPlayer) {
-          await prevPlayer.pause().catch(console.warn);
+          prevPlayer.pause();
         }
         set((state) => ({
           players: {
@@ -79,6 +80,7 @@ export const useAudioStore = create<AudioState>((set, get) => ({
         }));
       }
 
+      // تشغيل المشغل الجديد
       set((state) => ({
         currentPlayerId: player.id,
         players: {
@@ -91,7 +93,9 @@ export const useAudioStore = create<AudioState>((set, get) => ({
         },
       }));
     },
+
     clearCurrentPlayer: () => set({ currentPlayerId: null }),
+
     updatePlaybackState: (id, state) => {
       set((prev) => {
         const current = prev.players[id] || {
@@ -116,14 +120,15 @@ export const useAudioStore = create<AudioState>((set, get) => ({
           : prev;
       });
     },
-    togglePlayPause: async (id) => {
+
+    togglePlayPause: (id) => {
       const { currentPlayerId, players } = get();
       const player = playerRegistry.get(id);
       if (!player) return;
 
       if (id === currentPlayerId) {
         if (players[id]?.isPlaying) {
-          await player.pause();
+          player.pause();
           set((state) => ({
             players: {
               ...state.players,
@@ -131,7 +136,7 @@ export const useAudioStore = create<AudioState>((set, get) => ({
             },
           }));
         } else {
-          await player.play();
+          player.play();
           set((state) => ({
             players: {
               ...state.players,
@@ -140,19 +145,25 @@ export const useAudioStore = create<AudioState>((set, get) => ({
           }));
         }
       } else {
-        await get().actions.setCurrentPlayer(player);
+        get().actions.setCurrentPlayer(player);
       }
     },
+
     seekAudio: async (id, position) => {
       const player = playerRegistry.get(id);
       if (!player) return;
-      await player.seekTo(position);
-      set((prev) => ({
-        players: {
-          ...prev.players,
-          [id]: { ...prev.players[id], currentPosition: position },
-        },
-      }));
+
+      try {
+        await player.seekTo(position);
+        set((prev) => ({
+          players: {
+            ...prev.players,
+            [id]: { ...prev.players[id], currentPosition: position },
+          },
+        }));
+      } catch (error) {
+        console.warn("Seek failed:", error);
+      }
     },
   },
 }));
@@ -176,29 +187,6 @@ const formatTime = (seconds: number) => {
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
   return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-};
-
-// --- Throttle Function ---
-const throttle = <T extends (...args: any[]) => void>(
-  func: T,
-  limit: number
-): T => {
-  let lastFunc: ReturnType<typeof setTimeout>;
-  let lastRan: number;
-  return function (this: any, ...args: any[]) {
-    if (!lastRan) {
-      func.apply(this, args);
-      lastRan = Date.now();
-    } else {
-      clearTimeout(lastFunc);
-      lastFunc = setTimeout(() => {
-        if (Date.now() - lastRan >= limit) {
-          func.apply(this, args);
-          lastRan = Date.now();
-        }
-      }, limit - (Date.now() - lastRan));
-    }
-  } as T;
 };
 
 // --- Dynamic Styles Hook ---
@@ -300,6 +288,8 @@ interface AudioPlayerProps {
 export const AudioPlayer: React.FC<AudioPlayerProps> = React.memo(
   ({ source, duration, id }) => {
     const [localUri, setLocalUri] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
     const styles = useDynamicStyles();
     const actions = useAudioActions();
     const playbackState = usePlaybackState(id);
@@ -308,14 +298,18 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = React.memo(
     const hasFinished = useRef(false);
     const audioCacheRef = useRef<Record<string, string>>({});
 
+    // إنشاء مصدر الصوت
     const audioSource = useMemo(
       () => (localUri ? { uri: localUri } : null),
       [localUri]
     );
-    const player = useAudioPlayer(audioSource, 250); // Increased update interval
 
+    // إنشاء مشغل الصوت
+    const player = useAudioPlayer(audioSource, 250);
+    const status = useAudioPlayerStatus(player);
+
+    // تحميل الصوت
     useEffect(() => {
-      // Use cached audio if available
       if (audioCacheRef.current[source]) {
         setLocalUri(audioCacheRef.current[source]);
         return;
@@ -331,79 +325,84 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = React.memo(
           if (isMounted) {
             audioCacheRef.current[source] = uri;
             setLocalUri(uri);
+            setError(null);
           }
-        } catch (error) {
-          console.warn("Audio loading failed:", error);
+        } catch (err) {
+          console.warn("Audio loading failed:", err);
+          if (isMounted) {
+            setError("فشل في تحميل الصوت");
+          }
         }
       };
 
       loadAudio();
-
       return () => {
         isMounted = false;
       };
     }, [source]);
 
+    // تسجيل المشغل وإدارة الحالة
     useEffect(() => {
       if (!player || !audioSource) return;
 
       const playerMethods: AudioPlayerMethods = {
         id,
-        pause: () => Promise.resolve(player.pause()),
+        pause: () => {
+          player.pause();
+        },
         play: () => {
           hasFinished.current = false;
-          return Promise.resolve(player.play());
+          player.play();
         },
         seekTo: (position) => player.seekTo(position),
       };
 
       playerRegistry.set(id, playerMethods);
 
-      // Throttle playback state updates
-      const throttledUpdate = throttle((status: any) => {
-        const durationFromStatus = status?.duration ?? duration;
-        const isFinished =
-          status?.didJustFinish ||
-          status?.currentTime >= durationFromStatus - 0.1;
-
-        if (isFinished && !hasFinished.current) {
-          hasFinished.current = true;
-          player.pause();
-          actions.updatePlaybackState(id, {
-            currentPosition: 0,
-            isPlaying: false,
-          });
-          actions.clearCurrentPlayer();
-          player.seekTo(0).catch(() => {});
-          return;
-        }
-
-        actions.updatePlaybackState(id, {
-          currentPosition: status?.currentTime ?? 0,
-          duration: durationFromStatus,
-          isPlaying: status?.playing ?? false,
-        });
-      }, 250); // Throttle to 4 updates/sec
-
-      const subscription = player.addListener?.(
-        "playbackStatusUpdate",
-        throttledUpdate
-      );
-
       return () => {
-        subscription?.remove?.();
         playerRegistry.delete(id);
         if (isCurrentAudio && playbackState.isPlaying) {
           player.pause();
         }
       };
-    }, [player, audioSource, id, duration, actions]);
+    }, [player, audioSource, id]);
 
-    const handlePress = useCallback(async () => {
+    // مراقبة حالة التشغيل
+    useEffect(() => {
+      if (!status || !player) return;
+
+      const durationFromStatus = status.duration ?? duration;
+      const isFinished =
+        status.didJustFinish ||
+        (status.currentTime >= durationFromStatus - 0.1 &&
+          durationFromStatus > 0);
+
+      if (isFinished && !hasFinished.current && status.currentTime > 0) {
+        hasFinished.current = true;
+        player.pause();
+        actions.updatePlaybackState(id, {
+          currentPosition: 0,
+          isPlaying: false,
+        });
+        actions.clearCurrentPlayer();
+        player.seekTo(0).catch(() => {});
+        return;
+      }
+
+      actions.updatePlaybackState(id, {
+        currentPosition: status.currentTime ?? 0,
+        duration: durationFromStatus,
+        isPlaying: status.playing ?? false,
+      });
+    }, [status, id, duration, actions, player]);
+
+    // معالج النقر
+    const handlePress = useCallback(() => {
       if (!playerRegistry.get(id)) return;
-      await actions.togglePlayPause(id);
+      actions.togglePlayPause(id);
     }, [actions, id]);
 
+    // حساب نسبة التقدم
     const progressPercent = useMemo(() => {
       if (!isCurrentAudio || !playbackState.duration) return 0;
       return Math.min(
@@ -412,13 +411,23 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = React.memo(
       );
     }, [isCurrentAudio, playbackState.currentPosition, playbackState.duration]);
 
-    const isLoading =
-      !audioSource ||
-      (isCurrentAudio &&
-        playbackState.isPlaying &&
-        playbackState.currentPosition === 0);
+    // حالة التحميل
+    const isLoading = !audioSource || (!status?.isLoaded && !error);
 
-    if (!audioSource) {
+    // حالة الخطأ
+    if (error) {
+      return (
+        <View style={styles.container}>
+          <View style={styles.playButton}>
+            <Text style={styles.playIcon}>❌</Text>
+          </View>
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      );
+    }
+
+    // حالة التحميل
+    if (isLoading) {
       return (
         <View style={styles.container}>
           <View style={styles.playButton}>
@@ -436,13 +445,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = React.memo(
           style={styles.playButton}
           disabled={isLoading}
         >
-          {isLoading ? (
-            <ActivityIndicator size="small" color="white" />
-          ) : (
-            <Text style={styles.playIcon}>
-              {isCurrentAudio && playbackState.isPlaying ? "⏸" : "▶️"}
-            </Text>
-          )}
+          <Text style={styles.playIcon}>
+            {isCurrentAudio && playbackState.isPlaying ? "⏸" : "▶️"}
+          </Text>
         </TouchableOpacity>
 
         <View style={styles.progressContainer}>
