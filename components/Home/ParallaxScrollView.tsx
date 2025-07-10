@@ -126,7 +126,7 @@ export default function ParallaxScrollView({
 
   const renderItem = useCallback(
     ({ item }: { item: { element: React.ReactNode } }) => (
-      <View>{item.element}</View>
+      <View style={{ paddingTop: 12 }}>{item.element}</View>
     ),
     []
   );
