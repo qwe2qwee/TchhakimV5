@@ -1,6 +1,7 @@
 export const translationsLikes = {
   ar: {
     title: "اعجبني",
+    errorTitle: "خطاء",
     noLikes: "ليس لديك اعجابات",
     unknownCity: "مدينة غير معروفة",
     errorLoading: "خطأ في تحميل الإعجابات",
@@ -8,6 +9,7 @@ export const translationsLikes = {
   },
   en: {
     title: "Liked Items",
+    errorTitle: "Error",
     noLikes: "You have no likes",
     unknownCity: "Unknown City",
     errorLoading: "Error loading likes",
@@ -18,6 +20,7 @@ export const translationsLikes = {
     confirmUnlikeMessage: "Êtes-vous sûr de ne plus aimer ce produit?",
     cancel: "Annuler",
     unlike: "Ne plus aimer",
+    errorTitle: "Erreur",
     title: "Articles aimés",
     noLikes: "Vous n'avez pas de likes",
     unknownCity: "Ville inconnue",

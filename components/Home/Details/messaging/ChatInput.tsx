@@ -94,10 +94,11 @@ export default function ChatInput({ language }: ChatInputProps) {
         alignItems: "flex-end",
         paddingHorizontal: containerPadding,
         paddingTop: containerPadding,
+        paddingBottom: insets.bottom + containerPadding,
 
         borderTopWidth: 1,
         borderTopColor: "#E5E7EB",
-        backgroundColor: "#FFFFFF",
+        backgroundColor: "#fff",
         position: "absolute",
         bottom: 0,
         left: 0,

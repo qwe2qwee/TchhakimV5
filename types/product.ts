@@ -17,6 +17,7 @@ export interface UserProfile {
   views_count: number;
   created_at: string;
   updated_at: string;
+  following_count: number; // عدد المتابعين الذين يتابعهم المستخدم
 }
 
 export interface Product {

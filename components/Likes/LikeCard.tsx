@@ -4,14 +4,13 @@ import { toggleLike } from "@/lib/supabaseAPIS/Products";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { CardPPProps } from "@/types/Likes";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  Image,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -53,6 +52,10 @@ const getResponsiveDimensions = () => {
   };
 };
 
+// Default blurhash for placeholder
+const defaultBlurhash =
+  "|rF?hV%2WCj[ayj[a|j[az_NaeWBj@ayfRayfQfQM{M|azj[azf6fQfQfQIpWXofj[ayj[j[fQayWCoeoeaya}j[ayfQa{oLj?j[WVj[ayayj[fQoff7azayj[ayj[j[ayofayayayj[fQj[ayayj[ayfjj[j[ayjuayj[";
+
 const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isUnliking, setIsUnliking] = useState(false);
@@ -61,7 +64,6 @@ const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
   }>({});
 
   const { setProductId } = useProductDetailsNStore();
-  const navigation = useNavigation();
   const { lang: language, user } = useAuth();
   const dimensions = getResponsiveDimensions();
 
@@ -128,8 +130,16 @@ const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
   };
 
   const handleOwnerPress = () => {
-    // @ts-ignore - Navigation types may vary
-    navigation.navigate("Profile", { userId: item.owner.id });
+    router.push({
+      pathname: `/screens/Profile/UserProfileScreen`,
+      params: {
+        userId: item.owner.id,
+        full_name: item.owner.fullName,
+        profile_image: item.owner.profileImage,
+        followers_count: item.owner.followers_count,
+        following_count: item.owner.following_count,
+      },
+    });
   };
 
   const handleUnlike = async () => {
@@ -222,8 +232,13 @@ const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
                           height: dimensions.imageHeight,
                           backgroundColor: "#F3F4F6",
                         }}
-                        resizeMode="cover"
+                        contentFit="cover"
+                        placeholder={{ blurhash: defaultBlurhash }}
+                        transition={500}
+                        cachePolicy="memory-disk"
                         onError={() => handleImageError(index)}
+                        blurRadius={0}
+                        priority="high"
                       />
                     ) : (
                       <View
@@ -486,6 +501,10 @@ const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
                     backgroundColor: "#F3F4F6",
                     marginRight: 12,
                   }}
+                  contentFit="cover"
+                  placeholder={{ blurhash: defaultBlurhash }}
+                  transition={300}
+                  cachePolicy="memory-disk"
                 />
               ) : (
                 <View

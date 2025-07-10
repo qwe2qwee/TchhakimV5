@@ -36,7 +36,9 @@ interface User {
   phone?: string;
   isGuest: boolean;
   guestData?: GuestUser;
-  profile?: UserProfile; // Full user profile from database
+  profile?: UserProfile; // كامل بيانات البروفايل
+  followers_count?: number; // عدد المتابعين
+  following_count?: number; // عدد المتابعين الذين يتابعهم المستخدم
 }
 
 interface AuthState {
@@ -250,6 +252,8 @@ export const useAuthStore = create<AuthState>()(
             phone: profile.phone,
             isGuest: false,
             profile,
+            followers_count: profile.followers_count ?? 0,
+            following_count: profile.following_count ?? 0,
           };
 
           set({ user, isLoading: false, authError: null });
@@ -316,6 +320,8 @@ export const useAuthStore = create<AuthState>()(
             phone: profile.phone,
             isGuest: false,
             profile,
+            followers_count: profile.followers_count ?? 0,
+            following_count: profile.following_count ?? 0,
           };
 
           set({ user, isLoading: false, authError: null });
@@ -532,6 +538,8 @@ export const useAuthStore = create<AuthState>()(
             email: profile.email,
             phone: profile.phone,
             profile,
+            followers_count: profile.followers_count ?? 0,
+            following_count: profile.following_count ?? 0,
           };
 
           set({
@@ -586,6 +594,8 @@ export const useAuthStore = create<AuthState>()(
             email: profile.email,
             phone: profile.phone,
             profile,
+            followers_count: profile.followers_count ?? 0,
+            following_count: profile.following_count ?? 0,
           };
 
           set({ user: updatedUser });

@@ -1079,7 +1079,7 @@ export const getFollowers = async (
 ): Promise<ApiResponse<FollowerUser[]>> => {
   try {
     const { data, error } = await supabase.rpc("get_followers", {
-      user_id: userId,
+      p_user_id: userId,
     });
 
     if (error) {
@@ -1114,7 +1114,7 @@ export const getFollowing = async (
 ): Promise<ApiResponse<FollowerUser[]>> => {
   try {
     const { data, error } = await supabase.rpc("get_following", {
-      user_id: userId,
+      p_user_id: userId, // ← ✅ مهم جداً
     });
 
     if (error) {
@@ -1253,7 +1253,7 @@ export const countFollowing = async (
 export const getProductsByUser = async (
   userId: string,
   lang: LangType
-): Promise<Promise<ApiResponse<ProductSummary[]>>> => {
+): Promise<ApiResponse<ProductSummary[]>> => {
   try {
     const { data, error } = await supabase.rpc("get_products_by_user", {
       target_user_id: userId,

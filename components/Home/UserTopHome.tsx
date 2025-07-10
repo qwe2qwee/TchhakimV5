@@ -1,5 +1,6 @@
 import { translationUserTop } from "@/constants/langs/HomeLang";
 import { ProductDisplay } from "@/types/product";
+import { router } from "expo-router";
 import React, {
   useCallback,
   useEffect,
@@ -452,8 +453,15 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
   }, [onShare, translations]);
 
   const handleUserPress = useCallback(() => {
-    if (onUserPress && !isOwner) {
-      onUserPress();
+    if (!isOwner) {
+      router.push({
+        pathname: `/screens/Profile/UserProfileScreen`,
+        params: {
+          userId: item.owner.id,
+          full_name: item.owner.fullName,
+          profile_image: item.owner.profileImage,
+        },
+      });
     }
   }, [onUserPress, isOwner]);
 

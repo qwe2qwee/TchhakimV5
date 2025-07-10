@@ -7,8 +7,15 @@ import { translationsLikes } from "@/constants/langs/LikesLang";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/lib/supabase";
 import { ProductList } from "@/types/product";
-import React, { useCallback, useEffect, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
+  Alert,
   FlatList,
   RefreshControl,
   Text,
@@ -24,7 +31,23 @@ const Likes = () => {
   const [error, setError] = useState<string | null>(null);
   const { lang: language, user } = useAuth();
 
+  // استخدام useRef لتجنب إعادة بناء الدوال عند تغيير الترجمة
   const t = translationsLikes[language] || translationsLikes.en;
+  const fallbackT = translationsLikes.en;
+
+  const mergedT = useMemo(
+    () => ({
+      ...fallbackT,
+      ...t,
+    }),
+    [t]
+  );
+
+  const tRef = useRef(mergedT);
+
+  useEffect(() => {
+    tRef.current = mergedT;
+  }, [mergedT]);
 
   const fetchLikedProducts = useCallback(
     async (isRefresh = false) => {
@@ -50,7 +73,9 @@ const Likes = () => {
       users!products_user_id_fkey (
         user_id,
         full_name,
-        profile_image
+        profile_image,
+        followers_count,
+        following_count
       )
     )
   `
@@ -61,7 +86,11 @@ const Likes = () => {
 
         if (likedError) {
           console.error("Error fetching liked products:", likedError);
-          setError(t.errorLoading);
+          setError(tRef.current.errorLoading);
+          // عرض تنبيه للمستخدم
+          Alert.alert(tRef.current.errorTitle, tRef.current.errorLoading, [
+            { text: tRef.current.retry, onPress: () => fetchLikedProducts() },
+          ]);
           return;
         }
 
@@ -83,6 +112,8 @@ const Likes = () => {
                 id: product.users.user_id,
                 fullName: product.users.full_name,
                 profileImage: product.users.profile_image,
+                followers_count: product.users.followers_count,
+                following_count: product.users.following_count,
               },
               likedAt: like.added_at,
             };
@@ -91,14 +122,19 @@ const Likes = () => {
         setProducts(transformedProducts);
       } catch (error) {
         console.error("Exception fetching liked products:", error);
-        setError(t.errorLoading);
+        setError(tRef.current.errorLoading);
         setProducts([]);
+
+        // عرض تنبيه للمستخدم في حالة الخطأ
+        Alert.alert(tRef.current.errorTitle, tRef.current.errorLoading, [
+          { text: tRef.current.retry, onPress: () => fetchLikedProducts() },
+        ]);
       } finally {
         setLoading(false);
         if (isRefresh) setRefreshing(false);
       }
     },
-    [user?.id, t.errorLoading]
+    [user?.id]
   );
 
   const handleProductUnliked = useCallback((productId: string) => {
@@ -108,12 +144,18 @@ const Likes = () => {
     });
   }, []);
 
+  // تحسين keyExtractor للتأكد من وجود product_id
+  const keyExtractor = useCallback(
+    (item: ProductList, index: number) => item.product_id ?? `product-${index}`,
+    []
+  );
+
   const renderProduct = useCallback(
     ({ item }: { item: ProductList }) => {
       if (!item?.product_id || !item?.owner) return null;
 
       return (
-        <View className="mb-5 bg-white" key={item.product_id}>
+        <View className="mb-5 bg-white">
           <LikeCard
             item={item as any}
             onProductUnliked={handleProductUnliked}
@@ -145,25 +187,52 @@ const Likes = () => {
               onPress={handleRetry}
               className="bg-primary px-6 py-3 rounded-lg"
             >
-              <Text className="text-white font-medium">{t.retry}</Text>
+              <Text className="text-white font-medium">
+                {tRef.current.retry}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
       );
     }
 
-    return <NotfoundPage text={t.noLikes} lang={language} />;
-  }, [error, language, handleRetry, t.retry, t.noLikes]);
+    return <NotfoundPage text={tRef.current.noLikes} lang={language} />;
+  }, [error, language, handleRetry]);
 
-  const contentContainerStyle = {
-    flexGrow: 1,
-    paddingBottom: products.length ? 20 : 0,
-    justifyContent: products.length === 0 && !loading ? "center" : "flex-start",
-  } as const;
+  // تحسين contentContainerStyle باستخدام useMemo
+  const contentContainerStyle = useMemo(
+    () =>
+      ({
+        flexGrow: 1,
+        paddingBottom: products.length ? 20 : 0,
+        justifyContent:
+          products.length === 0 && !loading ? "center" : "flex-start",
+      } as const),
+    [products.length, loading]
+  );
+
+  // تحسين RefreshControl باستخدام useMemo
+  const refreshControl = useMemo(
+    () => (
+      <RefreshControl
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        colors={["#FF6E4E"]}
+        tintColor="#FF6E4E"
+      />
+    ),
+    [refreshing, onRefresh]
+  );
 
   useEffect(() => {
     if (user?.id) {
       fetchLikedProducts();
+    } else {
+      // تنظيف البيانات عند خروج المستخدم
+      setProducts([]);
+      setLoading(false);
+      setRefreshing(false);
+      setError(null);
     }
   }, [user?.id, fetchLikedProducts]);
 
@@ -177,27 +246,21 @@ const Likes = () => {
           <FlatList
             data={products}
             showsVerticalScrollIndicator={false}
-            keyExtractor={(item) => item.product_id}
+            keyExtractor={keyExtractor}
             renderItem={renderProduct}
             ListEmptyComponent={renderEmptyComponent}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                colors={["#FF6E4E"]}
-                tintColor="#FF6E4E"
-              />
-            }
+            refreshControl={refreshControl}
             contentContainerStyle={contentContainerStyle}
             removeClippedSubviews={true}
             maxToRenderPerBatch={10}
             windowSize={10}
             initialNumToRender={10}
-            getItemLayout={(data, index) => ({
-              length: 200,
-              offset: 200 * index,
-              index,
-            })}
+            // إزالة getItemLayout لأن حجم العناصر غير ثابت
+            // getItemLayout={(data, index) => ({
+            //   length: 200,
+            //   offset: 200 * index,
+            //   index,
+            // })}
           />
         )}
       </View>

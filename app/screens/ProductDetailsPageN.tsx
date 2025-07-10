@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   StyleSheet,
   Text,
@@ -238,40 +237,33 @@ export default function ProductDetailsPageN() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={dynamicStyles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={deviceMetrics.keyboardVerticalOffset}
-      enabled={keyboardVisible}
-    >
-      <View style={dynamicStyles.contentContainer}>
-        {/* المحتوى القابل للتمرير */}
-        <ReusableSafeAreaView
-          contentContainerStyle={dynamicStyles.scrollableContent}
-          keyboardShouldPersistTaps="handled"
-          dynamicPadding={false}
-          showsVerticalScrollIndicator={!deviceMetrics.isSmallDevice}
-        >
-          <BackButtonMemo tintColor="#FF6E4E" variant="primary" />
+    <View style={dynamicStyles.contentContainer}>
+      {/* المحتوى القابل للتمرير */}
+      <ReusableSafeAreaView
+        contentContainerStyle={dynamicStyles.scrollableContent}
+        keyboardShouldPersistTaps="handled"
+        dynamicPadding={false}
+        showsVerticalScrollIndicator={!deviceMetrics.isSmallDevice}
+      >
+        <BackButtonMemo tintColor="#FF6E4E" variant="primary" />
 
-          <UserTopHomeMemo
-            timeAgo={timeAgo}
-            city={city}
-            lang={language}
-            isOwner={true}
-            item={currentProduct}
-            userId={user?.id || ""}
-            isGuest={isGuest}
-            userDisplayData={userDisplayData}
-          />
+        <UserTopHomeMemo
+          timeAgo={timeAgo}
+          city={city}
+          lang={language}
+          isOwner={true}
+          item={currentProduct}
+          userId={user?.id || ""}
+          isGuest={isGuest}
+          userDisplayData={userDisplayData}
+        />
 
-          <ProductDetailsNMemo />
-          <ProductMessagingNMemo />
-        </ReusableSafeAreaView>
+        <ProductDetailsNMemo />
+        <ProductMessagingNMemo />
+      </ReusableSafeAreaView>
 
-        {/* مدخل الدردشة المثبت */}
-        {!isGuest && <ChatInputMemo language={language} />}
-      </View>
-    </KeyboardAvoidingView>
+      {/* مدخل الدردشة المثبت */}
+      {!isGuest && <ChatInputMemo language={language} />}
+    </View>
   );
 }

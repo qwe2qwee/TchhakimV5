@@ -94,6 +94,8 @@ interface LikedProduct {
     id: string;
     fullName: string;
     profileImage: string;
+    following_count: number; // عدد المتابعين الذين يتابعهم المستخدم
+    followers_count: number; // عدد المتابعين الذين يتابعه المستخدم
   };
 }
 
