@@ -63,10 +63,8 @@
     "react-dom": "19.0.0",
     "react-native": "0.79.5",
     "react-native-animatable": "^1.4.0",
-    "react-native-date-picker": "^5.0.13",
     "react-native-gesture-handler": "~2.24.0",
     "react-native-get-random-values": "^1.11.0",
-    "react-native-linear-gradient": "^2.8.3",
     "react-native-modal": "^14.0.0-rc.1",
     "react-native-reanimated": "~3.17.4",
     "react-native-safe-area-context": "5.4.0",
@@ -100,6 +98,21 @@
     "patch-package": "^8.0.0",
     "postinstall-postinstall": "^2.1.0",
     "typescript": "~5.8.3"
+  },
+  "expo": {
+    "install": {
+      "exclude": []
+    },
+    "doctor": {
+      "reactNativeDirectoryCheck": {
+        "enabled": true,
+        "exclude": [],
+        "listUnknownPackages": true
+      },
+      "appConfigFieldsNotSyncedCheck": {
+        "enabled": true
+      }
+    }
   },
   "private": true
 }

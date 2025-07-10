@@ -3,7 +3,7 @@ import { useChatStore } from "@/stores/useChatStore";
 import { Language } from "@/types";
 import { Message } from "@/types/product";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
-import { FlatList, Text, View } from "react-native"; // Changed to FlatList
+import { FlatList, Text, View } from "react-native";
 import MessageBubble from "./MessageBubble";
 
 interface ChatViewProps {
@@ -26,17 +26,17 @@ export default function ChatView({
   const flatListRef = useRef<FlatList>(null);
   const { setScrollFunction } = useChatStore();
 
-  // Memoize sorted messages to avoid sorting on every render
   const sortedMessages = useMemo(() => {
     return [...messages].sort((a, b) =>
       a.created_at.localeCompare(b.created_at)
     );
   }, [messages]);
 
-  // Stable scroll function using useCallback
   const scrollToBottom = useCallback(() => {
     flatListRef.current?.scrollToEnd({ animated: true });
   }, []);
+
+  const keyExtractor = useCallback((item: Message) => item.message_id, []);
 
   const RenderItem = useCallback(
     ({ item }: { item: Message }) => (
@@ -52,13 +52,13 @@ export default function ChatView({
     ),
     [userId, language, updateMessage, deleteMessage, productOwnerId]
   );
+
   useEffect(() => {
     setScrollFunction(scrollToBottom);
     scrollToBottom();
     return () => setScrollFunction(() => {});
   }, [setScrollFunction, scrollToBottom]);
 
-  // Render empty state
   if (sortedMessages.length === 0) {
     return (
       <View className="flex-1 justify-center items-center py-8">
@@ -68,8 +68,6 @@ export default function ChatView({
       </View>
     );
   }
-
-  const keyExtractor = useCallback((item: Message) => item.message_id, []);
 
   return (
     <FlatList
@@ -81,7 +79,7 @@ export default function ChatView({
       renderItem={RenderItem}
       className="flex-1"
       contentContainerStyle={{ paddingVertical: 16 }}
-      onContentSizeChange={() => scrollToBottom()}
+      onContentSizeChange={scrollToBottom}
       initialNumToRender={10}
       maxToRenderPerBatch={5}
       windowSize={7}

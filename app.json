@@ -5,20 +5,20 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": [
-      "tchhakimv5",
-      "com.supabase"
-    ],
+    "scheme": ["tchhakimv5", "com.supabase"],
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/images/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.tchakim.app",
+      "buildNumber": "1",
       "infoPlist": {
-        "UIBackgroundModes": [
-          "audio",
-          "background-fetch"
-        ],
+        "UIBackgroundModes": ["audio", "background-fetch"],
         "NSCameraUsageDescription": "يحتاج التطبيق للوصول للكاميرا لالتقاط الصور",
         "NSPhotoLibraryUsageDescription": "يحتاج التطبيق للوصول لمكتبة الصور",
         "NSMicrophoneUsageDescription": "يحتاج التطبيق للوصول للميكروفون للتسجيل الصوتي"
@@ -26,6 +26,7 @@
     },
     "android": {
       "package": "com.tchakim.app",
+      "versionCode": 1,
       "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
@@ -87,14 +88,10 @@
     "experiments": {
       "typedRoutes": true
     },
-    "platforms": [
-      "ios",
-      "android",
-      "web"
-    ],
+    "platforms": ["ios", "android", "web"],
     "extra": {
       "eas": {
-        "projectId": "your-project-id-here"
+        "projectId": "YOUR_ACTUAL_PROJECT_ID"
       }
     }
   }
