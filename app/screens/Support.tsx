@@ -3,7 +3,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { FontAwesome } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import {
-  Alert,
   Animated,
   Dimensions,
   Linking,
@@ -40,6 +39,38 @@ const COLORS = {
   border: "#e2e8f0",
   success: "#48bb78",
   cardBg: "#ffffff",
+};
+
+type ContactType = "whatsapp" | "email";
+
+// Contact function using the same approach as ContactUs component
+const contact = (
+  contactType: ContactType,
+  phoneNumberOrEmail: string,
+  subject?: string,
+  body?: string
+) => {
+  let url: string;
+
+  if (contactType === "whatsapp") {
+    url = `whatsapp://send?phone=${phoneNumberOrEmail}`;
+  } else {
+    url = `mailto:${phoneNumberOrEmail}?subject=${encodeURIComponent(
+      subject || ""
+    )}&body=${encodeURIComponent(body || "")}`;
+  }
+
+  Linking.openURL(url)
+    .then(() => {
+      console.log(
+        `${
+          contactType.charAt(0).toUpperCase() + contactType.slice(1)
+        } client opened`
+      );
+    })
+    .catch(() => {
+      console.log(`Make sure ${contactType} is installed on your device`);
+    });
 };
 
 export default function SupportPage() {
@@ -91,6 +122,8 @@ export default function SupportPage() {
 
   const whatsappNumber = "+966542206327";
   const emailAddress = "‫techvalley.td@gmail.com";
+  const emailSubject = "خدمة العملاء Customer Service";
+  const emailBody = "اكتب رسالتك هنا Write your Message here";
 
   useEffect(() => {
     const onChange = (result: any) => {
@@ -131,48 +164,14 @@ export default function SupportPage() {
     ]).start();
   };
 
-  const openWhatsApp = async () => {
+  const openWhatsApp = () => {
     animateButton(0);
-    const url = `https://wa.me/${whatsappNumber.replace(/\D/g, "")}`;
-    try {
-      const supported = await Linking.canOpenURL(url);
-      if (supported) {
-        await Linking.openURL(url);
-      } else {
-        Alert.alert(
-          lang === "ar" ? "خطأ" : lang === "fr" ? "Erreur" : "Error",
-          lang === "ar"
-            ? "واتساب غير مثبت."
-            : lang === "fr"
-            ? "WhatsApp n'est pas installé."
-            : "WhatsApp is not installed."
-        );
-      }
-    } catch (error) {
-      Alert.alert(
-        lang === "ar" ? "خطأ" : lang === "fr" ? "Erreur" : "Error",
-        lang === "ar"
-          ? "حدث خطأ في فتح واتساب."
-          : lang === "fr"
-          ? "Erreur lors de l'ouverture de WhatsApp."
-          : "Error opening WhatsApp."
-      );
-    }
+    contact("whatsapp", whatsappNumber);
   };
 
   const openEmail = () => {
     animateButton(1);
-    const url = `mailto:${emailAddress}`;
-    Linking.openURL(url).catch(() =>
-      Alert.alert(
-        lang === "ar" ? "خطأ" : lang === "fr" ? "Erreur" : "Error",
-        lang === "ar"
-          ? "لم يتم العثور على تطبيق بريد إلكتروني لإرسال الرسالة."
-          : lang === "fr"
-          ? "Aucune application de messagerie trouvée pour envoyer le message."
-          : "No email app found to send message."
-      )
-    );
+    contact("email", emailAddress, emailSubject, emailBody);
   };
 
   const SupportButton = ({

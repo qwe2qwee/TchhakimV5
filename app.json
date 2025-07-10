@@ -5,7 +5,10 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": ["tchhakimv5", "com.supabase"],
+    "scheme": [
+      "tchhakimv5",
+      "com.supabase"
+    ],
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -18,7 +21,10 @@
       "bundleIdentifier": "com.tchakim.app",
       "buildNumber": "1",
       "infoPlist": {
-        "UIBackgroundModes": ["audio", "background-fetch"],
+        "UIBackgroundModes": [
+          "audio",
+          "background-fetch"
+        ],
         "NSCameraUsageDescription": "يحتاج التطبيق للوصول للكاميرا لالتقاط الصور",
         "NSPhotoLibraryUsageDescription": "يحتاج التطبيق للوصول لمكتبة الصور",
         "NSMicrophoneUsageDescription": "يحتاج التطبيق للوصول للميكروفون للتسجيل الصوتي"
@@ -34,16 +40,17 @@
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
-        "CAMERA",
-        "RECORD_AUDIO",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE",
-        "READ_MEDIA_IMAGES",
-        "READ_MEDIA_VIDEO",
-        "INTERNET",
-        "ACCESS_NETWORK_STATE",
-        "RECEIVE_BOOT_COMPLETED",
-        "WAKE_LOCK"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.WAKE_LOCK",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ]
     },
     "web": {
@@ -88,11 +95,17 @@
     "experiments": {
       "typedRoutes": true
     },
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "extra": {
+      "router": {},
       "eas": {
-        "projectId": "YOUR_ACTUAL_PROJECT_ID"
+        "projectId": "fe03802e-5117-49ef-b66f-dfd96ded2b60"
       }
-    }
+    },
+    "owner": "qwe2qwe"
   }
 }

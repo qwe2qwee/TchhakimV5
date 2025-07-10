@@ -1,4 +1,4 @@
-// Performance Optimized SignUpForm with Memory & Battery Efficiency
+// Ultra-Performance Optimized SignUpForm with Advanced Battery & Memory Efficiency
 import { SignUpSchema } from "@/constants/Schemas";
 import { useAuthActions, useAuthData } from "@/hooks/useAuth";
 import { useAuthStoreStatuss } from "@/stores/useModal";
@@ -21,8 +21,8 @@ import {
   ActivityIndicator,
   Dimensions,
   Keyboard,
+  StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -64,6 +64,9 @@ const RESPONSIVE_SIZES = {
   buttonFontSize: getDynamicSize(14, 16, 18),
   policyFontSize: getDynamicSize(11, 12, 13),
 };
+
+// 🎯 Define which fields need debounced validation (performance optimization)
+const DEBOUNCED_FIELDS = new Set<keyof SignUpFormType>(["email", "password"]);
 
 // 🎯 Memoized Toast Hook with better UX
 const useToast = () => {
@@ -117,6 +120,22 @@ const processFieldValue = (
     : value;
 };
 
+// 🎯 Optimized individual field validation
+const validateSingleField = (
+  key: keyof SignUpFormType,
+  value: string
+): string | null => {
+  try {
+    SignUpSchema.shape[key].parse(value);
+    return null;
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return error.errors[0]?.message || null;
+    }
+    return null;
+  }
+};
+
 // 🧠 Main SignUpForm Component with React.memo
 const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
   const [form, setForm] = useState<SignUpFormType>(INITIAL_STATE);
@@ -125,6 +144,20 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
   >({});
   const [loading, setLoading] = useState(false);
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
+
+  // 🎯 Use refs for validation state to avoid unnecessary re-renders
+  const validationCacheRef = useRef<{
+    lastForm: SignUpFormType;
+    isValid: boolean;
+    completionPercentage: number;
+  }>({
+    lastForm: INITIAL_STATE,
+    isValid: false,
+    completionPercentage: 0,
+  });
+
+  // 🎯 Ref for tracking if component is mounted (prevent state updates after unmount)
+  const isMountedRef = useRef(true);
 
   // 🏪 Zustand store selectors (stable references)
   const { lang } = useAuthData();
@@ -146,11 +179,19 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
   useEffect(() => {
     const keyboardDidShowListener = Keyboard.addListener(
       "keyboardDidShow",
-      () => setKeyboardVisible(true)
+      () => {
+        if (isMountedRef.current) {
+          setKeyboardVisible(true);
+        }
+      }
     );
     const keyboardDidHideListener = Keyboard.addListener(
       "keyboardDidHide",
-      () => setKeyboardVisible(false)
+      () => {
+        if (isMountedRef.current) {
+          setKeyboardVisible(false);
+        }
+      }
     );
 
     // 🧹 Essential cleanup to prevent memory leaks
@@ -160,66 +201,99 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
     };
   }, []);
 
+  // 🎯 Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   // 🎯 Optimized Supabase error handling
   useEffect(() => {
-    if (supabaseError) {
+    if (supabaseError && isMountedRef.current) {
       showErrorToast(t.signUpFailed, supabaseError);
       // Clear error after a short delay to prevent memory buildup
-      const timer = setTimeout(() => setAuthError(null), 100);
+      const timer = setTimeout(() => {
+        if (isMountedRef.current) {
+          setAuthError(null);
+        }
+      }, 100);
       return () => clearTimeout(timer);
     }
   }, [supabaseError, showErrorToast, t.signUpFailed, setAuthError]);
 
-  // 📝 Field refs (each useRef must be top-level)
-  const nameRef = useRef<TextInput>(null);
-  const emailRef = useRef<TextInput>(null);
-  const phoneRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-
-  // 👇 Object to group field refs
-  const fieldRefs = {
-    name: nameRef,
-    email: emailRef,
-    phone: phoneRef,
-    password: passwordRef,
-  };
-
-  // 🎯 Optimized debounced validation
+  // 🎯 Optimized debounced validation (only for specific fields)
   const debouncedValidateField = useDebouncedCallback(
     (key: keyof SignUpFormType, value: string) => {
-      if (value.length > 0) {
-        try {
-          SignUpSchema.shape[key].parse(value);
-          setErrors((prev) => ({ ...prev, [key]: undefined }));
-        } catch (error) {
-          if (error instanceof z.ZodError) {
-            const errorMessage = error.errors[0]?.message;
-            if (errorMessage) {
-              setErrors((prev) => ({ ...prev, [key]: errorMessage }));
-            }
+      if (value.length > 0 && isMountedRef.current) {
+        const errorMessage = validateSingleField(key, value);
+        setErrors((prev) => {
+          // Only update if error actually changed
+          if (prev[key] !== errorMessage) {
+            return { ...prev, [key]: errorMessage || undefined };
           }
-        }
+          return prev;
+        });
       }
     },
     500 // Debounce delay
   );
 
-  // 🧠 Memoized form validation
-  const isFormValid = useMemo(() => {
-    try {
-      SignUpSchema.parse(form);
-      return true;
-    } catch {
-      return false;
-    }
-  }, [form]);
+  // 🎯 Immediate validation for non-debounced fields
+  const validateFieldImmediate = useCallback(
+    (key: keyof SignUpFormType, value: string) => {
+      if (value.length > 0) {
+        const errorMessage = validateSingleField(key, value);
+        setErrors((prev) => {
+          // Only update if error actually changed
+          if (prev[key] !== errorMessage) {
+            return { ...prev, [key]: errorMessage || undefined };
+          }
+          return prev;
+        });
+      }
+    },
+    []
+  );
 
-  // 📊 Dynamic completion percentage calculation
-  const completionPercentage = useMemo(() => {
+  // 🧠 Optimized form validation with caching
+  const { isValid: isFormValid, completionPercentage } = useMemo(() => {
+    const cache = validationCacheRef.current;
+
+    // Check if form changed since last validation
+    const formChanged = JSON.stringify(form) !== JSON.stringify(cache.lastForm);
+
+    if (!formChanged) {
+      return {
+        isValid: cache.isValid,
+        completionPercentage: cache.completionPercentage,
+      };
+    }
+
+    // Calculate completion percentage
     const filledFields = Object.values(form).filter(
       (value) => value.trim().length > 0
     ).length;
-    return (filledFields / FIELD_ORDER.length) * 100; // Dynamic based on FIELD_ORDER
+    const newCompletionPercentage = (filledFields / FIELD_ORDER.length) * 100;
+
+    // Validate form
+    let isValid = false;
+    try {
+      SignUpSchema.parse(form);
+      isValid = true;
+    } catch {
+      isValid = false;
+    }
+
+    // Update cache
+    cache.lastForm = { ...form };
+    cache.isValid = isValid;
+    cache.completionPercentage = newCompletionPercentage;
+
+    return {
+      isValid,
+      completionPercentage: newCompletionPercentage,
+    };
   }, [form]);
 
   // 🎯 Enhanced form validation function
@@ -245,7 +319,13 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
           }
         });
 
-        setErrors(newErrors);
+        // Only update errors if they actually changed
+        setErrors((prev) => {
+          if (JSON.stringify(prev) !== JSON.stringify(newErrors)) {
+            return newErrors;
+          }
+          return prev;
+        });
 
         // Show first error only
         const firstError = error.errors[0];
@@ -254,36 +334,37 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
           firstError?.message || t.signUpFailedMessage
         );
 
-        // Focus first error field
-        const firstErrorField = FIELD_ORDER.find((field) => newErrors[field]);
-        if (firstErrorField) {
-          setTimeout(() => {
-            fieldRefs[firstErrorField].current?.focus();
-          }, 100);
-        }
-
         return { isValid: false, errors: errorMessages };
       }
       return { isValid: false };
     }
-  }, [form, showErrorToast, t.signUpFailed, t.signUpFailedMessage, fieldRefs]);
+  }, [form, showErrorToast, t.signUpFailed, t.signUpFailedMessage]);
 
-  // 📝 Optimized change handler
+  // 📝 Optimized change handler with early return
   const handleChange = useCallback(
     (key: keyof SignUpFormType, value: string) => {
       const processedValue = processFieldValue(key, value);
 
+      // Early return if value hasn't changed
+      if (form[key] === processedValue) {
+        return;
+      }
+
       setForm((prev) => ({ ...prev, [key]: processedValue }));
 
-      // Clear error immediately for better UX
+      // Clear error immediately for better UX (only if it exists)
       if (errors[key]) {
         setErrors((prev) => ({ ...prev, [key]: undefined }));
       }
 
-      // Debounced validation
-      debouncedValidateField(key, processedValue);
+      // Use debounced validation for specific fields, immediate for others
+      if (DEBOUNCED_FIELDS.has(key)) {
+        debouncedValidateField(key, processedValue);
+      } else {
+        validateFieldImmediate(key, processedValue);
+      }
     },
-    [errors, debouncedValidateField]
+    [form, errors, debouncedValidateField, validateFieldImmediate]
   );
 
   // 🎯 Optimized field navigation
@@ -292,19 +373,15 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
       const currentIndex = FIELD_ORDER.indexOf(currentField);
       const nextIndex = currentIndex + 1;
 
-      if (nextIndex < FIELD_ORDER.length) {
-        const nextField = FIELD_ORDER[nextIndex];
-        setTimeout(() => {
-          fieldRefs[nextField].current?.focus();
-        }, 100);
-      } else {
+      if (nextIndex >= FIELD_ORDER.length) {
         Keyboard.dismiss();
         if (isFormValid) {
           handleSubmit();
         }
       }
+      // No action for non-last fields to reduce unnecessary operations
     },
-    [isFormValid, fieldRefs]
+    [isFormValid]
   );
 
   const handlePrivacyPolicy = useCallback(() => {
@@ -313,6 +390,8 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
 
   // 🚀 Optimized submit handler with onSubmit prop integration
   const handleSubmit = useCallback(async () => {
+    if (loading) return; // Prevent double submission
+
     Keyboard.dismiss();
 
     const validationResult = validateForm();
@@ -334,6 +413,8 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
         },
         lang
       );
+
+      if (!isMountedRef.current) return; // Component unmounted
 
       if (!result.success) {
         const errorMessage =
@@ -381,11 +462,22 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
         setLoading(false);
         setForm(INITIAL_STATE);
 
+        // Reset validation cache
+        validationCacheRef.current = {
+          lastForm: INITIAL_STATE,
+          isValid: false,
+          completionPercentage: 0,
+        };
+
         setTimeout(() => {
-          router.replace("/(tabs)");
+          if (isMountedRef.current) {
+            router.replace("/(tabs)");
+          }
         }, 1000);
       }
     } catch (error) {
+      if (!isMountedRef.current) return; // Component unmounted
+
       console.error("Sign up error:", error);
       const errorMessage =
         error instanceof Error ? error.message : "An unexpected error occurred";
@@ -393,6 +485,7 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
       setLoading(false);
     }
   }, [
+    loading,
     validateForm,
     form,
     showWarningToast,
@@ -403,10 +496,10 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
     t,
     setAuthError,
     setPendingUserData,
-    onSubmit, // Added onSubmit to dependencies
+    onSubmit,
   ]);
 
-  // 🎨 Memoized styles
+  // 🎨 Memoized styles with deep comparison prevention
   const containerStyle = useMemo(
     () => ({
       padding: RESPONSIVE_SIZES.containerPadding,
@@ -424,10 +517,7 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
   );
 
   return (
-    <View
-      className="bg-white rounded-3xl shadow-strong self-center"
-      style={containerStyle}
-    >
+    <View style={[styles.container, containerStyle]}>
       {/* Progress Indicator */}
       <ProgressBar
         percentage={completionPercentage}
@@ -438,7 +528,6 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
 
       {/* Form Fields */}
       <FormField
-        ref={fieldRefs.name}
         title="Name"
         value={form.name}
         placeholder={t.namePlaceholder}
@@ -447,13 +536,11 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
         errorMessage={errors.name}
         returnKeyType="next"
         onSubmitEditing={() => handleNextField("name")}
-        autoFocus={true}
         autoCapitalize="words"
         maxLength={50}
       />
 
       <FormField
-        ref={fieldRefs.email}
         title="Email"
         value={form.email}
         placeholder={t.emailPlaceholder}
@@ -469,7 +556,6 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
       />
 
       <FormField
-        ref={fieldRefs.phone}
         title="Phone"
         value={form.phone}
         placeholder={t.phonePlaceholder}
@@ -483,7 +569,6 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
       />
 
       <FormField
-        ref={fieldRefs.password}
         title="Password"
         value={form.password}
         placeholder={t.passwordPlaceholder}
@@ -501,29 +586,36 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
 
       {/* Submit Button */}
       <TouchableOpacity
-        className={`mt-6 rounded-2xl ${
-          isFormValid && !loading ? "bg-primary" : "bg-gray-300"
-        }`}
-        style={buttonStyle}
+        style={[
+          styles.submitButton,
+          buttonStyle,
+          isFormValid && !loading
+            ? styles.submitButtonActive
+            : styles.submitButtonDisabled,
+        ]}
         onPress={handleSubmit}
         disabled={!isFormValid || loading}
         activeOpacity={0.8}
       >
-        <View className="flex-1 items-center justify-center">
+        <View style={styles.buttonContent}>
           {loading ? (
-            <View className="flex-row items-center">
+            <View style={styles.loadingContainer}>
               <ActivityIndicator color="white" size="small" />
               <Text
-                className="text-white font-semibold ml-2"
-                style={{ fontSize: RESPONSIVE_SIZES.buttonFontSize }}
+                style={[
+                  styles.buttonText,
+                  { fontSize: RESPONSIVE_SIZES.buttonFontSize },
+                ]}
               >
                 {t.creatingAccount}
               </Text>
             </View>
           ) : (
             <Text
-              className="text-white font-semibold"
-              style={{ fontSize: RESPONSIVE_SIZES.buttonFontSize }}
+              style={[
+                styles.buttonText,
+                { fontSize: RESPONSIVE_SIZES.buttonFontSize },
+              ]}
             >
               {t.signUp}
             </Text>
@@ -533,11 +625,13 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
 
       {/* Privacy Policy Agreement */}
       <Text
-        className="text-gray-500 text-center mt-4"
-        style={{ fontSize: RESPONSIVE_SIZES.policyFontSize }}
+        style={[
+          styles.policyText,
+          { fontSize: RESPONSIVE_SIZES.policyFontSize },
+        ]}
       >
         {t.agreeText}{" "}
-        <Text className="text-primary" onPress={() => handlePrivacyPolicy()}>
+        <Text style={styles.policyLink} onPress={handlePrivacyPolicy}>
           {t.policiesText}
         </Text>
       </Text>
@@ -548,3 +642,43 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
 SignUpForm.displayName = "SignUpForm";
 
 export default SignUpForm;
+
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    alignSelf: "center",
+  },
+  submitButton: {
+    marginTop: 24,
+    borderRadius: 16,
+  },
+  submitButtonActive: {
+    backgroundColor: "#FF6E4E",
+  },
+  submitButtonDisabled: {
+    backgroundColor: "#D1D5DB",
+  },
+  buttonContent: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  loadingContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  buttonText: {
+    color: "#FFFFFF",
+    fontWeight: "600",
+    marginLeft: 8,
+  },
+  policyText: {
+    color: "#6B7280",
+    textAlign: "center",
+    marginTop: 16,
+  },
+  policyLink: {
+    color: "#FF6E4E",
+  },
+});

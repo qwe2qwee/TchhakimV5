@@ -1,6 +1,12 @@
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import Toast from "react-native-toast-message";
 
 import { useAuthActions, useAuthData, useAuthError } from "@/hooks/useAuth";
@@ -266,13 +272,11 @@ export default React.memo(function SignInForm() {
   );
 
   return (
-    <View className="bg-white rounded-3xl p-6 shadow-strong max-w-xl w-full self-center">
+    <View style={styles.container}>
       {/* عرض الخطأ العام */}
       {authError && (
-        <View className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
-          <Text className="text-red-600 text-sm text-center font-medium">
-            {authError}
-          </Text>
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>{authError}</Text>
         </View>
       )}
 
@@ -283,12 +287,12 @@ export default React.memo(function SignInForm() {
         handleChangeText={handleChange.bind(null, "email")}
         error={!!errors.email}
         editable={!isLoading}
-        keyboardType="email-address" // تحسين للوحة المفاتيح
-        autoCapitalize="none" // تحسين للوحة المفاتيح
-        autoComplete="email" // تحسين للوحة المفاتيح
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
       />
       {errors.email && (
-        <Text className="text-red-500 text-xs mb-2 ml-6">{errors.email}</Text>
+        <Text style={styles.fieldErrorText}>{errors.email}</Text>
       )}
 
       <FormField
@@ -300,45 +304,44 @@ export default React.memo(function SignInForm() {
         editable={!isLoading}
         returnKeyType="go"
         secureTextEntry={true}
-        autoComplete="password" // تحسين للوحة المفاتيح
+        autoComplete="password"
       />
 
       {errors.password && (
-        <Text className="text-red-500 text-xs mb-2 ml-6">
-          {errors.password}
-        </Text>
+        <Text style={styles.fieldErrorText}>{errors.password}</Text>
       )}
 
       {/* رابط نسيان كلمة المرور */}
       <TouchableOpacity
-        className="self-end mb-4"
+        style={styles.forgotPasswordContainer}
         onPress={handleForgotPassword}
         disabled={isLoading}
         activeOpacity={0.7}
       >
-        <Text className="text-primary text-sm underline">
+        <Text style={styles.forgotPasswordText}>
           {translations.login.forgotPassword}
         </Text>
       </TouchableOpacity>
 
       {/* زر تسجيل الدخول */}
       <TouchableOpacity
-        className={`${buttonStyle.base} ${
-          loading ? buttonStyle.primaryDisabled : buttonStyle.primary
-        }`}
+        style={[
+          styles.buttonBase,
+          loading ? styles.primaryButtonDisabled : styles.primaryButton,
+        ]}
         onPress={handleSignIn}
         activeOpacity={0.85}
         disabled={isLoading}
       >
         {loading ? (
-          <View className="flex-row items-center justify-center">
+          <View style={styles.loadingContainer}>
             <ActivityIndicator color="#fff" size="small" />
-            <Text className="text-white font-sans-arabic-semibold text-lg tracking-wide ml-2">
+            <Text style={styles.primaryButtonText}>
               {translations.login.signingIn || "Signing in..."}
             </Text>
           </View>
         ) : (
-          <Text className="text-white font-sans-arabic-semibold text-lg tracking-wide">
+          <Text style={styles.primaryButtonText}>
             {translations.login.login}
           </Text>
         )}
@@ -346,31 +349,118 @@ export default React.memo(function SignInForm() {
 
       {/* زر تسجيل الدخول كضيف */}
       <TouchableOpacity
-        className={`${buttonStyle.base} ${
-          guestLoading ? buttonStyle.secondaryDisabled : buttonStyle.secondary
-        }`}
+        style={[
+          styles.buttonBase,
+          guestLoading
+            ? styles.secondaryButtonDisabled
+            : styles.secondaryButton,
+        ]}
         onPress={handleGuestSignIn}
         activeOpacity={0.85}
         disabled={isLoading}
       >
         {guestLoading ? (
-          <View className="flex-row items-center justify-center">
+          <View style={styles.loadingContainer}>
             <ActivityIndicator color="#666" size="small" />
-            <Text className="text-[#666] font-sans-arabic-semibold text-lg tracking-wide ml-2">
+            <Text style={styles.secondaryButtonText}>
               {translations.login.connectingAsGuest || "Connecting as guest..."}
             </Text>
           </View>
         ) : (
-          <Text className="text-[#666] font-sans-arabic-semibold text-lg tracking-wide">
+          <Text style={styles.secondaryButtonText}>
             {translations.login.guestLogin}
           </Text>
         )}
       </TouchableOpacity>
 
       {/* نص المساعدة */}
-      <Text className="text-gray-500 text-xs text-center mt-4">
-        {translations.login.guestModeHelp}
-      </Text>
+      <Text style={styles.helpText}>{translations.login.guestModeHelp}</Text>
     </View>
   );
+});
+
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: "#FFFFFF",
+    padding: 24,
+    maxWidth: 576, // max-w-xl equivalent
+    width: "100%",
+    alignSelf: "center",
+  },
+  errorContainer: {
+    backgroundColor: "#FEF2F2", // bg-red-50
+    borderColor: "#FECACA", // border-red-200
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: "#DC2626", // text-red-600
+    fontSize: 14,
+    textAlign: "center",
+    fontWeight: "500",
+  },
+  fieldErrorText: {
+    color: "#EF4444", // text-red-500
+    fontSize: 12,
+    marginBottom: 8,
+    marginLeft: 24,
+  },
+  forgotPasswordContainer: {
+    alignSelf: "flex-end",
+    marginBottom: 16,
+  },
+  forgotPasswordText: {
+    color: "#FF6E4E", // primary color
+    fontSize: 14,
+    textDecorationLine: "underline",
+  },
+  buttonBase: {
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    marginBottom: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryButton: {
+    backgroundColor: "#FF6E4E", // primary color
+  },
+  primaryButtonDisabled: {
+    backgroundColor: "#FCA5A5", // lighter primary color for disabled state
+  },
+  primaryButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "600",
+    fontSize: 18,
+    letterSpacing: 0.5,
+    marginLeft: 8,
+  },
+  secondaryButton: {
+    backgroundColor: "#F3F4F6", // light gray background
+    borderColor: "#D1D5DB",
+    borderWidth: 1,
+  },
+  secondaryButtonDisabled: {
+    backgroundColor: "#E5E7EB", // darker gray for disabled state
+  },
+  secondaryButtonText: {
+    color: "#666666",
+    fontWeight: "600",
+    fontSize: 18,
+    letterSpacing: 0.5,
+    marginLeft: 8,
+  },
+  loadingContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  helpText: {
+    color: "#6B7280", // text-gray-500
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: 16,
+  },
 });
