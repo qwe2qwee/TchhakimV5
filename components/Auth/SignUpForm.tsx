@@ -31,8 +31,6 @@ import { useDebouncedCallback } from "use-debounce";
 import { z } from "zod";
 import { translationSignUp } from "../../constants/langs/AuthLang";
 import { FormField } from "./FormField";
-import { PasswordStrengthIndicator } from "./PasswordStrengthIndicator";
-import { ProgressBar } from "./ProgressBar";
 
 // 📱 Get screen dimensions once and cache
 const SCREEN_DIMENSIONS = Dimensions.get("window");
@@ -169,7 +167,10 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
   const supabaseError = useAuthStoreStatuss((state) => state.authError);
 
   // 🌐 Memoized translations
-  const t = useMemo(() => translationSignUp[lang], [lang]);
+  const t = useMemo(
+    () => translationSignUp[lang] || translationSignUp["en"],
+    [lang]
+  );
 
   // 🍞 Toast functions
   const { showSuccessToast, showErrorToast, showInfoToast, showWarningToast } =
@@ -519,12 +520,12 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
   return (
     <View style={[styles.container, containerStyle]}>
       {/* Progress Indicator */}
-      <ProgressBar
+      {/* <ProgressBar
         percentage={completionPercentage}
         height={RESPONSIVE_SIZES.progressHeight}
         title={t.accountSetup || "Account Setup"}
         animated={true}
-      />
+      /> */}
 
       {/* Form Fields */}
       <FormField
@@ -582,7 +583,7 @@ const SignUpForm = memo(({ onSubmit }: SignUpFormProps) => {
       />
 
       {/* Password Strength Indicator */}
-      <PasswordStrengthIndicator password={form.password} lang={lang} />
+      {/* <PasswordStrengthIndicator password={form.password} lang={lang} /> */}
 
       {/* Submit Button */}
       <TouchableOpacity
