@@ -164,6 +164,11 @@ export const translationSignUp = {
     confirmPasswordPlaceholder: "Confirm Password",
     creatingAccount: "Creating Account...",
 
+    // Error messages for form validation
+    nameRequired: "Name is required",
+    phoneRequired: "Phone number is required",
+    passwordTooShort: "Password must be at least 6 characters",
+
     // Form actions
     signUp: "Sign Up",
 
@@ -214,6 +219,9 @@ export const translationSignUp = {
     passwordPlaceholder: "كلمة المرور",
     confirmPasswordPlaceholder: "تأكيد كلمة المرور",
     creatingAccount: "جاري انشاء الحساب...",
+    nameRequired: "الاسم مطلوب",
+    phoneRequired: "رقم الجوال مطلوب",
+    passwordTooShort: "يجب أن تتكون كلمة المرور من 6 أحرف على الأقل",
 
     // Form actions
     signUp: "تسجيل",
@@ -279,6 +287,9 @@ export const translationSignUp = {
     signupWelcome: "Bienvenue dans votre application 👋",
     accountVerified: "Compte vérifié avec succès!",
     accountVerifiedMsg: "Bienvenue! Votre compte a été créé et vérifié.",
+    nameRequired: "Le nom est requis",
+    phoneRequired: "Le numéro de téléphone est requis",
+    passwordTooShort: "Le mot de passe doit contenir au moins 6 caractères",
 
     // Error messages
     fieldError: "Veuillez remplir tous les champs.",
