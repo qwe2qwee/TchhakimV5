@@ -29,6 +29,7 @@ export default React.memo(function SignUpForm() {
     password?: string;
   }>({});
   const [loading, setLoading] = useState(false);
+  const [showOTPModal, setShowOTPModal] = useState(false);
 
   const router = useRouter();
 

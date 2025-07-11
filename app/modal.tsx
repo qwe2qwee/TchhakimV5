@@ -1,24 +1,22 @@
-// app/modal.tsx - Enhanced Code Verification Modal
+// app/modal.tsx - Responsive Code Verification Modal
 import CustomOtpInputs from "@/components/Auth/CustomOtpInputs";
+import { THEME, useResponsive } from "@/constants"; // Import your theme
 import { translationModal } from "@/constants/langs/AuthLang";
 import { useAuthActions, useAuthData } from "@/hooks/useAuth";
 import { useAuthStoreStatuss } from "@/stores/useModal";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Animated,
-  BackHandler,
-  Dimensions,
+  KeyboardAvoidingView,
   Platform,
+  ScrollView,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import Toast from "react-native-toast-message";
-
-const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
 
 export default function CodeVerificationModal() {
   const [code, setCode] = useState("");
@@ -30,9 +28,8 @@ export default function CodeVerificationModal() {
   const [attempts, setAttempts] = useState(0);
   const [isBlocked, setIsBlocked] = useState(false);
 
-  // Animation values
-  const fadeAnim = useState(new Animated.Value(0))[0];
-  const slideAnim = useState(new Animated.Value(50))[0];
+  // Get responsive dimensions
+  const { width, height, fontSize } = useResponsive();
 
   // Get data from Zustand store
   const { lang } = useAuthData();
@@ -49,41 +46,12 @@ export default function CodeVerificationModal() {
   const MAX_ATTEMPTS = 3;
   const BLOCK_TIME = 300; // 5 minutes in seconds
 
-  // Animation on mount
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, []);
-
   // Check if we have pending user data
   useEffect(() => {
     if (!pendingUserData?.email) {
       router.back();
     }
   }, [pendingUserData]);
-
-  // Handle Android back button
-  useEffect(() => {
-    const backHandler = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        handleClose();
-        return true;
-      }
-    );
-
-    return () => backHandler.remove();
-  }, []);
 
   // Countdown timer with blocking logic
   useEffect(() => {
@@ -100,16 +68,6 @@ export default function CodeVerificationModal() {
       setCanResend(true);
     }
   }, [timeLeft, isBlocked]);
-
-  // Reset on modal open
-  useEffect(() => {
-    setCode("");
-    setTimeLeft(60);
-    setCanResend(false);
-    setError(null);
-    setAttempts(0);
-    setIsBlocked(false);
-  }, []);
 
   // Clear error when code changes
   useEffect(() => {
@@ -170,7 +128,6 @@ export default function CodeVerificationModal() {
           setError(errorMessage);
         }
 
-        // Clear the code input
         setCode("");
 
         Toast.show({
@@ -194,21 +151,7 @@ export default function CodeVerificationModal() {
         visibilityTime: 4000,
       });
 
-      // Animate out before navigation
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 50,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        router.replace("/(tabs)");
-      });
+      router.replace("/(tabs)");
     } catch (error) {
       console.error("Verification error:", error);
       const errorMessage =
@@ -239,7 +182,7 @@ export default function CodeVerificationModal() {
       setTimeLeft(60);
       setCanResend(false);
       setError(null);
-      setAttempts(0); // Reset attempts on new code
+      setAttempts(0);
 
       Toast.show({
         type: "success",
@@ -264,23 +207,6 @@ export default function CodeVerificationModal() {
     }
   };
 
-  const handleClose = useCallback(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 50,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      router.back();
-    });
-  }, [fadeAnim, slideAnim]);
-
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
@@ -288,9 +214,9 @@ export default function CodeVerificationModal() {
   };
 
   const getButtonColor = () => {
-    if (isBlocked) return "#ff6b6b";
-    if (code.length === 6) return "#007AFF";
-    return "#ccc";
+    if (isBlocked) return THEME.COLORS.error;
+    if (code.length === 6) return THEME.COLORS.primary;
+    return THEME.COLORS.textLight;
   };
 
   const getButtonText = () => {
@@ -299,93 +225,184 @@ export default function CodeVerificationModal() {
     return t.verifyCodeButton || "Verify Code";
   };
 
+  const styles = {
+    container: {
+      flex: 1,
+      backgroundColor: THEME.COLORS.background,
+      paddingHorizontal: width(5), // 5% of screen width
+      paddingTop: height(5), // 5% of screen height
+    },
+    scrollContent: {
+      flexGrow: 1,
+      justifyContent: "center" as const,
+      paddingVertical: THEME.SPACING.xl,
+    },
+    header: {
+      fontSize: fontSize(THEME.FONT_SIZE.xl),
+      fontWeight: "bold" as const,
+      textAlign: "center" as const,
+      marginBottom: THEME.SPACING.lg,
+      color: THEME.COLORS.textDark,
+      paddingHorizontal: THEME.SPACING.md,
+    },
+    description: {
+      textAlign: "center" as const,
+      color: THEME.COLORS.textLight,
+      fontSize: fontSize(THEME.FONT_SIZE.md),
+      lineHeight: fontSize(THEME.FONT_SIZE.md) * 1.4,
+      marginBottom: THEME.SPACING.xxl,
+      paddingHorizontal: THEME.SPACING.lg,
+    },
+    warningContainer: {
+      alignItems: "center" as const,
+      marginBottom: THEME.SPACING.xl,
+      paddingHorizontal: THEME.SPACING.md,
+      paddingVertical: THEME.SPACING.lg,
+      backgroundColor: "#fff3cd",
+      borderRadius: THEME.BORDER_RADIUS.md,
+      borderLeftWidth: 4,
+      borderLeftColor: "#ffc107",
+      marginHorizontal: THEME.SPACING.md,
+    },
+    warningText: {
+      color: "#856404",
+      fontSize: fontSize(THEME.FONT_SIZE.sm),
+      fontWeight: "500" as const,
+      textAlign: "center" as const,
+    },
+    blockedContainer: {
+      alignItems: "center" as const,
+      marginBottom: THEME.SPACING.xl,
+      paddingHorizontal: THEME.SPACING.md,
+      paddingVertical: THEME.SPACING.lg,
+      backgroundColor: "#ffebee",
+      borderRadius: THEME.BORDER_RADIUS.md,
+      borderLeftWidth: 4,
+      borderLeftColor: THEME.COLORS.error,
+      marginHorizontal: THEME.SPACING.md,
+    },
+    blockedText: {
+      color: "#c62828",
+      fontSize: fontSize(THEME.FONT_SIZE.sm),
+      fontWeight: "500" as const,
+      textAlign: "center" as const,
+    },
+    otpContainer: {
+      marginBottom: THEME.SPACING.xxl,
+      alignItems: "center" as const,
+      paddingHorizontal: THEME.SPACING.md,
+    },
+    errorContainer: {
+      backgroundColor: "#ffebee",
+      paddingHorizontal: THEME.SPACING.md,
+      paddingVertical: THEME.SPACING.lg,
+      borderRadius: THEME.BORDER_RADIUS.md,
+      marginBottom: THEME.SPACING.xl,
+      borderLeftWidth: 4,
+      borderLeftColor: THEME.COLORS.error,
+      marginHorizontal: THEME.SPACING.md,
+    },
+    errorText: {
+      color: "#c62828",
+      textAlign: "center" as const,
+      fontSize: fontSize(THEME.FONT_SIZE.sm),
+      fontWeight: "500" as const,
+    },
+    submitButton: {
+      backgroundColor: getButtonColor(),
+      paddingVertical: THEME.SPACING.xl,
+      borderRadius: THEME.BORDER_RADIUS.lg,
+      marginBottom: THEME.SPACING.xxl,
+      marginHorizontal: THEME.SPACING.md,
+    },
+    submitButtonContent: {
+      flexDirection: "row" as const,
+      justifyContent: "center" as const,
+      alignItems: "center" as const,
+    },
+    submitButtonText: {
+      color:
+        code.length === 6 && !isBlocked
+          ? THEME.COLORS.white
+          : THEME.COLORS.white,
+      textAlign: "center" as const,
+      fontSize: fontSize(THEME.FONT_SIZE.md),
+      fontWeight: "bold" as const,
+    },
+    loadingText: {
+      color: THEME.COLORS.white,
+      marginLeft: THEME.SPACING.md,
+      fontSize: fontSize(THEME.FONT_SIZE.md),
+      fontWeight: "600" as const,
+    },
+    resendSection: {
+      alignItems: "center" as const,
+      borderTopWidth: 1,
+      borderTopColor: THEME.COLORS.border,
+      paddingTop: THEME.SPACING.xxl,
+      paddingHorizontal: THEME.SPACING.md,
+    },
+    resendButton: {
+      paddingHorizontal: THEME.SPACING.xl,
+      paddingVertical: THEME.SPACING.lg,
+      backgroundColor: "#f0f8ff",
+      borderRadius: THEME.BORDER_RADIUS.md,
+      borderWidth: 1,
+      borderColor: THEME.COLORS.primary,
+      minWidth: width(30), // 30% of screen width
+    },
+    resendButtonContent: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      justifyContent: "center" as const,
+    },
+    resendButtonText: {
+      color: THEME.COLORS.primary,
+      fontWeight: "bold" as const,
+      textAlign: "center" as const,
+      fontSize: fontSize(THEME.FONT_SIZE.md),
+    },
+    resendLoadingText: {
+      marginLeft: THEME.SPACING.md,
+      color: THEME.COLORS.primary,
+      fontWeight: "500" as const,
+      fontSize: fontSize(THEME.FONT_SIZE.md),
+    },
+    resendDisabledText: {
+      color: THEME.COLORS.textLight,
+      fontSize: fontSize(THEME.FONT_SIZE.sm),
+      textAlign: "center" as const,
+      paddingHorizontal: THEME.SPACING.md,
+    },
+    goBackContainer: {
+      marginTop: THEME.SPACING.xl,
+      alignItems: "center" as const,
+      paddingHorizontal: THEME.SPACING.md,
+    },
+    goBackText: {
+      color: THEME.COLORS.primary,
+      fontSize: fontSize(THEME.FONT_SIZE.md),
+    },
+  };
+
   return (
-    <Animated.View
-      style={{
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        backgroundColor: "#00000040",
-        opacity: fadeAnim,
-      }}
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <StatusBar style={Platform.OS === "ios" ? "light" : "auto"} />
 
-      {/* Dismiss modal when pressing outside */}
-      <TouchableOpacity
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-        }}
-        onPress={handleClose}
-        activeOpacity={1}
-      />
-
-      {/* Modal Content */}
-      <Animated.View
-        style={{
-          backgroundColor: "white",
-          borderRadius: 20,
-          padding: 20,
-          width: "90%",
-          maxWidth: 400,
-          maxHeight: screenHeight * 0.8,
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.25,
-          shadowRadius: 3.84,
-          elevation: 5,
-          transform: [{ translateY: slideAnim }],
-        }}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* Close Button */}
-        <TouchableOpacity
-          onPress={handleClose}
-          style={{
-            position: "absolute",
-            top: -10,
-            right: -10,
-            padding: 10,
-            backgroundColor: "#f0f0f0",
-            borderRadius: 20,
-            zIndex: 1,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.2,
-            shadowRadius: 2,
-            elevation: 3,
-          }}
-        >
-          <Text style={{ fontSize: 16, fontWeight: "bold", color: "#666" }}>
-            ✕
-          </Text>
-        </TouchableOpacity>
-
         {/* Header */}
-        <Text
-          style={{
-            fontSize: 24,
-            fontWeight: "bold",
-            textAlign: "center",
-            marginBottom: 10,
-            color: "#333",
-          }}
-        >
+        <Text style={styles.header}>
           {t.verifyEmailTitle || "Verify Email"}
         </Text>
 
-        <Text
-          style={{
-            textAlign: "center",
-            color: "#666",
-            fontSize: 16,
-            lineHeight: 22,
-            marginBottom: 30,
-          }}
-        >
+        <Text style={styles.description}>
           {t.verifyEmailDescription?.replace(
             "{{email}}",
             pendingUserData?.email || ""
@@ -394,18 +411,8 @@ export default function CodeVerificationModal() {
 
         {/* Attempts indicator */}
         {attempts > 0 && !isBlocked && (
-          <View
-            style={{
-              alignItems: "center",
-              marginBottom: 15,
-              padding: 8,
-              backgroundColor: "#fff3cd",
-              borderRadius: 8,
-              borderLeftWidth: 4,
-              borderLeftColor: "#ffc107",
-            }}
-          >
-            <Text style={{ color: "#856404", fontSize: 14, fontWeight: "500" }}>
+          <View style={styles.warningContainer}>
+            <Text style={styles.warningText}>
               {t.attemptsRemaining?.replace(
                 "{{count}}",
                 (MAX_ATTEMPTS - attempts).toString()
@@ -416,25 +423,8 @@ export default function CodeVerificationModal() {
 
         {/* Blocked indicator */}
         {isBlocked && (
-          <View
-            style={{
-              alignItems: "center",
-              marginBottom: 15,
-              padding: 12,
-              backgroundColor: "#ffebee",
-              borderRadius: 8,
-              borderLeftWidth: 4,
-              borderLeftColor: "#f44336",
-            }}
-          >
-            <Text
-              style={{
-                color: "#c62828",
-                fontSize: 14,
-                fontWeight: "500",
-                textAlign: "center",
-              }}
-            >
+          <View style={styles.blockedContainer}>
+            <Text style={styles.blockedText}>
               {t.blockedMessage?.replace("{{time}}", formatTime(timeLeft)) ||
                 `Account temporarily blocked. Try again in ${formatTime(
                   timeLeft
@@ -444,7 +434,7 @@ export default function CodeVerificationModal() {
         )}
 
         {/* OTP Input */}
-        <View style={{ marginBottom: 20, alignItems: "center" }}>
+        <View style={styles.otpContainer}>
           <CustomOtpInputs
             numberOfInputs={6}
             onChangeOtp={setCode}
@@ -456,140 +446,57 @@ export default function CodeVerificationModal() {
 
         {/* Error Message */}
         {error && (
-          <View
-            style={{
-              backgroundColor: "#ffebee",
-              padding: 12,
-              borderRadius: 8,
-              marginBottom: 15,
-              borderLeftWidth: 4,
-              borderLeftColor: "#f44336",
-            }}
-          >
-            <Text
-              style={{
-                color: "#c62828",
-                textAlign: "center",
-                fontSize: 14,
-                fontWeight: "500",
-              }}
-            >
-              {error}
-            </Text>
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
 
         {/* Submit Button */}
         <TouchableOpacity
-          style={{
-            backgroundColor: getButtonColor(),
-            padding: 15,
-            borderRadius: 12,
-            marginBottom: 20,
-            shadowColor:
-              code.length === 6 && !isBlocked ? "#007AFF" : "transparent",
-            shadowOffset: {
-              width: 0,
-              height: 2,
-            },
-            shadowOpacity: 0.2,
-            shadowRadius: 4,
-            elevation: 2,
-          }}
+          style={styles.submitButton}
           onPress={handleSubmit}
           disabled={otpLoading || code.length !== 6 || isBlocked}
           activeOpacity={0.8}
         >
           {otpLoading ? (
-            <View
-              style={{
-                flexDirection: "row",
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              <ActivityIndicator color="white" size="small" />
-              <Text
-                style={{
-                  color: "white",
-                  marginLeft: 10,
-                  fontSize: 16,
-                  fontWeight: "600",
-                }}
-              >
+            <View style={styles.submitButtonContent}>
+              <ActivityIndicator color={THEME.COLORS.white} size="small" />
+              <Text style={styles.loadingText}>
                 {t.verifyingText || "Verifying..."}
               </Text>
             </View>
           ) : (
-            <Text
-              style={{
-                color: code.length === 6 && !isBlocked ? "white" : "#666",
-                textAlign: "center",
-                fontSize: 16,
-                fontWeight: "bold",
-              }}
-            >
-              {getButtonText()}
-            </Text>
+            <Text style={styles.submitButtonText}>{getButtonText()}</Text>
           )}
         </TouchableOpacity>
 
         {/* Resend Section */}
-        <View
-          style={{
-            alignItems: "center",
-            borderTopWidth: 1,
-            borderTopColor: "#eee",
-            paddingTop: 20,
-          }}
-        >
+        <View style={styles.resendSection}>
           {canResend && !isBlocked ? (
             <TouchableOpacity
               onPress={handleResendCode}
               disabled={resendLoading}
-              style={{
-                padding: 12,
-                backgroundColor: "#f0f8ff",
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: "#007AFF",
-                minWidth: 120,
-              }}
+              style={styles.resendButton}
               activeOpacity={0.7}
             >
               {resendLoading ? (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <ActivityIndicator size="small" color="#007AFF" />
-                  <Text
-                    style={{
-                      marginLeft: 8,
-                      color: "#007AFF",
-                      fontWeight: "500",
-                    }}
-                  >
+                <View style={styles.resendButtonContent}>
+                  <ActivityIndicator
+                    size="small"
+                    color={THEME.COLORS.primary}
+                  />
+                  <Text style={styles.resendLoadingText}>
                     {t.sendingNewCode || "Sending..."}
                   </Text>
                 </View>
               ) : (
-                <Text
-                  style={{
-                    color: "#007AFF",
-                    fontWeight: "bold",
-                    textAlign: "center",
-                  }}
-                >
+                <Text style={styles.resendButtonText}>
                   {t.resendCodeButton || "Resend Code"}
                 </Text>
               )}
             </TouchableOpacity>
           ) : (
-            <Text style={{ color: "#666", fontSize: 14, textAlign: "center" }}>
+            <Text style={styles.resendDisabledText}>
               {isBlocked
                 ? t.blockedResendMessage?.replace(
                     "{{time}}",
@@ -605,15 +512,15 @@ export default function CodeVerificationModal() {
 
         {/* Go Back Link */}
         {isPresented && (
-          <View style={{ marginTop: 15, alignItems: "center" }}>
+          <View style={styles.goBackContainer}>
             <TouchableOpacity onPress={() => router.back()}>
-              <Text style={{ color: "#007AFF", fontSize: 16 }}>
+              <Text style={styles.goBackText}>
                 ← {t.goBackButton || "Go back"}
               </Text>
             </TouchableOpacity>
           </View>
         )}
-      </Animated.View>
-    </Animated.View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
