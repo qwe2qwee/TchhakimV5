@@ -115,7 +115,8 @@ export default function RootLayout() {
         <Stack.Screen
           name="modal"
           options={{
-            presentation: "modal",
+            presentation: "modal", // ← هذا فقط يكفي لـ React Native
+            headerShown: false,
           }}
         />
       </Stack>

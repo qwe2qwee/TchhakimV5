@@ -10,6 +10,7 @@ import {
 import Toast from "react-native-toast-message";
 
 import { useAuthActions, useAuthData, useAuthError } from "@/hooks/useAuth";
+import { useAuthStoreStatuss } from "@/stores/useModal";
 import { translationSignUp } from "../../constants/langs/AuthLang";
 import { FormField } from "./FormField";
 
@@ -34,6 +35,12 @@ export default React.memo(function SignUpForm() {
   const { lang } = useAuthData();
   const { signUp, setAuthError } = useAuthActions();
   const authError = useAuthError();
+
+  // استدعاء أجزاء من Zustand store
+  const setPendingUserData = useAuthStoreStatuss(
+    (state) => state.setPendingUserData
+  );
+  const supabaseError = useAuthStoreStatuss((state) => state.authError);
 
   // تنظيف الموارد عند إلغاء التحميل
   useEffect(() => {
@@ -206,6 +213,13 @@ export default React.memo(function SignUpForm() {
           translations.verificationCodeSent ||
             "Verification code sent to your email"
         );
+
+        setPendingUserData({
+          email: form.email,
+          name: form.name,
+          phone: form.phone,
+        });
+
         router.push("/modal");
       } else {
         showSuccessMessage(
