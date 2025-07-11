@@ -81,6 +81,39 @@ export default React.memo(function SignUpForm() {
     [errors, setAuthError]
   );
 
+  const handleBlur = useCallback(
+    (key: "name" | "email" | "phone" | "password") => {
+      const value = form[key];
+      const newErrors = { ...errors };
+
+      if (key === "name" && (!value || value.trim().length < 2)) {
+        newErrors.name = translations.nameRequired || "Name is required";
+      }
+
+      if (
+        key === "email" &&
+        (!value || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value))
+      ) {
+        newErrors.email =
+          translations.invalidEmail || "Please enter a valid email";
+      }
+
+      if (key === "phone" && (!value || value.trim().length < 8)) {
+        newErrors.phone =
+          translations.phoneRequired || "Phone number is required";
+      }
+
+      if (key === "password" && (!value || value.length < 6)) {
+        newErrors.password =
+          translations.passwordTooShort ||
+          "Password must be at least 6 characters";
+      }
+
+      setErrors(newErrors);
+    },
+    [form, errors, translations]
+  );
+
   // دالة التحقق من صحة البيانات
   const validate = useCallback(() => {
     const newErrors: {
@@ -233,6 +266,7 @@ export default React.memo(function SignUpForm() {
       <FormField
         title="Name"
         value={form.name}
+        onBlur={() => handleBlur("name")}
         placeholder={translations.namePlaceholder}
         handleChangeText={handleChange.bind(null, "name")}
         error={!!errors.name}
@@ -249,6 +283,7 @@ export default React.memo(function SignUpForm() {
         placeholder={translations.emailPlaceholder}
         handleChangeText={handleChange.bind(null, "email")}
         error={!!errors.email}
+        onBlur={() => handleBlur("email")}
         editable={!loading}
         keyboardType="email-address"
         autoCapitalize="none"
@@ -266,6 +301,7 @@ export default React.memo(function SignUpForm() {
         placeholder={translations.phonePlaceholder}
         handleChangeText={handleChange.bind(null, "phone")}
         error={!!errors.phone}
+        onBlur={() => handleBlur("phone")}
         editable={!loading}
         keyboardType="phone-pad"
         returnKeyType="next"
@@ -282,6 +318,7 @@ export default React.memo(function SignUpForm() {
         handleChangeText={handleChange.bind(null, "password")}
         error={!!errors.password}
         editable={!loading}
+        onBlur={() => handleBlur("password")}
         secureTextEntry={true}
         returnKeyType="done"
         autoComplete="password"

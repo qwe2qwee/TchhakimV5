@@ -9,7 +9,6 @@ import React, {
 } from "react";
 import {
   Dimensions,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -165,16 +164,11 @@ const FormFieldComponent: React.FC<FormFieldProps> = ({
     const borderColor = interpolateColor(
       error ? errorAnimation.value : focusAnimation.value,
       [0, 1],
-      error ? ["#ef4444", "#dc2626"] : ["#e5e7eb", "#FF6E4E"]
+      error ? ["#ef4444", "#dc2626"] : ["#e5e7eb", "#C8E6C9"]
     );
-
-    const shadowOpacity = interpolate(focusAnimation.value, [0, 1], [0, 0.1]);
-    const elevation = interpolate(focusAnimation.value, [0, 1], [0, 4]);
 
     return {
       borderColor,
-      shadowOpacity,
-      elevation,
       transform: [
         {
           scale: withSpring(isFocused ? 1.01 : 1, ANIMATION_CONFIG.spring),
@@ -474,12 +468,6 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    ...Platform.select({
-      android: { elevation: 0 },
-    }),
   },
   textInput: {
     flex: 1,

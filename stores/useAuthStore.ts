@@ -114,7 +114,7 @@ export const useAuthStore = create<AuthState>()(
       authError: null,
       sidebarOpen: false,
       setSidebarOpen: (open) => set({ sidebarOpen: open }),
-      lang: "en",
+      lang: "ar",
 
       setLang: (lang) => set({ lang }),
 

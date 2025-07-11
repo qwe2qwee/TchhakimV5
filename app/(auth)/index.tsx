@@ -21,7 +21,7 @@ import { icons } from "../../constants";
 
 export default function AuthIndex() {
   const [activePage, setActivePage] = useState<"sign-in" | "sign-up">(
-    "sign-up"
+    "sign-in"
   );
   const [dimensions, setDimensions] = useState(Dimensions.get("window"));
   const [keyboardVisible, setKeyboardVisible] = useState(false);

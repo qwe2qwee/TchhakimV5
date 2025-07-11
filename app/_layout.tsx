@@ -80,7 +80,7 @@ export default function RootLayout() {
     const isRoot = !segments.length;
 
     if (user === null && (inAppGroup || isRoot)) {
-      router.replace("/(auth)");
+      router.replace("/(auth)/Onboarding");
     } else if (isGuest && isRoot) {
       router.replace("/(tabs)");
     } else if (!isGuest && user && (inAuthGroup || isRoot)) {

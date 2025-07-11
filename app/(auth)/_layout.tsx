@@ -25,6 +25,11 @@ const AuthLayout = () => {
           name="index"
           options={{ title: "Auth", headerShown: false }}
         />
+
+        <Stack.Screen
+          name="Onboarding"
+          options={{ title: "", headerShown: false }}
+        />
       </Stack>
     </>
   );
