@@ -163,6 +163,7 @@ export const TRANSLATIONSFollowing = {
   ar: {
     following: "يتابع",
     loading: "جاري التحميل...",
+    endOfList: "نهاية قائمة",
     goBack: "رجوع",
     exploreUsers: "تصفح المستخدمين",
     loadingMore: "تحميل المزيد...",
@@ -200,6 +201,8 @@ export const TRANSLATIONSFollowing = {
     loadFollowingFailed: "Failed to load following list",
     unexpectedError: "An unexpected error occurred",
     error: "Error",
+    operationFailed: "Operation failed",
+    endOfList: "End of list",
 
     cancel: "Cancel",
     confirmUnfollow: "Confirm Unfollow",
@@ -214,6 +217,7 @@ export const TRANSLATIONSFollowing = {
     notFollowingAnyone: "Ne suit personne",
     loadingMore: "Chargement de plus...",
     exploreUsers: "Explorer les utilisateurs",
+    endOfList: "Fin de la liste",
     notFollowingDescription:
       "Lorsque vous suivez des personnes, elles apparaîtront ici",
     unfollow: "Se désabonner",

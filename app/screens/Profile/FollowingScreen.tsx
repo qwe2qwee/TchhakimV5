@@ -464,6 +464,7 @@ const FollowingScreen: React.FC<FollowingScreenProps> = () => {
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [toast, setToast] = useState<{
     visible: boolean;
     message: string;
@@ -572,6 +573,23 @@ const FollowingScreen: React.FC<FollowingScreenProps> = () => {
     }
   }, []);
 
+  // فلترة البيانات المكررة
+  const removeDuplicates = useCallback(
+    (users: FollowerUser[]): FollowerUser[] => {
+      const seen = new Set<string>();
+      return users.filter((user) => {
+        if (seen.has(user.user_id)) {
+          return false;
+        }
+        seen.add(user.user_id);
+        return true;
+      });
+    },
+    []
+  );
+
+  const PAGE_SIZE = 20;
+
   const loadFollowing = useCallback(
     async (pageNum: number = 1) => {
       if (!isActiveRef.current) return;
@@ -579,12 +597,14 @@ const FollowingScreen: React.FC<FollowingScreenProps> = () => {
       if (pageNum === 1) {
         setLoading(true);
         setError(null);
+      } else {
+        setLoadingMore(true);
       }
 
-      // فحص الاتصال أولاً
       if (!(await checkInternetConnection())) {
         if (isActiveRef.current) {
           setLoading(false);
+          setLoadingMore(false);
           setError(t.checkConnection);
           showToast(t.checkConnection, "warning");
         }
@@ -592,21 +612,29 @@ const FollowingScreen: React.FC<FollowingScreenProps> = () => {
       }
 
       try {
-        const result = await getFollowing(userId, lang);
+        // *** تمرير الصفحة هنا ***
+        const result = await getFollowing(userId, lang, pageNum);
 
         if (!isActiveRef.current) return;
 
         if (result.success) {
           const newData = result.data || [];
+          const filteredData = removeDuplicates(newData);
 
           if (pageNum === 1) {
-            setFollowing(newData);
+            setFollowing(filteredData);
           } else {
-            setFollowing((prev) => [...prev, ...newData]);
+            setFollowing((prev) => {
+              const existingIds = new Set(prev.map((u) => u.user_id));
+              const uniqueNewData = filteredData.filter(
+                (u) => !existingIds.has(u.user_id)
+              );
+              return [...prev, ...uniqueNewData];
+            });
           }
 
-          // تحديث hasMore
-          setHasMore(newData.length > 0);
+          // *** هنا تعديل شرط hasMore ***
+          setHasMore(filteredData.length === PAGE_SIZE);
           setPage(pageNum);
           setError(null);
         } else {
@@ -622,22 +650,39 @@ const FollowingScreen: React.FC<FollowingScreenProps> = () => {
       } finally {
         if (isActiveRef.current) {
           setLoading(false);
+          setLoadingMore(false);
         }
       }
     },
-    [userId, lang, checkInternetConnection, showToast, t, handleError]
+    [
+      userId,
+      lang,
+      checkInternetConnection,
+      showToast,
+      t,
+      handleError,
+      removeDuplicates,
+    ]
   );
 
   // تحميل المزيد للتحميل اللانهائي
   const loadMore = useCallback(async () => {
-    if (!hasMore || loading || refreshing) return;
+    if (!hasMore || loading || refreshing || loadingMore) return;
 
     try {
       await loadFollowing(page + 1);
     } catch (error) {
       handleError(error, "loadMore");
     }
-  }, [hasMore, loading, refreshing, page, loadFollowing, handleError]);
+  }, [
+    hasMore,
+    loading,
+    refreshing,
+    loadingMore,
+    page,
+    loadFollowing,
+    handleError,
+  ]);
 
   const handleUnfollow = useCallback(
     async (followedId: string) => {
@@ -740,7 +785,7 @@ const FollowingScreen: React.FC<FollowingScreenProps> = () => {
 
   // تحسين الأداء مع useCallback
   const renderFollowingItem = useCallback(
-    ({ item }: { item: FollowerUser }) => {
+    ({ item, index }: { item: FollowerUser; index: number }) => {
       return (
         <FollowingCard
           user={item}
@@ -773,17 +818,29 @@ const FollowingScreen: React.FC<FollowingScreenProps> = () => {
 
   // مكون Footer للتحميل
   const ListFooterComponent = useCallback(() => {
-    if (!hasMore || following.length === 0) return null;
+    if (!hasMore && following.length > 0) {
+      return (
+        <View style={styles.endOfListContainer}>
+          <Text style={styles.endOfListText}>
+            {t.endOfList || "لا توجد بيانات أخرى"}
+          </Text>
+        </View>
+      );
+    }
 
-    return (
-      <View style={styles.footerContainer}>
-        <ActivityIndicator size="small" color={COLORS.primary} />
-        <Text style={styles.footerText}>
-          {t.loadingMore || "جاري التحميل..."}
-        </Text>
-      </View>
-    );
-  }, [hasMore, following.length, t]);
+    if (loadingMore) {
+      return (
+        <View style={styles.footerContainer}>
+          <ActivityIndicator size="small" color={COLORS.primary} />
+          <Text style={styles.footerText}>
+            {t.loadingMore || "جاري التحميل..."}
+          </Text>
+        </View>
+      );
+    }
+
+    return null;
+  }, [hasMore, following.length, loadingMore, t]);
 
   // تنظيف cache عند الخروج
   useEffect(() => {
@@ -816,7 +873,7 @@ const FollowingScreen: React.FC<FollowingScreenProps> = () => {
       <FlatList
         data={following}
         renderItem={renderFollowingItem}
-        keyExtractor={(item) => item.user_id}
+        keyExtractor={(item, index) => `${item.user_id}-${index}`}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -910,6 +967,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
   },
+
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
@@ -1030,6 +1088,17 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: "center",
     lineHeight: 20,
+  },
+  endOfListContainer: {
+    paddingVertical: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F9FAFB", // لون خفيف جدًا كخلفية
+  },
+  endOfListText: {
+    fontSize: 14,
+    color: "#9CA3AF", // رمادي هادئ
+    fontFamily: "JakartaMedium", // أو الخط الذي تستخدمه أنت
   },
   // Error State
   errorContainer: {

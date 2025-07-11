@@ -992,3 +992,91 @@ export const translationGust = {
     joinMarketplace: "Rejoignez notre marketplace aujourd'hui",
   },
 };
+
+export const onboardingContent = [
+  {
+    id: 1,
+    title: {
+      ar: "مرحبًا فريق تشكم العزيز 👋",
+      en: "Welcome Dear Tshakam Team 👋",
+      fr: "Bienvenue Équipe Tshakam 👋",
+    },
+    description: {
+      ar: "يسعدنا أن نعلن عن إطلاق النسخة التجريبية الداخلية من تطبيق تشكم 🎉",
+      en: "We are pleased to announce the launch of the internal beta version of Tshakam app 🎉",
+      fr: "Nous sommes ravis d'annoncer le lancement de la version bêta interne de l'application Tshakam 🎉",
+    },
+    icon: "🎊",
+    bgColor: "#FF6E4E",
+    secondaryIcon: "🚀",
+    skip: {
+      ar: "تخطي",
+      en: "Skip",
+      fr: "Passer",
+    },
+  },
+  {
+    id: 2,
+    title: {
+      ar: "النسخة التجريبية",
+      en: "Beta Version",
+      fr: "Version Bêta",
+    },
+    description: {
+      ar: "هذه النسخة مخصصة لكم لتجربة التطبيق بشكل أولي، ومشاركتنا آرائكم وملاحظاتكم قبل الإطلاق الرسمي.",
+      en: "This version is designed for you to test the app initially and share your opinions and feedback before the official launch.",
+      fr: "Cette version est conçue pour que vous puissiez tester l'application initialement et partager vos opinions et commentaires avant le lancement officiel.",
+    },
+    icon: "🧪",
+    bgColor: "#FF6E4E",
+    secondaryIcon: "⚡",
+  },
+  {
+    id: 3,
+    title: {
+      ar: "🔹 التطبيق يحتوي حاليًا على:",
+      en: "🔹 The app currently includes:",
+      fr: "🔹 L'application comprend actuellement :",
+    },
+    description: {
+      ar: "• واجهة تسجيل حديثة\n• تجربة Onboarding تعرفكم على ميزات تشكم\n• إمكانية إنشاء حساب واختبار الميزات الأساسية",
+      en: "• Modern registration interface\n• Onboarding experience introducing Tshakam features\n• Ability to create an account and test basic features",
+      fr: "• Interface d'inscription moderne\n• Expérience d'onboarding présentant les fonctionnalités de Tshakam\n• Possibilité de créer un compte et tester les fonctionnalités de base",
+    },
+    icon: "📱",
+    bgColor: "#FF6E4E",
+    secondaryIcon: "✨",
+  },
+  {
+    id: 4,
+    title: {
+      ar: "🎯 هدفنا من هذه النسخة",
+      en: "🎯 Our Goal with This Version",
+      fr: "🎯 Notre Objectif avec Cette Version",
+    },
+    description: {
+      ar: "التأكد من جودة الأداء وسهولة الاستخدام وجاهزية المحتوى والواجهة لجميع اللغات (العربية، الإنجليزية، الفرنسية)",
+      en: "Ensuring performance quality, ease of use, and content & interface readiness for all languages (Arabic, English, French)",
+      fr: "Assurer la qualité des performances, la facilité d'utilisation et la préparation du contenu et de l'interface pour toutes les langues (arabe, anglais, français)",
+    },
+    icon: "🏆",
+    bgColor: "#FF6E4E",
+    secondaryIcon: "🌍",
+  },
+  {
+    id: 5,
+    title: {
+      ar: "🙌 مشاركتكم مهمة",
+      en: "🙌 Your Participation Matters",
+      fr: "🙌 Votre Participation Compte",
+    },
+    description: {
+      ar: "لا تترددوا في تجربة كل شيء، وإذا واجهتم أي مشاكل أو كانت لديكم اقتراحات، أرسلوا لنا مباشرة.\n\nشكرًا لمساهمتكم في بناء تشكم 💛",
+      en: "Don't hesitate to try everything, and if you encounter any issues or have suggestions, send them to us directly.\n\nThank you for contributing to building Tshakam 💛",
+      fr: "N'hésitez pas à tout essayer, et si vous rencontrez des problèmes ou avez des suggestions, envoyez-les nous directement.\n\nMerci de contribuer à la construction de Tshakam 💛",
+    },
+    icon: "💝",
+    bgColor: "#FF6E4E",
+    secondaryIcon: "🤝",
+  },
+];

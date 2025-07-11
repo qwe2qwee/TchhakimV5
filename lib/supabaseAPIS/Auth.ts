@@ -1082,6 +1082,8 @@ export const getFollowers = async (
       p_user_id: userId,
     });
 
+    console.log(data);
+
     if (error) {
       return {
         success: false,
@@ -1108,13 +1110,20 @@ export const getFollowers = async (
   }
 };
 
+const PAGE_SIZE = 20;
+
 export const getFollowing = async (
   userId: string,
-  lang: LangType
+  lang: LangType,
+  page: number = 1
 ): Promise<ApiResponse<FollowerUser[]>> => {
+  const from = (page - 1) * PAGE_SIZE;
+
   try {
     const { data, error } = await supabase.rpc("get_following", {
-      p_user_id: userId, // ← ✅ مهم جداً
+      p_user_id: userId,
+      p_limit: PAGE_SIZE,
+      p_offset: from,
     });
 
     if (error) {
