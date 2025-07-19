@@ -1296,3 +1296,24 @@ const CATEGORIES: Category[] = [
     category: "personal_items",
   },
 ];
+
+export const isTextRTL = (text: string): boolean => {
+  // إزالة الفراغات من البداية والنهاية
+  const trimmed = text.trim();
+
+  // لو ما في محتوى، اعتبره LTR
+  if (!trimmed) return false;
+
+  // تجاهل الرموز والأرقام وحروف لاتينية في البداية
+  const firstSignificantChar = trimmed
+    .split("")
+    .find((char) =>
+      /[^\s0-9a-zA-Z.,?!@#$%^&*()_\-+=:;"'<>{}[\]|\\/]/.test(char)
+    );
+
+  // لو ما وجدنا حرف "فعلي" غير رموز، نعتبره LTR
+  if (!firstSignificantChar) return false;
+
+  // تحقق هل هو حرف عربي
+  return /[\u0600-\u06FF]/.test(firstSignificantChar);
+};

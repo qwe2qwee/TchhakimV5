@@ -7,11 +7,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Toast from "react-native-toast-message";
 
 import { useAuthActions, useAuthData, useAuthError } from "@/hooks/useAuth";
 import { useAuthStoreStatuss } from "@/stores/useModal";
 import { translationSignUp } from "../../constants/langs/AuthLang";
+import { useToast } from "../ui/toast/ToastContext";
 import { FormField } from "./FormField";
 
 // استخدام React.memo لتحسين الأداء
@@ -29,7 +29,7 @@ export default React.memo(function SignUpForm() {
     password?: string;
   }>({});
   const [loading, setLoading] = useState(false);
-  const [showOTPModal, setShowOTPModal] = useState(false);
+  const { showToast } = useToast();
 
   const router = useRouter();
 
@@ -58,22 +58,11 @@ export default React.memo(function SignUpForm() {
 
   // دوال عرض الرسائل
   const showSuccessMessage = useCallback((message: string) => {
-    Toast.show({
-      type: "success",
-      text1: message,
-      position: "top",
-      visibilityTime: 2500,
-    });
+    showToast(message, "success");
   }, []);
 
   const showErrorMessage = useCallback((title: string, message?: string) => {
-    Toast.show({
-      type: "error",
-      text1: title,
-      text2: message,
-      position: "top",
-      visibilityTime: 3000,
-    });
+    showToast(message || title, "error");
   }, []);
 
   // دالة تغيير قيم الحقول

@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
 import {
+  Dimensions,
   FlatList,
   StyleSheet,
   Text,
@@ -9,7 +10,7 @@ import {
 
 import { ImageAt } from "@/components/ui/ImageAt";
 import { translationImageGrid } from "@/constants/langs/DetailsLang";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuthData } from "@/hooks/useAuth";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import ImageModal from "../ImageModal";
 
@@ -18,12 +19,21 @@ interface ImageItem {
   id?: string;
 }
 
-const ImageGridN: React.FC = () => {
+const { width: screenWidth } = Dimensions.get("window");
+const CONTAINER_PADDING = 8;
+const IMAGE_SPACING = 2;
+
+const ImageGrid: React.FC = () => {
   const [isModalVisible, setModalVisible] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  const handleImagePress = useCallback((index: number) => {
+    setSelectedIndex(index);
+    setModalVisible(true);
+  }, []);
 
   const { currentProduct } = useProductDetailsNStore();
-  const { lang } = useAuth();
+  const { lang } = useAuthData();
 
   const t = useMemo(() => translationImageGrid[lang || "ar"], [lang]);
 
@@ -39,40 +49,45 @@ const ImageGridN: React.FC = () => {
     return uniqueImages;
   }, [currentProduct?.images]);
 
-  const handleImagePress = useCallback((imageUri: string) => {
-    setSelectedImage(imageUri);
-    setModalVisible(true);
-  }, []);
-
   const handleModalClose = useCallback(() => {
     setModalVisible(false);
-    // Clear selected image after modal animation completes
-    setTimeout(() => setSelectedImage(null), 300);
+    // Reset the selected index after closing
+    setTimeout(() => setSelectedIndex(0), 300);
+  }, []);
+
+  // Calculate dynamic dimensions
+  const imageDimensions = useMemo(() => {
+    const availableWidth = screenWidth - CONTAINER_PADDING * 7;
+    const imageWidth = (availableWidth - IMAGE_SPACING) / 2;
+    const imageHeight = imageWidth * 1; // 4:3 aspect ratio
+
+    return {
+      width: imageWidth,
+      height: imageHeight,
+    };
   }, []);
 
   const renderImageItem = useCallback(
-    ({ item }: { item: ImageItem }) => {
-      return (
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={styles.gridImage}
-          onPress={() => handleImagePress(item.uri)}
-          accessibilityLabel={t.tapToView}
-          accessibilityRole="button"
-        >
-          <ImageAt
-            source={{ uri: item.uri }}
-            style={styles.imageContent}
-            contentFit="cover"
-            placeholder={{ blurhash: "L6PZfSi_.AyE_3t7t7R**0o#DgR4" }}
-            onError={(error) =>
-              console.error("Failed to load image:", error.error)
-            }
-          />
-        </TouchableOpacity>
-      );
-    },
-    [handleImagePress, t.tapToView]
+    ({ item, index }: { item: ImageItem; index: number }) => (
+      <TouchableOpacity
+        activeOpacity={0.8}
+        style={[styles.gridImage, imageDimensions]}
+        onPress={() => handleImagePress(index)}
+        accessibilityLabel={t.tapToView}
+        accessibilityRole="button"
+      >
+        <ImageAt
+          source={{ uri: item.uri }}
+          style={styles.imageContent}
+          contentFit="cover"
+          placeholder={{ blurhash: "L6PZfSi_.AyE_3t7t7R**0o#DgR4" }}
+          onError={(error) =>
+            console.error("Failed to load image:", error.error)
+          }
+        />
+      </TouchableOpacity>
+    ),
+    [handleImagePress, t.tapToView, imageDimensions]
   );
 
   const keyExtractor = useCallback(
@@ -89,53 +104,52 @@ const ImageGridN: React.FC = () => {
   }
 
   return (
-    <View style={styles.container}>
-      <FlatList
-        scrollEnabled={false}
-        data={processedImages}
-        renderItem={renderImageItem}
-        keyExtractor={keyExtractor}
-        numColumns={2}
-        columnWrapperStyle={styles.columnWrapper}
-        showsVerticalScrollIndicator={false}
-        removeClippedSubviews={true}
-        maxToRenderPerBatch={6}
-        windowSize={10}
-        getItemLayout={(data, index) => ({
-          length: 160, // 150 height + 10 margin
-          offset: 160 * Math.floor(index / 2),
-          index,
-        })}
-      />
-
+    <>
+      <View style={styles.container}>
+        <FlatList
+          scrollEnabled={false}
+          data={processedImages}
+          renderItem={renderImageItem}
+          keyExtractor={keyExtractor}
+          numColumns={2}
+          columnWrapperStyle={styles.columnWrapper}
+          showsVerticalScrollIndicator={false}
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={6}
+          windowSize={10}
+          initialNumToRender={4}
+          getItemLayout={(data, index) => ({
+            length: imageDimensions.height + IMAGE_SPACING,
+            offset:
+              (imageDimensions.height + IMAGE_SPACING) * Math.floor(index / 2),
+            index,
+          })}
+        />
+      </View>
       <ImageModal
         isVisible={isModalVisible}
-        imageUri={selectedImage}
+        images={processedImages.map((img) => img.uri)}
+        initialIndex={selectedIndex}
         onClose={handleModalClose}
         errorText={t.imageNotAvailable}
       />
-    </View>
+    </>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: "#fff",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: CONTAINER_PADDING,
   },
   gridImage: {
-    width: "49%",
-    height: 150,
-    borderRadius: 8,
-    marginBottom: 10,
+    borderRadius: 4,
+    marginBottom: IMAGE_SPACING,
+    marginLeft: IMAGE_SPACING,
     overflow: "hidden",
-    elevation: 2,
-    shadowColor: "#000000",
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    shadowOpacity: 0.22,
-    shadowRadius: 2.22,
   },
   imageContent: {
     width: "100%",
@@ -143,7 +157,6 @@ const styles = StyleSheet.create({
   },
   columnWrapper: {
     justifyContent: "space-between",
-    paddingHorizontal: 2,
   },
   emptyContainer: {
     alignItems: "center",
@@ -157,4 +170,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default ImageGridN;
+export default ImageGrid;

@@ -99,14 +99,8 @@ export default function ProductDetailsPageN() {
   // const keyboard = useKeyboard(); // طريقة بديلة
   // const keyboardVisible = keyboard.keyboardShown;
 
-  const {
-    currentProduct,
-    productId,
-    setCurrentProduct,
-    error,
-    setLoading,
-    setError,
-  } = useProductDetailsNStore();
+  const { currentProduct, productId, setCurrentProduct, error, setError } =
+    useProductDetailsNStore();
 
   const isGuest = !user || user.isGuest;
 
@@ -114,7 +108,6 @@ export default function ProductDetailsPageN() {
   const loadProduct = useCallback(async () => {
     if (!productId) return;
 
-    setLoading(true);
     setError(null);
 
     try {
@@ -135,9 +128,8 @@ export default function ProductDetailsPageN() {
     } catch (err) {
       setError("حدث خطأ في تحميل البيانات");
     } finally {
-      setLoading(false);
     }
-  }, [productId, setCurrentProduct, setLoading, setError]);
+  }, [productId, setCurrentProduct, setError]);
 
   // تحميل المنتج عند تغيير productId
   useEffect(() => {
@@ -224,6 +216,11 @@ export default function ProductDetailsPageN() {
             : 4,
           paddingBottom: deviceMetrics.chatInputHeight + 30,
         },
+        backbtton: {
+          justifyContent: "flex-start",
+          paddingHorizontal: 0,
+          margin: 0,
+        },
       }),
     [deviceMetrics]
   );
@@ -245,7 +242,11 @@ export default function ProductDetailsPageN() {
         dynamicPadding={false}
         showsVerticalScrollIndicator={!deviceMetrics.isSmallDevice}
       >
-        <BackButtonMemo tintColor="#FF6E4E" variant="primary" />
+        <BackButtonMemo
+          variant="ghost"
+          containerStyle={dynamicStyles.backbtton}
+          go="r"
+        />
 
         <UserTopHomeMemo
           timeAgo={timeAgo}

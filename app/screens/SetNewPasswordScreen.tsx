@@ -1,3 +1,4 @@
+import { useToast } from "@/components/ui/toast/ToastContext";
 import { THEME } from "@/constants";
 import { translationNewPassword } from "@/constants/langs/AuthLang";
 import { useAuthLang } from "@/hooks/useAuth";
@@ -17,9 +18,33 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Toast from "react-native-toast-message";
 
 const { width, height } = Dimensions.get("window");
+
+// Error messages in multiple languages
+const errorMessages = {
+  ar: {
+    enterNewPassword: "يرجى إدخال كلمة المرور الجديدة",
+    passwordMismatch: "كلمتا المرور غير متطابقتين",
+    passwordTooShort: "كلمة المرور يجب أن تكون 6 أحرف على الأقل",
+    resetSuccess: "تم إعادة تعيين كلمة المرور بنجاح",
+    resetError: "حدث خطأ أثناء إعادة تعيين كلمة المرور",
+  },
+  en: {
+    enterNewPassword: "Please enter the new password",
+    passwordMismatch: "Passwords do not match",
+    passwordTooShort: "Password must be at least 6 characters",
+    resetSuccess: "Password reset successfully",
+    resetError: "Error occurred while resetting password",
+  },
+  fr: {
+    enterNewPassword: "Veuillez saisir le nouveau mot de passe",
+    passwordMismatch: "Les mots de passe ne correspondent pas",
+    passwordTooShort: "Le mot de passe doit contenir au moins 6 caractères",
+    resetSuccess: "Mot de passe réinitialisé avec succès",
+    resetError: "Erreur lors de la réinitialisation du mot de passe",
+  },
+};
 
 export default function SetNewPasswordScreen() {
   const [password, setPassword] = useState("");
@@ -30,9 +55,11 @@ export default function SetNewPasswordScreen() {
   >(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const { showToast } = useToast();
 
   const lang = useAuthLang();
   const t = translationNewPassword[lang];
+  const errors = errorMessages[lang] || errorMessages.en; // Fallback to English if language not found
 
   const mapFeedback = (key: string) => {
     const feedbackMap: { [key: string]: string } = {
@@ -93,20 +120,12 @@ export default function SetNewPasswordScreen() {
     return { strength, feedback };
   };
 
-  interface StrengthColorMap {
-    [key: number]: string;
-  }
-
   const getStrengthColor = (strength: number): string => {
     if (strength <= 2) return THEME.COLORS.error;
     if (strength <= 3) return "#F59E0B";
     if (strength <= 4) return "#10B981";
     return THEME.COLORS.success;
   };
-
-  interface StrengthTextMap {
-    [key: number]: string;
-  }
 
   const getStrengthText = (strength: number): string => {
     if (strength <= 2) return "ضعيفة";
@@ -117,20 +136,17 @@ export default function SetNewPasswordScreen() {
 
   const handleResetPassword = async () => {
     if (!password.trim()) {
-      Toast.show({ type: "error", text1: "يرجى إدخال كلمة المرور الجديدة" });
+      showToast(errors.enterNewPassword, "error");
       return;
     }
 
     if (password !== confirm) {
-      Toast.show({ type: "error", text1: "كلمتا المرور غير متطابقتين" });
+      showToast(errors.passwordMismatch, "error");
       return;
     }
 
     if (password.length < 6) {
-      Toast.show({
-        type: "error",
-        text1: "كلمة المرور يجب أن تكون 6 أحرف على الأقل",
-      });
+      showToast(errors.passwordTooShort, "error");
       return;
     }
 
@@ -139,10 +155,10 @@ export default function SetNewPasswordScreen() {
     setLoading(false);
 
     if (result.success) {
-      Toast.show({ type: "success", text1: t.confirmLabel });
+      showToast(t.confirmLabel || errors.resetSuccess, "success");
       router.replace("/(auth)");
     } else {
-      Toast.show({ type: "error", text1: result.error?.message });
+      showToast(result.error?.message || errors.resetError, "error");
     }
   };
 

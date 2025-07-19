@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import Modal from "react-native-modal";
-import Toast from "react-native-toast-message";
+import { useToast } from "../ui/toast/ToastContext";
 
 interface PhoneNumberModalProps {
   phoneNumber: string | null;
@@ -27,16 +27,12 @@ const PhoneNumberModal: React.FC<PhoneNumberModalProps> = React.memo(
 
     // استخدام useMemo لتجنب إعادة حساب الترجمات في كل render
     const translations = useMemo(() => translationProducts[lang], [lang]);
+    const { showToast: toast } = useToast();
 
     // تحسين showToast باستخدام useCallback لتجنب إعادة الإنشاء
     const showToast = useCallback(
       (type: "success" | "error", message: string) => {
-        Toast.show({
-          type,
-          text1:
-            type === "success" ? translations.title : translations.copyError,
-          text2: message,
-        });
+        toast(message, type);
       },
       [translations.title, translations.copyError]
     );

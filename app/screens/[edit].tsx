@@ -4,6 +4,7 @@ import CustomPickerV2 from "@/components/Create/CustomPickerV2";
 import PhotoPicker from "@/components/Create/PhotoPicker";
 import ProductForm from "@/components/Create/ProductForm";
 import SafeAreaScrollView from "@/components/ui/SafeAreaScrollView";
+import { useToast } from "@/components/ui/toast/ToastContext";
 import { categoryOptions, chadCities } from "@/constants";
 import {
   formLabels,
@@ -27,14 +28,61 @@ import React, {
   useState,
 } from "react";
 
-import {
-  ActivityIndicator,
-  Alert,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import Toast from "react-native-toast-message";
+import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
+
+// Enhanced translations for error messages
+const errorTranslations = {
+  ar: {
+    failedToDeleteImages: "فشل في حذف بعض الصور. قد لا تزال موجودة في التخزين.",
+    errorDeletingImages: "خطأ في حذف الصور",
+    productnotfound: "لم يتم العثور على المنتج",
+    cleaningUp: "جاري التنظيف...",
+    deletingImages: "جاري حذف الصور المرفوعة...",
+    unsavedChanges: "لديك تغييرات غير محفوظة",
+    mainPhotoUploaded: "تم رفع الصورة الرئيسية",
+    additionalPhotos: "صور إضافية",
+    updating: "جاري التحديث...",
+    updateProduct: "تحديث المنتج",
+    cancel: "إلغاء",
+    goBack: "العودة",
+    editProduct: "تعديل المنتج",
+    noProductData: "لم يتم العثور على بيانات المنتج. يرجى المحاولة مرة أخرى.",
+  },
+  en: {
+    failedToDeleteImages:
+      "Failed to delete some images. They may still exist in storage.",
+    errorDeletingImages: "Error deleting images",
+    cleaningUp: "Cleaning up...",
+    deletingImages: "Deleting uploaded images...",
+    unsavedChanges: "You have unsaved changes",
+    productnotfound: "Product not found",
+    mainPhotoUploaded: "Main photo uploaded",
+    additionalPhotos: "additional photos",
+    updating: "Updating...",
+    updateProduct: "Update Product",
+    cancel: "Cancel",
+    goBack: "Go Back",
+    editProduct: "Edit Product",
+    noProductData: "No product data found. Please try again.",
+  },
+  fr: {
+    failedToDeleteImages:
+      "Échec de la suppression de certaines images. Elles peuvent encore exister dans le stockage.",
+    errorDeletingImages: "Erreur lors de la suppression des images",
+    cleaningUp: "Nettoyage en cours...",
+    deletingImages: "Suppression des images téléchargées...",
+    unsavedChanges: "Vous avez des modifications non sauvegardées",
+    mainPhotoUploaded: "Photo principale téléchargée",
+    additionalPhotos: "photos supplémentaires",
+    updating: "Mise à jour...",
+    productnotfound: "Produit non trouvé",
+    updateProduct: "Mettre à jour le produit",
+    cancel: "Annuler",
+    goBack: "Retour",
+    editProduct: "Modifier le produit",
+    noProductData: "Aucune donnée de produit trouvée. Veuillez réessayer.",
+  },
+};
 
 // Utility functions
 const getTranslations = (lang: string) => {
@@ -44,13 +92,11 @@ const getTranslations = (lang: string) => {
   );
 };
 
-const showToast = (
-  type: "success" | "error" | "info",
-  text1: string,
-  text2: string,
-  visibilityTime: number = 4000
-) => {
-  Toast.show({ type, text1, text2, visibilityTime });
+const getErrorTranslations = (lang: string) => {
+  return (
+    errorTranslations[lang as keyof typeof errorTranslations] ||
+    errorTranslations.en
+  );
 };
 
 interface InitialState {
@@ -96,6 +142,7 @@ const EditProduct = () => {
   const [isDeletingImages, setIsDeletingImages] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const { showToast } = useToast();
 
   // Track initial images and state
   const [initialImages, setInitialImages] = useState<{
@@ -116,6 +163,7 @@ const EditProduct = () => {
   });
 
   const translations = useMemo(() => getTranslations(lang), [lang]);
+  const errorTrans = useMemo(() => getErrorTranslations(lang), [lang]);
   const validationTrans = useMemo(
     () =>
       validationTranslations[lang as keyof typeof validationTranslations] ||
@@ -271,34 +319,21 @@ const EditProduct = () => {
       console.log(`Successfully deleted ${imagesToDelete.length} images`);
     } catch (error) {
       console.error("Error deleting images:", error);
-      showToast(
-        "error",
-        translations.error || "Error",
-        "Failed to delete some images. They may still exist in storage.",
-        3000
-      );
+      showToast(errorTrans.failedToDeleteImages, "error");
     } finally {
       setIsDeletingImages(false);
     }
-  }, [mainImage, additionalImages, initialImages, user, translations]);
+  }, [mainImage, additionalImages, initialImages, user, errorTrans, showToast]);
 
   const handleUpdateProduct = useCallback(async () => {
     const missingField = validateRequiredFields();
     if (missingField) {
-      showToast(
-        "error",
-        validationTrans.validationError,
-        `${validationTrans.pleaseFillIn}: ${missingField}`
-      );
+      showToast(validationTrans.validationError, "error");
       return;
     }
 
     if (!productData?.product_id) {
-      showToast(
-        "error",
-        translations.error || "Error",
-        "Product ID not found. Cannot update product."
-      );
+      showToast(translations.noProductData, "error");
       return;
     }
 
@@ -310,10 +345,9 @@ const EditProduct = () => {
 
       if (userError || !currentUser) {
         showToast(
-          "error",
-          translations.error || "Error",
           translations.pleaseLoginFirst ||
-            "Please login first to update the product"
+            "Please login first to update the product",
+          "error"
         );
         return;
       }
@@ -335,9 +369,8 @@ const EditProduct = () => {
 
       if (!updatePayload.main_category_id) {
         showToast(
-          "error",
-          validationTrans.validationError,
-          translations.pleaseSelectCategory || "Please select a main category"
+          translations.pleaseSelectCategory || "Please select a main category",
+          "error"
         );
         return;
       }
@@ -363,28 +396,24 @@ const EditProduct = () => {
             "Invalid product data. Please check your inputs.";
         }
 
-        showToast("error", translations.error || "Error", errorMessage);
+        showToast(errorMessage || translations.error, "error");
         return;
       }
 
       if (!product) {
         showToast(
-          "error",
-          translations.error || "Error",
           translations.failedToSaveProduct ||
-            "Failed to update product. Please try again."
+            "Failed to update product. Please try again.",
+          "error"
         );
         return;
       }
 
       // Success feedback
       showToast(
-        "success",
         translations.productSavedSuccessfully ||
-          "Product updated successfully!",
-        translations.productCreatedWithId ||
           `Product "${product.title}" has been updated.`,
-        3000
+        "success"
       );
 
       // Update initial state
@@ -420,9 +449,7 @@ const EditProduct = () => {
           "Network error. Please check your connection and try again.";
       }
 
-      Alert.alert(translations.error || "Error", errorMessage, [
-        { text: translations.ok || "OK" },
-      ]);
+      showToast(errorMessage, "error");
     } finally {
       setIsLoading(false);
     }
@@ -502,15 +529,14 @@ const EditProduct = () => {
       <SafeAreaScrollView>
         <View className="flex-1 justify-center items-center p-6">
           <Text className="text-lg text-gray-500">
-            {translations.noProductData ||
-              "No product data found. Please try again."}
+            {errorTrans.noProductData}
           </Text>
           <TouchableOpacity
             className="mt-4 bg-blue-500 px-6 py-3 rounded-lg"
             onPress={() => router.back()}
           >
             <Text className="text-white font-semibold">
-              {translations.goBack || "Go Back"}
+              {errorTrans.goBack}
             </Text>
           </TouchableOpacity>
         </View>
@@ -527,7 +553,7 @@ const EditProduct = () => {
           lang === "ar" ? "text-right" : "text-left"
         }`}
       >
-        {lang === "ar" ? "تعديل المنتج" : "Edit Product"}
+        {errorTrans.editProduct}
       </Text>
 
       <View className="mb-4">
@@ -622,12 +648,12 @@ const EditProduct = () => {
             <>
               <ActivityIndicator color="white" size="small" />
               <Text className="text-white font-semibold text-base ml-2">
-                {lang === "ar" ? "جاري التحديث..." : "Updating..."}
+                {errorTrans.updating}
               </Text>
             </>
           ) : (
             <Text className="text-white font-semibold text-base">
-              {lang === "ar" ? "تحديث المنتج" : "Update Product"}
+              {errorTrans.updateProduct}
             </Text>
           )}
         </TouchableOpacity>
@@ -646,7 +672,7 @@ const EditProduct = () => {
             <>
               <ActivityIndicator color="gray" size="small" />
               <Text className="text-gray-500 font-semibold text-base ml-2">
-                {translations.cleaningUp || "Cleaning up..."}
+                {errorTrans.cleaningUp}
               </Text>
             </>
           ) : (
@@ -655,7 +681,7 @@ const EditProduct = () => {
                 isFormDisabled ? "text-gray-400" : "text-gray-700"
               }`}
             >
-              {translations.cancel || "Cancel"}
+              {errorTrans.cancel}
             </Text>
           )}
         </TouchableOpacity>
@@ -665,7 +691,7 @@ const EditProduct = () => {
       {hasUnsavedChanges && (
         <View className="px-4 pb-4">
           <Text className="text-center text-sm text-amber-600">
-            {translations.unsavedChanges || "You have unsaved changes"}
+            {errorTrans.unsavedChanges}
           </Text>
         </View>
       )}
@@ -673,7 +699,7 @@ const EditProduct = () => {
       {mainImage && (
         <View className="px-4 pb-2">
           <Text className="text-center text-sm text-green-600">
-            {lang === "ar" ? "تم رفع الصورة الرئيسية" : "Main photo uploaded"}
+            {errorTrans.mainPhotoUploaded}
           </Text>
         </View>
       )}
@@ -681,9 +707,7 @@ const EditProduct = () => {
       {additionalImages.length > 0 && (
         <View className="px-4 pb-2">
           <Text className="text-center text-sm text-blue-600">
-            {lang === "ar"
-              ? `${additionalImages.length} صور إضافية`
-              : `${additionalImages.length} additional photos`}
+            {`${additionalImages.length} ${errorTrans.additionalPhotos}`}
           </Text>
         </View>
       )}
@@ -691,7 +715,7 @@ const EditProduct = () => {
       {isDeletingImages && (
         <View className="px-4 pb-4">
           <Text className="text-center text-sm text-orange-600">
-            {translations.deletingImages || "Deleting uploaded images..."}
+            {errorTrans.deletingImages}
           </Text>
         </View>
       )}

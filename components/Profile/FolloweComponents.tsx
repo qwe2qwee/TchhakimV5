@@ -5,6 +5,7 @@ import {
   PERFORMANCE_CONSTANTS,
   stylesFollow,
 } from "@/constants/styles/follow.styles";
+import { useAuth } from "@/hooks/useAuth";
 import { FollowerUser } from "@/lib/supabaseAPIS/Auth";
 import { LangType } from "@/types/authTypes";
 import { router } from "expo-router";
@@ -49,6 +50,42 @@ export const ToastComponent = React.memo<{
   );
 });
 
+// مكون زر المتابعة المحسن
+const FollowButton = React.memo<{
+  isFollowing: boolean;
+  loading: boolean;
+  onPress: () => void;
+  t: (typeof TRANSLATIONSFollowers)["en"];
+}>(({ isFollowing, loading, onPress, t }) => {
+  const buttonStyle = useMemo(
+    () => [
+      stylesFollow.followButton,
+      isFollowing && stylesFollow.followingButton,
+      loading && stylesFollow.disabledButton,
+    ],
+    [isFollowing, loading]
+  );
+
+  return (
+    <TouchableOpacity
+      style={buttonStyle}
+      onPress={onPress}
+      disabled={loading}
+      activeOpacity={0.7}
+      accessibilityLabel={isFollowing ? t.unfollow : t.follow}
+      accessibilityRole="button"
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color="#fff" />
+      ) : (
+        <Text style={stylesFollow.followButtonText}>
+          {isFollowing ? t.unfollow : t.follow}
+        </Text>
+      )}
+    </TouchableOpacity>
+  );
+});
+
 // مكون منفصل للمتابع الواحد محسن
 export const FollowerCard = React.memo<{
   user: FollowerUser;
@@ -58,6 +95,8 @@ export const FollowerCard = React.memo<{
   lang: LangType;
   isCurrentUser: boolean;
 }>(({ user, isFollowing, onToggleFollow, loading, lang, isCurrentUser }) => {
+  const { user: authUser } = useAuth();
+  const isGuest = !authUser || authUser.isGuest;
   const t = useMemo(
     () =>
       TRANSLATIONSFollowers[lang as keyof typeof TRANSLATIONSFollowers] ||
@@ -70,14 +109,6 @@ export const FollowerCard = React.memo<{
     [user.city, lang]
   );
 
-  const buttonStyle = useMemo(
-    () => [
-      stylesFollow.followButton,
-      isFollowing && stylesFollow.followingButton,
-    ],
-    [isFollowing]
-  );
-
   // الانتقال إلى الملف الشخصي
   const handleViewProfile = useCallback(() => {
     router.push({
@@ -88,7 +119,7 @@ export const FollowerCard = React.memo<{
         profile_image: user.profile_image,
       },
     });
-  }, []);
+  }, [user.user_id, user.full_name, user.profile_image]);
 
   return (
     <View style={stylesFollow.userItem}>
@@ -117,21 +148,13 @@ export const FollowerCard = React.memo<{
         </View>
       </View>
 
-      {!isCurrentUser && (
-        <TouchableOpacity
-          style={buttonStyle}
+      {!isCurrentUser && !isGuest && (
+        <FollowButton
+          isFollowing={isFollowing}
+          loading={loading}
           onPress={onToggleFollow}
-          disabled={loading}
-          activeOpacity={0.7}
-        >
-          {loading ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={stylesFollow.followButtonText}>
-              {isFollowing ? t.unfollow : t.follow}
-            </Text>
-          )}
-        </TouchableOpacity>
+          t={t}
+        />
       )}
     </View>
   );

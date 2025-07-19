@@ -1,4 +1,5 @@
 import BackButton from "@/components/Home/Details/Backbottun";
+import { useToast } from "@/components/ui/toast/ToastContext";
 import { THEME } from "@/constants";
 import { translationForgotPassword } from "@/constants/langs/AuthLang";
 import { useAuthLang } from "@/hooks/useAuth";
@@ -18,7 +19,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Toast from "react-native-toast-message";
 
 const { width, height } = Dimensions.get("window");
 
@@ -28,10 +28,11 @@ export default function ForgotPasswordScreen() {
   const [isFocused, setIsFocused] = useState(false);
   const lang = useAuthLang();
   const t = translationForgotPassword[lang];
+  const { showToast } = useToast();
 
   const handleSendOtp = async () => {
     if (!email.trim()) {
-      Toast.show({ type: "error", text1: t.errorEmptyEmail });
+      showToast(t.errorEmptyEmail, "error");
       return;
     }
 
@@ -40,10 +41,10 @@ export default function ForgotPasswordScreen() {
     setLoading(false);
 
     if (result.success) {
-      Toast.show({ type: "success", text1: t.sendCode });
+      showToast(t.sendCode, "success");
       router.push("/screens/VerifyResetOtpScreen");
     } else {
-      Toast.show({ type: "error", text1: result.error?.message });
+      showToast(result.error?.message || "failed verying", "error");
     }
   };
 

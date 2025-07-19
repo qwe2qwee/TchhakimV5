@@ -1,11 +1,14 @@
 import CustomButtonAuth from "@/components/Auth/CustomButtonAuth";
+import { useToast } from "@/components/ui/toast/ToastContext";
 import { onboardingContent } from "@/constants/langs/AuthLang";
-import { useAuthData } from "@/hooks/useAuth";
+import { Onboardingstyles } from "@/constants/styles/onboarding.style";
+import { useAuthActions, useAuthData } from "@/hooks/useAuth";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   ScrollView,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -18,70 +21,131 @@ import Swiper from "react-native-swiper";
 const Onboarding = () => {
   const swiperRef = useRef<Swiper | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [loading, setLoading] = useState(false);
   const isLastSlide = activeIndex === onboardingContent.length - 1;
   const { lang: language, user } = useAuthData();
+  const { signInAsGuest } = useAuthActions();
+  const isOnline = useNetworkStatus();
+  const { showToast } = useToast();
 
   const changelangS =
     language === "ar" ? "font-ZainBold" : "font-MontserratSemiBold";
 
+  const handleGetStarted = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      // إذا لم يكن متصل بالإنترنت، اذهب مباشرة للصفحة الرئيسية
+      if (!isOnline) {
+        router.replace("/(tabs)");
+        return;
+      }
+
+      // إذا كان متصل بالإنترنت، قم بتسجيل الدخول كضيف
+      const result = await signInAsGuest();
+
+      if (result.success) {
+        showToast(
+          language === "ar"
+            ? "مرحباً! أنت تتصفح كضيف"
+            : language === "en"
+            ? "Welcome! You're browsing as a guest"
+            : "Bienvenue! Vous naviguez en tant qu'invité",
+          "success"
+        );
+        router.replace("/(tabs)");
+      } else {
+        // في حالة فشل تسجيل الدخول كضيف، اذهب للصفحة الرئيسية
+        console.error("Guest sign in failed:", result.error);
+        router.replace("/(tabs)");
+      }
+    } catch (error) {
+      console.error("Error during guest sign in:", error);
+      // في حالة حدوث خطأ، اذهب للصفحة الرئيسية
+      router.replace("/(tabs)");
+    } finally {
+      setLoading(false);
+    }
+  }, [isOnline, signInAsGuest, showToast, language]);
+
+  const handleButtonPress = useCallback(() => {
+    if (isLastSlide) {
+      handleGetStarted();
+    } else {
+      swiperRef.current?.scrollBy(1);
+    }
+  }, [isLastSlide, handleGetStarted]);
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={Onboardingstyles.container}>
       {/* Swiper Component for Onboarding Slides */}
       <Swiper
         ref={swiperRef}
         loop={false}
-        dot={<View style={styles.dot} />}
-        activeDot={<View style={styles.activeDot} />}
+        dot={<View style={Onboardingstyles.dot} />}
+        activeDot={<View style={Onboardingstyles.activeDot} />}
         onIndexChanged={(index) => setActiveIndex(index)}
-        paginationStyle={styles.paginationStyle}
+        paginationStyle={Onboardingstyles.paginationStyle}
       >
         {onboardingContent.map((item, index) => (
-          <View key={item.id} style={styles.slideContainer}>
+          <View key={item.id} style={Onboardingstyles.slideContainer}>
             {/* Skip Button */}
             {item.skip && (
               <TouchableOpacity
                 onPress={() => router.replace("/(auth)")}
-                style={styles.skipButton}
+                style={Onboardingstyles.skipButton}
               >
-                <Text style={[styles.skipText, { fontFamily: changelangS }]}>
+                <Text
+                  style={[
+                    Onboardingstyles.skipText,
+                    { fontFamily: changelangS },
+                  ]}
+                >
                   {item.skip[language]}
                 </Text>
               </TouchableOpacity>
             )}
 
             {/* Icon Container */}
-            <View style={styles.iconContainer}>
+            <View style={Onboardingstyles.iconContainer}>
               {/* Main Icon Background */}
               <View
-                style={[styles.mainIconBg, { backgroundColor: item.bgColor }]}
+                style={[
+                  Onboardingstyles.mainIconBg,
+                  { backgroundColor: item.bgColor },
+                ]}
               >
-                <Text style={styles.mainIcon}>{item.icon}</Text>
+                <Text style={Onboardingstyles.mainIcon}>{item.icon}</Text>
               </View>
 
               {/* Secondary Icon */}
-              <View style={styles.secondaryIconContainer}>
-                <View style={styles.secondaryIconBg}>
-                  <Text style={styles.secondaryIcon}>{item.secondaryIcon}</Text>
+              <View style={Onboardingstyles.secondaryIconContainer}>
+                <View style={Onboardingstyles.secondaryIconBg}>
+                  <Text style={Onboardingstyles.secondaryIcon}>
+                    {item.secondaryIcon}
+                  </Text>
                 </View>
               </View>
             </View>
 
             {/* Content Container */}
-            <View style={styles.contentContainer}>
+            <View style={Onboardingstyles.contentContainer}>
               {/* Title */}
-              <Text style={[styles.title, { fontFamily: changelangS }]}>
+              <Text
+                style={[Onboardingstyles.title, { fontFamily: changelangS }]}
+              >
                 {item.title[language]}
               </Text>
 
               {/* Description */}
               <ScrollView
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scrollViewContent}
-                style={styles.scrollView}
+                contentContainerStyle={Onboardingstyles.scrollViewContent}
+                style={Onboardingstyles.scrollView}
               >
                 <Text
                   style={[
-                    styles.description,
+                    Onboardingstyles.description,
                     {
                       fontFamily: changelangS,
                       textAlign: language === "ar" ? "right" : "left",
@@ -97,7 +161,7 @@ const Onboarding = () => {
       </Swiper>
 
       {/* Next or Get Started Button */}
-      <View style={styles.buttonContainer}>
+      <View style={Onboardingstyles.buttonContainer}>
         <CustomButtonAuth
           title={
             isLastSlide
@@ -112,128 +176,31 @@ const Onboarding = () => {
               ? "Next"
               : "Suivant"
           }
-          onPress={() =>
-            isLastSlide
-              ? router.replace("/(auth)")
-              : swiperRef.current?.scrollBy(1)
-          }
-          style={styles.button}
+          onPress={handleButtonPress}
+          style={Onboardingstyles.button}
           textStyle={`text-xl text-white ${changelangS}`}
+          disabled={loading}
         />
+
+        {/* Loading Indicator */}
+        {loading && (
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <ActivityIndicator size="small" color="#FF6E4E" />
+          </View>
+        )}
       </View>
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#FAFAFA",
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#707070",
-    marginHorizontal: 3,
-  },
-  activeDot: {
-    width: 20,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#FF6E4E",
-  },
-  paginationStyle: {
-    bottom: 120,
-  },
-  slideContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  skipButton: {
-    width: "100%",
-    alignItems: "flex-end",
-    justifyContent: "flex-end",
-    padding: 20,
-  },
-  skipText: {
-    fontSize: 18,
-    color: "#FF6E4E",
-  },
-  iconContainer: {
-    width: "100%",
-    height: 280,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 24,
-  },
-  mainIconBg: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  mainIcon: {
-    fontSize: 60,
-  },
-  secondaryIconContainer: {
-    position: "absolute",
-    bottom: 16,
-    right: "50%",
-    transform: [{ translateX: 24 }],
-  },
-  secondaryIconBg: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
-  },
-  secondaryIcon: {
-    fontSize: 24,
-  },
-  contentContainer: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
-  title: {
-    fontSize: 24,
-    textAlign: "center",
-    marginBottom: 16,
-    lineHeight: 32,
-    color: "#010035",
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollViewContent: {
-    flexGrow: 1,
-  },
-  description: {
-    fontSize: 16,
-    textAlign: "center",
-    lineHeight: 24,
-    color: "#707070",
-  },
-  buttonContainer: {
-    width: "100%",
-    paddingHorizontal: 16,
-    paddingBottom: 32,
-  },
-  button: {
-    width: "100%",
-    borderRadius: 12,
-    backgroundColor: "#FF6E4E",
-  },
-});
 
 export default Onboarding;

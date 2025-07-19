@@ -1,6 +1,6 @@
-import "../polyfills";
-
+// app/_layout.tsx
 import LoadingScreen from "@/components/Auth/LoadingScreen";
+import { ToastProvider } from "@/components/ui/toast/ToastContext";
 import { useAuthActions, useAuthComputed, useAuthData } from "@/hooks/useAuth";
 import {
   cleanupLastSeenTracking,
@@ -9,50 +9,101 @@ import {
 import { cleanOldCache } from "@/lib/services/audioCache";
 import { ChatService } from "@/lib/services/chat-list-service";
 import { useFonts } from "expo-font";
+import * as Location from "expo-location";
 import { router, Stack, useSegments } from "expo-router";
-import React, { useEffect } from "react";
-import { I18nManager } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Alert, I18nManager, StyleSheet, View } from "react-native";
+import { SystemBars } from "react-native-edge-to-edge";
 import "react-native-reanimated";
-import Toast from "react-native-toast-message";
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import "../polyfills";
 
-const FONTS = {
-  SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
-  SomarBold: require("../assets/fonts/Somar-Bold.ttf"),
-  IBMPlexSansArabicLight: require("../assets/fonts/IBMPlexSansArabic-Light.ttf"),
-  IBMPlexSansArabicBold: require("../assets/fonts/IBMPlexSansArabic-Bold.ttf"),
-  IBMPlexSansArabicSemiBold: require("../assets/fonts/IBMPlexSansArabic-SemiBold.ttf"),
-  IBMPlexSansArabicRegular: require("../assets/fonts/IBMPlexSansArabic-Regular.ttf"),
-  IBMPlexSansArabicMedium: require("../assets/fonts/IBMPlexSansArabic-Medium.ttf"),
-  IBMPlexSansArabicExtraLight: require("../assets/fonts/IBMPlexSansArabic-ExtraLight.ttf"),
-  IBMPlexSansArabicThin: require("../assets/fonts/IBMPlexSansArabic-Thin.ttf"),
-  HelveticaBold: require("../assets/fonts/Helvetica-Bold.ttf"),
-};
-
-const configureRTL = () => {
-  if (!I18nManager.isRTL) {
-    I18nManager.allowRTL(false);
-  }
-  I18nManager.forceRTL(false);
-};
+// Types for location permission status
+type LocationPermissionStatus = "granted" | "denied" | "error" | null;
 
 export default function RootLayout() {
-  // ✅ FIXED: Get all the loading states you need
-  const { user, isInitialized, isAppFirstLoad, isLoading, lang } =
-    useAuthData();
+  const { user, isInitialized, isAppFirstLoad, lang } = useAuthData();
   const { initializeAuth } = useAuthActions();
-  const { isGuest } = useAuthComputed();
-  const [fontsLoaded, fontError] = useFonts(FONTS);
+  const authComputed = useAuthComputed();
 
+  // Add state to track location permission status with proper typing
+  const [locationPermissionChecked, setLocationPermissionChecked] =
+    useState<boolean>(false);
+  const [locationPermissionStatus, setLocationPermissionStatus] =
+    useState<LocationPermissionStatus>(null);
+
+  const FONTS = {
+    SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
+    SomarBold: require("../assets/fonts/Somar-Bold.ttf"),
+    IBMPlexSansArabicLight: require("../assets/fonts/IBMPlexSansArabic-Light.ttf"),
+    IBMPlexSansArabicBold: require("../assets/fonts/IBMPlexSansArabic-Bold.ttf"),
+    IBMPlexSansArabicSemiBold: require("../assets/fonts/IBMPlexSansArabic-SemiBold.ttf"),
+    IBMPlexSansArabicRegular: require("../assets/fonts/IBMPlexSansArabic-Regular.ttf"),
+    IBMPlexSansArabicMedium: require("../assets/fonts/IBMPlexSansArabic-Medium.ttf"),
+    IBMPlexSansArabicExtraLight: require("../assets/fonts/IBMPlexSansArabic-ExtraLight.ttf"),
+    IBMPlexSansArabicThin: require("../assets/fonts/IBMPlexSansArabic-Thin.ttf"),
+    HelveticaBold: require("../assets/fonts/Helvetica-Bold.ttf"),
+  };
+
+  const [fontsLoaded] = useFonts(FONTS);
   const segments = useSegments();
 
-  // ✅ Initialize auth only once
   useEffect(() => {
     initializeAuth(lang);
   }, []);
 
   useEffect(() => {
-    configureRTL();
+    I18nManager.allowRTL(false);
+    I18nManager.forceRTL(false);
   }, []);
+
+  // Add useEffect to request location permissions
+  useEffect(() => {
+    const requestLocationPermissions = async (): Promise<void> => {
+      try {
+        // Check current permissions first
+        const { status: existingStatus } =
+          await Location.getForegroundPermissionsAsync();
+
+        if (existingStatus === "granted") {
+          setLocationPermissionStatus("granted");
+          setLocationPermissionChecked(true);
+          return;
+        }
+
+        // Request permission if not granted
+        const { status } = await Location.requestForegroundPermissionsAsync();
+
+        if (status === "granted") {
+          setLocationPermissionStatus("granted");
+          console.log("Location permission granted");
+        } else {
+          setLocationPermissionStatus("denied");
+          console.log("Location permission denied");
+
+          // Show alert to user (optional)
+          Alert.alert(
+            "صلاحية الموقع",
+            "لم يتم منح صلاحية الوصول للموقع. يمكنك تفعيلها من الإعدادات لاحقاً.",
+            [{ text: "حسناً", style: "default" }]
+          );
+        }
+      } catch (error) {
+        console.error("Error requesting location permissions:", error);
+        setLocationPermissionStatus("error");
+      } finally {
+        setLocationPermissionChecked(true);
+      }
+    };
+
+    // Request permissions after fonts are loaded and app is initialized
+    if (fontsLoaded && isInitialized && !isAppFirstLoad) {
+      requestLocationPermissions();
+    }
+  }, [fontsLoaded, isInitialized, isAppFirstLoad]);
 
   useEffect(() => {
     if (user?.id) {
@@ -68,45 +119,58 @@ export default function RootLayout() {
     cleanOldCache(7, 50).catch(console.warn);
   }, []);
 
-  // ✅ Navigation logic - only run when everything is ready
   useEffect(() => {
-    // Don't navigate if still loading
-    if (!fontsLoaded || !isInitialized || isAppFirstLoad) {
+    // Add locationPermissionChecked to conditions
+    if (
+      !fontsLoaded ||
+      !isInitialized ||
+      isAppFirstLoad ||
+      !locationPermissionChecked
+    )
       return;
-    }
 
-    const inAuthGroup = segments[0] === "(auth)";
-    const inAppGroup = segments[0] === "(tabs)" || segments[0] === "screens";
+    const inAuth = segments[0] === "(auth)";
+    const inApp = segments[0] === "(tabs)" || segments[0] === "screens";
     const isRoot = !segments.length;
 
-    if (user === null && (inAppGroup || isRoot)) {
+    if (user === null && (inApp || isRoot))
       router.replace("/(auth)/Onboarding");
-    } else if (isGuest && isRoot) {
+    else if (authComputed.isGuest && isRoot) router.replace("/(tabs)");
+    else if (!authComputed.isGuest && user && (inAuth || isRoot))
       router.replace("/(tabs)");
-    } else if (!isGuest && user && (inAuthGroup || isRoot)) {
-      router.replace("/(tabs)");
-    }
   }, [
     user,
-    isGuest,
     segments,
     fontsLoaded,
     isInitialized,
     isAppFirstLoad,
-    isLoading,
+    locationPermissionChecked, // Add this to dependencies
+    authComputed.isGuest,
   ]);
 
-  if (fontError) {
-    console.error("Font loading error:", fontError);
-  }
-
-  // ✅ FIXED: Show loading screen for ALL loading states
-  if (!fontsLoaded || !isInitialized || isAppFirstLoad) {
+  // Add locationPermissionChecked to conditions
+  if (
+    !fontsLoaded ||
+    !isInitialized ||
+    isAppFirstLoad ||
+    !locationPermissionChecked
+  )
     return <LoadingScreen />;
-  }
 
   return (
-    <>
+    <SafeAreaProvider>
+      <ToastProvider>
+        <InnerLayout />
+      </ToastProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function InnerLayout() {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.root]}>
+      <SystemBars style="dark" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
@@ -114,13 +178,13 @@ export default function RootLayout() {
         <Stack.Screen name="+not-found" />
         <Stack.Screen
           name="modal"
-          options={{
-            presentation: "modal", // ← هذا فقط يكفي لـ React Native
-            headerShown: false,
-          }}
+          options={{ presentation: "modal", headerShown: false }}
         />
       </Stack>
-      <Toast />
-    </>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: "#fff" },
+});

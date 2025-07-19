@@ -1,5 +1,6 @@
 // app/modal.tsx - Responsive Code Verification Modal
 import CustomOtpInputs from "@/components/Auth/CustomOtpInputs";
+import { useToast } from "@/components/ui/toast/ToastContext";
 import { THEME, useResponsive } from "@/constants"; // Import your theme
 import { translationModal } from "@/constants/langs/AuthLang";
 import { useAuthActions, useAuthData } from "@/hooks/useAuth";
@@ -16,7 +17,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Toast from "react-native-toast-message";
 
 export default function CodeVerificationModal() {
   const [code, setCode] = useState("");
@@ -30,6 +30,7 @@ export default function CodeVerificationModal() {
 
   // Get responsive dimensions
   const { width, height, fontSize } = useResponsive();
+  const { showToast } = useToast();
 
   // Get data from Zustand store
   const { lang } = useAuthData();
@@ -130,26 +131,11 @@ export default function CodeVerificationModal() {
 
         setCode("");
 
-        Toast.show({
-          type: "error",
-          text1: t.verificationFailed || "Verification Failed",
-          text2: result.error || "Please check your code and try again.",
-          position: "top",
-          visibilityTime: 4000,
-        });
+        showToast(result.error || t.accountVerified, "error");
         return;
       }
 
-      // Success
-      Toast.show({
-        type: "success",
-        text1: t.accountVerified || "Account Verified",
-        text2:
-          t.welcomeMessage ||
-          "Welcome! Your account has been created successfully.",
-        position: "top",
-        visibilityTime: 4000,
-      });
+      showToast(t.welcomeMessage, "success");
 
       router.replace("/(tabs)");
     } catch (error) {
@@ -159,13 +145,7 @@ export default function CodeVerificationModal() {
       setError(errorMessage);
       setCode("");
 
-      Toast.show({
-        type: "error",
-        text1: t.verificationError || "Verification Error",
-        text2: errorMessage,
-        position: "top",
-        visibilityTime: 4000,
-      });
+      showToast(errorMessage, "error");
     } finally {
       setOtpLoading(false);
     }
@@ -184,24 +164,11 @@ export default function CodeVerificationModal() {
       setError(null);
       setAttempts(0);
 
-      Toast.show({
-        type: "success",
-        text1: t.codeSent || "Code Sent",
-        text2:
-          t.newCodeSent?.replace("{{email}}", pendingUserData.email) ||
-          `New verification code sent to ${pendingUserData.email}`,
-        position: "top",
-        visibilityTime: 4000,
-      });
+      showToast(t.codeSent, "success");
     } catch (err) {
       console.error("Resend error:", err);
-      Toast.show({
-        type: "error",
-        text1: t.resendFailed || "Failed to Resend",
-        text2: t.resendFailedMessage || "Please try again later.",
-        position: "top",
-        visibilityTime: 4000,
-      });
+
+      showToast(t.resendFailed, "error");
     } finally {
       setResendLoading(false);
     }

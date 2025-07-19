@@ -3,7 +3,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
-  useWindowDimensions,
 } from "react-native";
 import Animated, {
   FadeIn,
@@ -18,12 +17,13 @@ import Animated, {
 import { useBottomTabOverflow } from "@/components/ui/TabBarBackground";
 import { THEME } from "@/constants";
 import { useColorScheme } from "@/hooks/useColorScheme";
+import { useResponsive } from "@/hooks/useResponsive";
 import React, { useCallback, useMemo, useRef } from "react";
 import Sidebar from "./Sidebar";
 
+// ✅ ديناميكي بشكل متوازن
 const getHeaderHeight = (screenHeight: number) =>
-  Math.min(180, screenHeight * 0.3);
-
+  Math.min(Math.max(screenHeight * 0.22, 100), 160);
 export default function ParallaxScrollView({
   children,
   headerImage,
@@ -41,8 +41,18 @@ export default function ParallaxScrollView({
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
-  const { height: screenHeight } = useWindowDimensions();
-  const HEADER_HEIGHT = getHeaderHeight(screenHeight);
+  const {
+    height: screenHeight,
+    isSmallScreen,
+    isLargeScreen,
+  } = useResponsive();
+
+  const HEADER_HEIGHT = useMemo(() => {
+    if (isSmallScreen) return 100;
+    if (isLargeScreen) return 174;
+    return Math.min(Math.max(screenHeight * 0.22, 100), 160); // متوازن
+  }, [screenHeight, isSmallScreen, isLargeScreen]);
+
   const colorScheme = useColorScheme() ?? "light";
   const scrollRef = useAnimatedRef<Animated.FlatList<any>>();
   const scrollY = useSharedValue(0);
@@ -149,7 +159,7 @@ export default function ParallaxScrollView({
             styles.header,
             {
               backgroundColor: headerBackgroundColor ?? "#fff",
-              height: HEADER_HEIGHT,
+              height: HEADER_HEIGHT - bottom,
             },
             headerAnimatedStyle,
           ]}

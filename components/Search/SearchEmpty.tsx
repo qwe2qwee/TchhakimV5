@@ -19,7 +19,7 @@ export const SearchEmpty = ({
       StyleSheet.create({
         emptyContainer: {
           flex: 1,
-          backgroundColor: THEME.COLORS.background,
+          backgroundColor: THEME.COLORS.white,
           justifyContent: "center",
           alignItems: "center",
           paddingHorizontal: 24,

@@ -21,9 +21,9 @@ const getResponsiveSizes = () => {
 
   return {
     logoSize: isSmallDevice ? 28 : isMediumDevice ? 32 : 36,
-    actionButtonSize: isSmallDevice ? 36 : isMediumDevice ? 40 : 44,
+    actionButtonSize: isSmallDevice ? 20 : isMediumDevice ? 34 : 40,
     actionIconSize: isSmallDevice ? 16 : isMediumDevice ? 18 : 20,
-    horizontalPadding: isSmallDevice ? 12 : isMediumDevice ? 16 : 20,
+    horizontalPadding: isSmallDevice ? 12 : isMediumDevice ? 14 : 16,
     headerPadding: isSmallDevice ? 6 : isMediumDevice ? 8 : 10,
     buttonGap: isSmallDevice ? 6 : 8,
   };
@@ -102,7 +102,7 @@ const NavTopH: React.FC<NavTopHProps> = memo(
             {/* Action Buttons */}
             <View style={dynamicStyles.actionButtons}>
               <TouchableOpacity
-                style={dynamicStyles.actionButton}
+                style={dynamicStyles.searchButton}
                 onPress={toggleSidebar}
                 activeOpacity={0.7}
               >
@@ -152,13 +152,15 @@ const styles = StyleSheet.create({
     borderBottomColor: "#F5F5F5",
   },
   navBar: {
-    flexDirection: "row",
+    flexDirection: "row-reverse", // هنا التغيير
     alignItems: "center",
     justifyContent: "space-between",
   },
+
   logoContainer: {
-    flex: 1,
     justifyContent: "center",
+    alignItems: "flex-end", // ليتماشى مع الجانب الأيمن
+    flex: 0, // مهم حتى لا يأخذ مساحة زائدة
   },
   logo: {
     // الأبعاد ستكون في dynamicStyles
@@ -166,9 +168,12 @@ const styles = StyleSheet.create({
   actionButtons: {
     flexDirection: "row",
     alignItems: "center",
+    flex: 1, // مهم حتى تدفع اللوقو لليمين
+    justifyContent: "flex-start", // لضمان الأزرار تبدأ من اليسار
   },
+
   actionButton: {
-    backgroundColor: "#F8F9FA",
+    backgroundColor: "red",
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
@@ -189,12 +194,13 @@ const styles = StyleSheet.create({
     }),
   },
   searchButton: {
-    backgroundColor: "#FF6E4E",
-    borderColor: "#FF6E4E",
+    backgroundColor: "#F3F3F3",
+    borderColor: "#F3F3F3",
   },
   actionIcon: {
     // الأبعاد ستكون في dynamicStyles
   },
+
   categoriesSection: {
     paddingVertical: 8,
   },

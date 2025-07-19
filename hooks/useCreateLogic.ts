@@ -5,8 +5,8 @@ import { useCreateProductStore } from "@/stores/useCreatePorduct";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
-import Toast from "react-native-toast-message";
 
+import { useToast } from "@/components/ui/toast/ToastContext";
 import { categoryOptions } from "@/constants";
 import {
   translationsProdut,
@@ -55,6 +55,7 @@ export const useCreateLogic = (navigation: any) => {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [errorModalVisible, setErrorModalVisible] = useState(false);
   const [errorModalMessage, setErrorModalMessage] = useState("");
+  const { showToast } = useToast();
 
   // Track initial images to know what to delete on cancel
   const [initialImages, setInitialImages] = useState<{
@@ -185,12 +186,8 @@ export const useCreateLogic = (navigation: any) => {
     async (formData?: ProductData) => {
       const missingField = validateRequiredFields();
       if (missingField) {
-        Toast.show({
-          type: "error",
-          text1: validationTrans.validationError,
-          text2: `${validationTrans.pleaseFillIn}: ${missingField}`,
-          visibilityTime: 4000,
-        });
+        showToast(`${validationTrans.pleaseFillIn}: ${missingField}`, "error");
+
         return;
       }
 
@@ -201,28 +198,24 @@ export const useCreateLogic = (navigation: any) => {
         );
 
         if (userError || !currentUser) {
-          Toast.show({
-            type: "error",
-            text1: translations.error || "Error",
-            text2:
-              translations.pleaseLoginFirst ||
+          showToast(
+            translations.pleaseLoginFirst ||
               "Please login first to create a product",
-            visibilityTime: 4000,
-          });
+            "error"
+          );
+
           return;
         }
 
         const productPayload = buildProductPayload();
 
         if (!productPayload.main_category_id) {
-          Toast.show({
-            type: "error",
-            text1: validationTrans.validationError,
-            text2:
-              translations.pleaseSelectCategory ||
+          showToast(
+            translations.pleaseSelectCategory ||
               "Please select a main category",
-            visibilityTime: 4000,
-          });
+            "error"
+          );
+
           return;
         }
 
@@ -253,14 +246,12 @@ export const useCreateLogic = (navigation: any) => {
         }
 
         if (!product) {
-          Toast.show({
-            type: "error",
-            text1: translations.error || "Error",
-            text2:
-              translations.failedToSaveProduct ||
+          showToast(
+            translations.failedToSaveProduct ||
               "Failed to save product. Please try again.",
-            visibilityTime: 4000,
-          });
+            "error"
+          );
+
           return;
         }
 
@@ -317,12 +308,7 @@ export const useCreateLogic = (navigation: any) => {
   const handleCancel = useCallback(() => {
     if (!isDirty) {
       reset();
-      Toast.show({
-        type: "info",
-        text1: translations.cancelled || "Cancelled",
-        text2: translations.noChangesMade || "No changes were made.",
-        visibilityTime: 2000,
-      });
+      showToast(translations.noChangesMade || "No changes were made.", "info");
       return;
     }
     setShowCancelModal(true);
@@ -335,13 +321,10 @@ export const useCreateLogic = (navigation: any) => {
       await deleteUploadedImages();
       reset();
       setIsDirty(false);
-      Toast.show({
-        type: "success",
-        text1: translations.cancelled || "Cancelled",
-        text2:
-          translations.changesDiscarded || "All changes have been discarded.",
-        visibilityTime: 2000,
-      });
+      showToast(
+        translations.changesDiscarded || "All changes have been discarded.",
+        "success"
+      );
     } catch (error) {
       console.error("Error during cancel:", error);
     } finally {

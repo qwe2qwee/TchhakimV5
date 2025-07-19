@@ -18,14 +18,14 @@ export const styles = StyleSheet.create({
     paddingHorizontal: THEME.SPACING.sm,
   },
   headerRow: {
-    flexDirection: "row-reverse",
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: THEME.SPACING.sm,
+    marginBottom: THEME.SPACING.sm - 2,
   },
   headerBack: {
     flex: 1,
-    alignItems: "flex-end",
+    alignItems: "flex-start",
   },
   headerTitle: {
     flex: 2,
@@ -40,7 +40,7 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   categorySelectors: {
-    gap: THEME.SPACING.xs,
+    gap: THEME.SPACING.sm,
   },
   productListContainer: {
     flex: 1,
@@ -146,12 +146,14 @@ export const styles = StyleSheet.create({
     marginRight: THEME.SPACING.md,
   },
   categoryButtonSelected: {
-    backgroundColor: "rgba(255, 255, 255, 0.9)",
+    backgroundColor: THEME.COLORS.textDark,
+    paddingHorizontal: THEME.SPACING.lg,
+    paddingVertical: THEME.SPACING.sm,
   },
   categoryButtonDefault: {
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.3)",
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: THEME.COLORS.white,
+    paddingHorizontal: THEME.SPACING.lg,
+    paddingVertical: THEME.SPACING.sm,
     // Note: backdropFilter removed as it's not supported in React Native
   },
   categoryButtonText: {
@@ -159,10 +161,10 @@ export const styles = StyleSheet.create({
     fontSize: THEME.FONT_SIZE.sm,
   },
   categoryButtonTextSelected: {
-    color: THEME.COLORS.textDark,
+    color: THEME.COLORS.white,
   },
   categoryButtonTextDefault: {
-    color: THEME.COLORS.white,
+    color: THEME.COLORS.textDark,
   },
   errorContainer: {
     flex: 1,

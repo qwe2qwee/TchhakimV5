@@ -49,7 +49,10 @@ export const translationCardHome = {
     share: "مشاركة",
     chat: "محادثة",
     call: "اتصال",
+    loginToChat: "يجب تسجيل الدخول للمحادثة",
+    loginToLike: "يجب تسجيل الدخول للقيام بهذا الإجراء",
     morePhotos: "المزيد",
+    loginToconectWithOhers: "يجب تسجيل الدخول للتواصل مع الآخرين",
     new: "جديد",
     used: "مستعمل",
     negotiable: "قابل للتفاوض",
@@ -67,8 +70,11 @@ export const translationCardHome = {
     morePhotos: "more",
     new: "New",
     used: "Used",
+    loginToChat: "Please log in to chat.",
+    loginToconectWithOhers: "You must be logged in to connect with others",
     negotiable: "Negotiable",
     chatError: "Cannot start chat",
+    loginToLike: "You must be logged in to perform this action",
     callError: "Phone number not available",
     productDetailsError: "Error loading details",
     loginRequired: "You must be logged in to perform this action",
@@ -81,10 +87,14 @@ export const translationCardHome = {
     call: "Appeler",
     morePhotos: "plus",
     new: "Neuf",
+    loginToChat: "Veuillez vous connecter pour discuter",
     used: "Occasion",
+    loginToconectWithOhers:
+      "Vous devez vous connecter pour vous connecter avec d’autres",
     negotiable: "Négociable",
     chatError: "Impossible de démarrer la discussion",
     callError: "Numéro de téléphone non disponible",
+    loginToLike: "Vous devez vous connecter pour effectuer cette action",
     productDetailsError: "Erreur de chargement des détails",
     loginRequired: "Vous devez être connecté pour effectuer cette action",
     loading: "Chargement...",
@@ -107,5 +117,20 @@ export const translationUserTop = {
     loginRequired: "Vous devez vous connecter pour aimer",
     share: "Partager",
     productDetailsError: "Échec de la mise à jour du like",
+  },
+};
+
+export const translationNoInterNet = {
+  ar: {
+    noInternet: "لا يوجد اتصال بالانترنت",
+    checkConnection: "تحقق من اتصال الإنترنت أولاً",
+  },
+  en: {
+    noInternet: "No internet connection",
+    checkConnection: "Check internet connection first",
+  },
+  fr: {
+    noInternet: "Pas de connexion internet",
+    checkConnection: "Vérifiez votre connexion internet",
   },
 };

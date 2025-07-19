@@ -133,6 +133,11 @@ export default function ProductDetailsPage() {
             : 4,
           paddingBottom: deviceMetrics.chatInputHeight + 30,
         },
+        backbtton: {
+          justifyContent: "flex-start",
+          paddingHorizontal: 0,
+          margin: 0,
+        },
       }),
     [deviceMetrics]
   );
@@ -152,20 +157,32 @@ export default function ProductDetailsPage() {
         dynamicPadding={false}
         showsVerticalScrollIndicator={!deviceMetrics.isSmallDevice}
       >
-        <BackButtonMemo tintColor="#FF6E4E" variant="primary" />
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "#FFFFFF",
+            justifyContent: "flex-end",
+          }}
+        >
+          <BackButtonMemo
+            variant="ghost"
+            containerStyle={styles.backbtton}
+            go="r"
+          />
 
-        <UserTopHomeMemo
-          timeAgo={timeAgo}
-          city={city}
-          lang={language}
-          isOwner={true}
-          item={currentProduct}
-          userId={user?.id || ""}
-          isGuest={isGuest}
-          userDisplayData={userDisplayData}
-        />
+          <UserTopHomeMemo
+            timeAgo={timeAgo}
+            city={city}
+            lang={language}
+            isOwner={true}
+            item={currentProduct}
+            userId={user?.id || ""}
+            isGuest={isGuest}
+            userDisplayData={userDisplayData}
+          />
 
-        <ProductDetailsMemo />
+          <ProductDetailsMemo />
+        </View>
         <ProductMessagingMemo />
       </ReusableSafeAreaView>
       {/* مدخل الدردشة المثبت */}

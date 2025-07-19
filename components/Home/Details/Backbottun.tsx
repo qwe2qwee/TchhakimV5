@@ -1,4 +1,4 @@
-import { icons } from "@/constants";
+import { icons, THEME } from "@/constants";
 import { router } from "expo-router";
 import React, { useCallback } from "react";
 import {
@@ -15,6 +15,7 @@ interface BackButtonProps {
   iconStyle?: ImageStyle | string;
   onBack?: () => void;
   tintColor?: string;
+  justB?: boolean;
   variant?: "default" | "primary" | "ghost" | "outline";
   size?: "small" | "medium" | "large";
   disabled?: boolean;
@@ -43,6 +44,7 @@ const BackButton: React.FC<BackButtonProps> = ({
   size = "medium",
   disabled = false,
   accessibilityLabel = "Go back",
+  justB = false,
   go = "l",
   testID = "back-button",
 }) => {
@@ -111,6 +113,42 @@ const BackButton: React.FC<BackButtonProps> = ({
     }
   }, [onBack, disabled]);
 
+  if (justB) {
+    <TouchableOpacity
+      onPress={handleBackPress}
+      disabled={disabled}
+      style={[
+        styles.touchableArea,
+        currentSize.container,
+        {
+          backgroundColor: disabled ? "#F5F5F5" : variantStyles.backgroundColor,
+          borderColor: disabled ? "#E0E0E0" : variantStyles.borderColor,
+        },
+        variant === "ghost" ? styles.ghostButton : styles.solidButton,
+        disabled && styles.disabledButton,
+      ]}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint="Navigates to the previous screen"
+      testID={testID}
+    >
+      <Image
+        source={go === "l" ? icons.leftArrow : icons.backArrow}
+        style={[
+          styles.icon,
+          currentSize.icon,
+          {
+            tintColor: disabled ? "#CCCCCC" : variantStyles.iconColor,
+          },
+          typeof iconStyle === "string" ? {} : iconStyle,
+        ]}
+        className={typeof iconStyle === "string" ? iconStyle : ""}
+        resizeMode="contain"
+      />
+    </TouchableOpacity>;
+  }
+
   return (
     <View
       style={[
@@ -162,6 +200,8 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row-reverse",
     alignItems: "center",
+    justifyContent: "flex-end",
+    paddingHorizontal: THEME.SPACING.md,
     marginBottom: 16,
     marginRight: 14,
   },

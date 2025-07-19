@@ -20,6 +20,8 @@ CREATE TABLE public.subscription_plans (
     featured_products_allowed BOOLEAN NOT NULL DEFAULT false,
     analytics_access BOOLEAN NOT NULL DEFAULT false,
     is_active BOOLEAN NOT NULL DEFAULT true,
+  price_id text null default ''::text,
+
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
@@ -199,3 +201,131 @@ CREATE UNIQUE INDEX unique_active_subscription_per_user
 -- رفع منتج (يتم التحقق تلقائيًا)
 -- INSERT INTO products (user_id, title, description, price, condition, main_category_id, location)
 -- VALUES ('user-uuid', 'منتج جديد', 'وصف المنتج', 100.00, 'new', 'category-uuid', 'الرياض');
+
+
+
+CREATE OR REPLACE FUNCTION add_subscription(
+    p_user_id UUID,
+    p_plan_type plan_type_enum
+) RETURNS VOID AS $$
+DECLARE
+    plan_duration INTEGER;
+BEGIN
+    SELECT duration_months INTO plan_duration 
+    FROM subscription_plans 
+    WHERE plan_type = p_plan_type;
+
+    INSERT INTO subscriptions (
+        user_id, plan_type, start_date, end_date
+    ) VALUES (
+        p_user_id,
+        p_plan_type,
+        CURRENT_DATE,
+        CURRENT_DATE + (plan_duration || ' months')::INTERVAL
+    );
+END;
+$$ LANGUAGE plpgsql;
+
+
+CREATE OR REPLACE FUNCTION get_user_plan_type(p_user_id UUID)
+RETURNS plan_type_enum AS $$
+DECLARE
+    plan plan_type_enum;
+BEGIN
+    SELECT COALESCE(s.plan_type, 'free') INTO plan
+    FROM users u
+    LEFT JOIN subscriptions s 
+        ON u.user_id = s.user_id AND s.is_current_active = true
+    WHERE u.user_id = p_user_id;
+
+    RETURN plan;
+END;
+$$ LANGUAGE plpgsql;
+
+
+ملخص ✅ دالة add_subscription التي تُحدد end_date تلقائيًا حسب خطة الاشتراك.
+
+✅ دالة get_user_plan_type التي تُرجع نوع الخطة الحالية للمستخدم بشكل منفصل.
+
+✅ شرح كامل لكيف يعمل النظام بعد التحديث:
+🧩 1. البنية العامة للنظام:
+عندك نوعين من البيانات:
+
+بيانات ثابتة: وهي خطط الاشتراك (subscription_plans)
+
+بيانات متغيرة: وهي اشتراكات المستخدمين (subscriptions)
+
+كل مستخدم يقدر يمتلك اشتراكات متعددة بمرور الوقت، لكن في كل لحظة يُسمح له بـ اشتراك نشط واحد فقط (محقق عبر is_current_active + فهرس فريد).
+
+🔄 2. تدفق النظام: من الاشتراك إلى رفع المنتج
+🧾 [أ] إنشاء خطة الاشتراك (مرة وحدة فقط):
+sql
+نسخ
+تحرير
+-- Done manually or via migration
+INSERT INTO subscription_plans (...) VALUES (...);
+👤 [ب] اشتراك المستخدم في خطة:
+sql
+نسخ
+تحرير
+-- الطريقة الجديدة الأفضل:
+SELECT add_subscription('user-uuid', 'basic');
+الدالة:
+
+تحسب duration_months من خطة الاشتراك.
+
+تحدد start_date كـ CURRENT_DATE
+
+تحسب end_date بناءً على عدد الأشهر.
+
+تفعّل التريجر update_is_current_active لتحديث العمود is_current_active تلقائيًا.
+
+⚠️ لا يمكن وجود أكثر من اشتراك نشط لنفس المستخدم (بفضل الفهرس unique_active_subscription_per_user)
+
+📈 [ج] رفع منتج من قبل المستخدم:
+sql
+نسخ
+تحرير
+-- يتم من الواجهة الأمامية، لكن في الخلفية:
+INSERT INTO products (...) VALUES (...);
+قبل الحفظ، التريجر trigger_check_product_limit يُستدعى:
+
+يستخرج plan_type من الاشتراك النشط (أو يعتبره free إن لم يوجد).
+
+يحصل على الحد الأقصى للمنتجات المسموح بها من subscription_plans.
+
+يعد عدد المنتجات الحالية للمستخدم.
+
+لو تجاوز الحد → يرفض العملية برسالة خطأ.
+
+📊 [د] التحقق من حالة الاشتراك وحدود الاستخدام (للواجهة الأمامية):
+sql
+نسخ
+تحرير
+SELECT * FROM get_user_product_limit('user-uuid');
+تُرجع:
+
+عدد المنتجات الحالية.
+
+الحد الأقصى.
+
+عدد المنتجات المتبقية.
+
+نوع الخطة.
+
+اسم الخطة.
+
+📌 [هـ] عرض نوع خطة المستخدم (مثلاً في واجهة الحساب):
+sql
+نسخ
+تحرير
+SELECT get_user_plan_type('user-uuid');
+✅ كيف النظام صار ذكي وآمن؟
+جانب	كيف تحقق؟
+المرونة	يمكن تعديل الخطط والأسعار بدون تعديل في الكود
+التحقق الصارم	التريجرات تمنع رفع أكثر من الحد المسموح
+سهولة التوسع	يمكنك إضافة خطط جديدة بدون تغيير في المنطق
+الحماية من الأخطاء	الفهرس يضمن وجود اشتراك نشط واحد فقط
+التكامل مع Stripe سهل	فقط اربط Stripe بـ add_subscription() بعد الدفع
+
+

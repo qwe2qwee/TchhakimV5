@@ -5,10 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": [
-      "tchhakimv5",
-      "com.supabase"
-    ],
+    "scheme": ["tchhakimv5", "com.supabase"],
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -21,10 +18,7 @@
       "bundleIdentifier": "com.tchakim.app",
       "buildNumber": "1",
       "infoPlist": {
-        "UIBackgroundModes": [
-          "audio",
-          "background-fetch"
-        ],
+        "UIBackgroundModes": ["audio", "background-fetch"],
         "NSCameraUsageDescription": "يحتاج التطبيق للوصول للكاميرا لالتقاط الصور",
         "NSPhotoLibraryUsageDescription": "يحتاج التطبيق للوصول لمكتبة الصور",
         "NSMicrophoneUsageDescription": "يحتاج التطبيق للوصول للميكروفون للتسجيل الصوتي"
@@ -83,23 +77,35 @@
         }
       ],
       [
+        "react-native-edge-to-edge",
+        {
+          "android": {
+            "parentTheme": "Default",
+            "enforceNavigationBarContrast": false
+          }
+        }
+      ],
+      [
         "expo-av",
         {
           "microphonePermission": "Allow Tchakim to access your microphone for video recording"
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location."
+        }
+      ],
       "expo-background-fetch",
       "expo-task-manager",
-      "expo-web-browser"
+      "expo-web-browser",
+      "react-native-edge-to-edge"
     ],
     "experiments": {
       "typedRoutes": true
     },
-    "platforms": [
-      "ios",
-      "android",
-      "web"
-    ],
+    "platforms": ["ios", "android", "web"],
     "extra": {
       "router": {},
       "eas": {

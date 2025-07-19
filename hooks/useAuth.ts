@@ -32,7 +32,6 @@ export const useAuthActions = () => {
       updateProfile: state.updateProfile,
       refreshUserProfile: state.refreshUserProfile,
       setAuthError: state.setAuthError,
-
       setLang: state.setLang,
       initializeAuth: state.initializeAuth,
       refreshAuth: state.refreshAuth,

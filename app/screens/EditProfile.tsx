@@ -27,6 +27,7 @@ import SafeAreaScrollView from "@/components/ui/SafeAreaScrollView";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileForm } from "@/hooks/useProfileForm";
 
+import { useToast } from "@/components/ui/toast/ToastContext";
 import { translationsEdit } from "@/constants/langs/EditPage";
 import { uploadImageSafely } from "@/hooks/useupload";
 import { ProfileImage } from "@/types";
@@ -37,7 +38,6 @@ import {
   scale,
   verticalScale,
 } from "@/utils/responsive";
-import Toast from "react-native-toast-message";
 
 const EditProfile: React.FC = () => {
   const {
@@ -61,6 +61,8 @@ const EditProfile: React.FC = () => {
     setProfileImage,
   } = useProfileForm(user, t);
 
+  const { showToast: toust } = useToast();
+
   const [loadingStates, setLoadingStates] = useState({
     saving: false,
     uploadingImage: false,
@@ -81,15 +83,8 @@ const EditProfile: React.FC = () => {
 
   // Toast helper with enhanced messages
   const showToast = useCallback(
-    (type: "success" | "error" | "info", title: string, message?: string) => {
-      Toast.show({
-        type,
-        text1: title,
-        text2: message,
-        visibilityTime: type === "success" ? 3000 : 5000,
-        autoHide: true,
-        topOffset: verticalScale(60),
-      });
+    (type: "success" | "error" | "info", title: string, message: string) => {
+      toust(message, type);
     },
     []
   );

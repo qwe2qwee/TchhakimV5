@@ -72,7 +72,7 @@ const ProductCategories: React.FC = () => {
       <TouchableOpacity
         style={styles.categoryButton}
         onPress={() => handleCategoryPress(item)}
-        activeOpacity={0.8}
+        activeOpacity={0.6}
         accessible={true}
         accessibilityLabel={`اختر ${item.title[lang]}`}
         accessibilityRole="button"
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   iconContainer: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#F3F3F3",
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,

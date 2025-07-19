@@ -1,16 +1,21 @@
-// Categories.tsx - حل جذري لمشكلة التعليق
+// Categories.tsx - مع دعم حالة الشبكة والتوست
+import CardHome from "@/components/Home/CardHome/CardHomeRoot";
 import CardHomeSkeleton from "@/components/Home/CardHomeSkeleton";
 import CategorySelector from "@/components/Home/CategorySelector";
 import BackButton from "@/components/Home/Details/Backbottun";
-import CardHome from "@/components/Home/Details/CardHome";
 import EmptyState from "@/components/Home/EmptyState";
 import ListFooter from "@/components/Home/ListFooter";
 import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
 import ProductSummary from "@/components/Home/ProductSummary";
-import { categoryOptions, THEME, useResponsive } from "@/constants";
-import { translationFilterPage } from "@/constants/lang";
+import { useToast } from "@/components/ui/toast/ToastContext";
+import { categoryOptions, THEME } from "@/constants";
+import {
+  translationFilterPage,
+  translationNoInterNet,
+} from "@/constants/langs/CategoriesLang";
 import { styles } from "@/constants/styles/categoriesStyles";
 import { useAuth, useAuthLang } from "@/hooks/useAuth";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { fetchFilteredProducts } from "@/lib/supabaseAPIS/Products";
 import { CategoryLevel } from "@/types/category";
 import { ProductDisplay } from "@/types/product";
@@ -19,15 +24,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
   FlatList,
   RefreshControl,
-  StatusBar,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Constants
 const ITEMS_PER_PAGE = 20;
@@ -63,7 +66,16 @@ const Categories = () => {
   const language = useAuthLang();
   const { user } = useAuth();
   const t = useMemo(() => translationFilterPage[language || "ar"], [language]);
-  const responsive = useResponsive();
+  const networkT = useMemo(
+    () => translationNoInterNet[language || "ar"],
+    [language]
+  );
+
+  // 🌐 دعم حالة الشبكة
+  const isOnline = useNetworkStatus();
+  const { showToast } = useToast();
+  const [offlineAttempts, setOfflineAttempts] = useState(0);
+  const wasOnlineRef = useRef(true);
 
   const { title, category } = useLocalSearchParams<{
     title?: string;
@@ -94,11 +106,29 @@ const Categories = () => {
     onEndReachedCalledDuringMomentum,
     setOnEndReachedCalledDuringMomentum,
   ] = useState(false);
+  const insets = useSafeAreaInsets();
 
   // 🔧 الحل الجذري: فصل منطق التحميل تماماً عن useEffect
   const loadingRef = useRef(false);
   const categoriesRef = useRef<string>("");
   const currentUserId = useMemo(() => user?.id, [user?.id]);
+
+  // 🌐 مراقبة حالة الشبكة
+  useEffect(() => {
+    if (!isOnline && wasOnlineRef.current) {
+      showToast(networkT.noInternet, "error");
+      wasOnlineRef.current = false;
+    } else if (isOnline && !wasOnlineRef.current) {
+      // انتقل من غير متصل إلى متصل
+      showToast(networkT.connectionRestored, "success");
+      wasOnlineRef.current = true;
+
+      // إعادة تحميل البيانات عند استعادة الاتصال
+      if (products.length === 0 && !loading) {
+        handleRefresh();
+      }
+    }
+  }, [isOnline, networkT, showToast, products.length, loading]);
 
   // Load saved categories on mount
   useEffect(() => {
@@ -116,7 +146,7 @@ const Categories = () => {
     loadSavedCategories();
   }, [category]);
 
-  // 🔧 دالة التحميل مستقلة تماماً بدون dependencies معقدة
+  // 🔧 دالة التحميل مع دعم حالة الشبكة
   const loadProductsData = async (
     main: string | null,
     sub: string | null,
@@ -126,6 +156,18 @@ const Categories = () => {
     currentProducts: ProductDisplay[] = [],
     offset: number = 0
   ) => {
+    // 🌐 التحقق من حالة الشبكة قبل المحاولة
+    if (!isOnline) {
+      showToast(networkT.cannotLoadData, "error");
+      setOfflineAttempts((prev) => prev + 1);
+
+      return {
+        products: [],
+        success: false,
+        error: networkT.cannotLoadData,
+      };
+    }
+
     try {
       const actualOffset = isRefresh ? 0 : isLoadMore ? offset : 0;
 
@@ -137,6 +179,12 @@ const Categories = () => {
         actualOffset
       );
 
+      // 🌐 نجح التحميل - إعادة تعيين عداد المحاولات
+      if (offlineAttempts > 0) {
+        setOfflineAttempts(0);
+        showToast(networkT.dataLoadedSuccessfully, "success");
+      }
+
       return {
         products: fetchedProducts,
         success: true,
@@ -144,19 +192,34 @@ const Categories = () => {
       };
     } catch (err) {
       console.error("Error in loadProductsData:", err);
+
+      // 🌐 رسالة خطأ مع اقتراح للتحقق من الاتصال
+      const errorMessage = !isOnline
+        ? networkT.checkConnection
+        : t.fetchError || "Failed to load products";
+
+      showToast(errorMessage, "error");
+
       return {
         products: [],
         success: false,
-        error: t.fetchError || "Failed to load products",
+        error: errorMessage,
       };
     }
   };
 
-  // 🔧 دالة التحميل الرئيسية
+  // 🔧 دالة التحميل الرئيسية مع دعم حالة الشبكة
   const loadProducts = useCallback(
     async (isRefresh: boolean = false, isLoadMore: boolean = false) => {
       // منع التحميل المتكرر
       if (loadingRef.current) return;
+
+      // 🌐 منع التحميل إذا كان غير متصل (إلا في حالة الـ refresh)
+      if (!isOnline && !isRefresh) {
+        showToast(networkT.cannotLoadData, "error");
+        return;
+      }
+
       loadingRef.current = true;
 
       try {
@@ -201,8 +264,8 @@ const Categories = () => {
           setError(null);
         } else {
           setError(result.error);
-          if (!isLoadMore) {
-            Alert.alert(t.errorTitle, result.error || t.fetchError);
+          if (!isLoadMore && isOnline) {
+            showToast(result.error || t.fetchError, "error");
           }
         }
       } finally {
@@ -212,7 +275,17 @@ const Categories = () => {
         loadingRef.current = false;
       }
     },
-    [mainCategory, subCategory, subSubCategory, products, currentOffset, t]
+    [
+      mainCategory,
+      subCategory,
+      subSubCategory,
+      products,
+      currentOffset,
+      t,
+      isOnline,
+      networkT,
+      showToast,
+    ]
   );
 
   // 🔧 useEffect منفصل للتحقق من تغيير التصنيفات فقط
@@ -242,17 +315,22 @@ const Categories = () => {
         loadProducts(false, false);
       }
     }
-  }, [mainCategory, subCategory, subSubCategory]); // dependencies محدودة
+  }, [mainCategory, subCategory, subSubCategory, loadProducts]);
 
-  // Handle refresh
+  // 🌐 Handle refresh مع دعم حالة الشبكة
   const handleRefresh = useCallback(() => {
     if (loadingRef.current) return;
+
+    if (!isOnline) {
+      showToast(networkT.cannotRefreshData, "error");
+      return;
+    }
 
     setCurrentOffset(0);
     setHasMoreData(true);
     setError(null);
     loadProducts(true, false);
-  }, [loadProducts]);
+  }, [loadProducts, isOnline, networkT, showToast]);
 
   // Handle load more
   const handleLoadMore = useCallback(() => {
@@ -262,7 +340,8 @@ const Categories = () => {
       !loading &&
       !loadingRef.current &&
       hasMoreData &&
-      products.length > 0
+      products.length > 0 &&
+      isOnline // 🌐 التحقق من الاتصال
     ) {
       setOnEndReachedCalledDuringMomentum(true);
       loadProducts(false, true);
@@ -274,11 +353,17 @@ const Categories = () => {
     hasMoreData,
     products.length,
     loadProducts,
+    isOnline,
   ]);
 
   // Handle category selection
   const handleCategoryChange = useCallback(
     (level: CategoryLevel, value: string | null) => {
+      if (!isOnline) {
+        showToast(networkT.cannotChangeCategory, "error");
+        return;
+      }
+
       if (level === 1) {
         setMainCategory(value);
         setSubCategory(null);
@@ -290,7 +375,7 @@ const Categories = () => {
         setSubSubCategory(value === "all" ? null : value);
       }
     },
-    []
+    [isOnline, networkT, showToast]
   );
 
   // Modal handlers
@@ -350,136 +435,140 @@ const Categories = () => {
       : item.id.toString();
   }, []);
 
+  // 🌐 دالة إعادة المحاولة مع التحقق من الاتصال
+  const handleRetry = useCallback(() => {
+    if (!isOnline) {
+      showToast(networkT.checkConnectionFirst, "error");
+      return;
+    }
+
+    loadProducts(false, false);
+  }, [isOnline, networkT, showToast, loadProducts]);
+
   return (
-    <View style={styles.container}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor={THEME.COLORS.primary}
-      />
-      <SafeAreaView style={styles.safeArea}>
-        {/* Header Section */}
-        <LinearGradient
-          colors={[
-            THEME.COLORS.primary,
-            THEME.COLORS.secondary,
-            THEME.COLORS.accent,
-          ]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.headerGradient}
-        >
-          <View style={styles.headerContent}>
-            <View style={styles.headerRow}>
-              <View style={styles.headerBack}>
-                <BackButton
-                  variant="default"
-                  size="medium"
-                  tintColor={THEME.COLORS.primary}
-                />
-              </View>
-              <View style={styles.headerTitle}>
-                <Text style={styles.headerTitleText}>
-                  {title || t.filterProducts}
-                </Text>
-              </View>
-              <View style={styles.headerSpacer} />
+    <View style={[styles.container]}>
+      {/* Header Section */}
+      <LinearGradient
+        colors={[THEME.COLORS.primary, THEME.COLORS.primary]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.headerGradient, { paddingTop: insets.top }]}
+      >
+        <View style={styles.headerContent}>
+          <View style={styles.headerRow}>
+            <View style={styles.headerBack}>
+              <BackButton
+                variant="ghost"
+                size="medium"
+                justB
+                tintColor={THEME.COLORS.white}
+                containerStyle={{ paddingHorizontal: THEME.SPACING.md }}
+              />
             </View>
-
-            <View style={styles.categorySelectors}>
-              {mainCategory && (
-                <CategorySelector
-                  level={2}
-                  selectedValue={subCategory}
-                  categoryData={getCategoryData(2)}
-                  onCategoryChange={handleCategoryChange}
-                  language={language}
-                  t={t}
-                />
-              )}
-              {subCategory && (
-                <CategorySelector
-                  level={3}
-                  selectedValue={subSubCategory}
-                  categoryData={getCategoryData(3)}
-                  onCategoryChange={handleCategoryChange}
-                  language={language}
-                  t={t}
-                />
-              )}
+            <View style={styles.headerTitle}>
+              <Text style={styles.headerTitleText}>
+                {title || t.filterProducts}
+              </Text>
             </View>
+            <View style={styles.headerSpacer} />
           </View>
-        </LinearGradient>
 
-        {/* Product List */}
-        <View style={styles.productListContainer}>
-          {error ? (
-            <View style={styles.errorContainer}>
-              <Text style={styles.errorText}>{error}</Text>
-              <TouchableOpacity onPress={() => loadProducts(false, false)}>
-                <Text style={styles.retryText}>{t.retry || "Retry"}</Text>
-              </TouchableOpacity>
-            </View>
-          ) : loading ? (
-            <View>
-              {[...Array(3)].map((_, index) => (
-                <CardHomeSkeleton key={index} />
-              ))}
-            </View>
-          ) : products.length > 0 ? (
-            <>
-              <ProductSummary
-                totalProducts={products.length}
-                hasMoreData={hasMoreData}
+          <View style={styles.categorySelectors}>
+            {mainCategory && (
+              <CategorySelector
+                level={2}
+                selectedValue={subCategory}
+                categoryData={getCategoryData(2)}
+                onCategoryChange={handleCategoryChange}
                 language={language}
                 t={t}
               />
-              <FlatList
-                data={products}
-                renderItem={renderProductCard}
-                keyExtractor={keyExtractor}
-                contentContainerStyle={styles.flatListContent}
-                onEndReached={handleLoadMore}
-                onEndReachedThreshold={0.1}
-                onMomentumScrollBegin={() => {
-                  setOnEndReachedCalledDuringMomentum(false);
-                }}
-                ListFooterComponent={
-                  <ListFooter
-                    hasMoreData={hasMoreData}
-                    loadingMore={loadingMore}
-                    handleLoadMore={handleLoadMore}
-                    language={language}
-                    t={t}
-                  />
-                }
-                removeClippedSubviews
-                initialNumToRender={10}
-                maxToRenderPerBatch={5}
-                windowSize={11}
-                showsVerticalScrollIndicator={false}
-                refreshControl={
-                  <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={handleRefresh}
-                    colors={[THEME.COLORS.primary]}
-                    tintColor={THEME.COLORS.primary}
-                    progressBackgroundColor={THEME.COLORS.background}
-                  />
-                }
+            )}
+            {subCategory && (
+              <CategorySelector
+                level={3}
+                selectedValue={subSubCategory}
+                categoryData={getCategoryData(3)}
+                onCategoryChange={handleCategoryChange}
+                language={language}
+                t={t}
               />
-            </>
-          ) : (
-            <EmptyState language={language} t={t} />
-          )}
+            )}
+          </View>
         </View>
+      </LinearGradient>
 
-        <PhoneNumberModal
-          phoneNumber={phone}
-          isVisible={isModalVisible}
-          onClose={closePhoneModal}
-          lang={language}
-        />
-      </SafeAreaView>
+      {/* Product List */}
+      <View style={styles.productListContainer}>
+        {error ? (
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>{error}</Text>
+            <TouchableOpacity onPress={handleRetry}>
+              <Text style={styles.retryText}>
+                {isOnline ? t.retry || "Retry" : networkT.checkConnection}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : loading ? (
+          <View>
+            {[...Array(3)].map((_, index) => (
+              <CardHomeSkeleton key={index} />
+            ))}
+          </View>
+        ) : products.length > 0 ? (
+          <>
+            <ProductSummary
+              totalProducts={products.length}
+              hasMoreData={hasMoreData}
+              language={language}
+              t={t}
+            />
+            <FlatList
+              data={products}
+              renderItem={renderProductCard}
+              keyExtractor={keyExtractor}
+              contentContainerStyle={styles.flatListContent}
+              onEndReached={handleLoadMore}
+              onEndReachedThreshold={0.1}
+              onMomentumScrollBegin={() => {
+                setOnEndReachedCalledDuringMomentum(false);
+              }}
+              ListFooterComponent={
+                <ListFooter
+                  hasMoreData={hasMoreData}
+                  loadingMore={loadingMore}
+                  handleLoadMore={handleLoadMore}
+                  language={language}
+                  t={t}
+                />
+              }
+              removeClippedSubviews
+              initialNumToRender={10}
+              maxToRenderPerBatch={5}
+              windowSize={11}
+              showsVerticalScrollIndicator={false}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={handleRefresh}
+                  colors={[THEME.COLORS.primary]}
+                  tintColor={THEME.COLORS.primary}
+                  progressBackgroundColor={THEME.COLORS.background}
+                />
+              }
+            />
+          </>
+        ) : (
+          <EmptyState language={language} t={t} />
+        )}
+      </View>
+
+      <PhoneNumberModal
+        phoneNumber={phone}
+        isVisible={isModalVisible}
+        onClose={closePhoneModal}
+        lang={language}
+      />
     </View>
   );
 };

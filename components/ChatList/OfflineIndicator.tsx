@@ -1,17 +1,35 @@
 // components/OfflineIndicator.tsx
+import { translationNoInterNet } from "@/constants/langs/HomeLang";
 import { language } from "@/types/category";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Text } from "react-native";
 import Animated, { ZoomIn, ZoomOut } from "react-native-reanimated";
 
 interface OfflineIndicatorProps {
   isVisible: boolean;
   lang: language;
+  autoHideDelay?: number; // المدة قبل الاختفاء بالميلي ثانية
 }
 
 const OfflineIndicator = React.memo(
-  ({ isVisible, lang }: OfflineIndicatorProps) => {
-    if (!isVisible) return null;
+  ({ isVisible, lang, autoHideDelay = 4000 }: OfflineIndicatorProps) => {
+    const [internalVisible, setInternalVisible] = useState(false);
+
+    useEffect(() => {
+      if (isVisible) {
+        setInternalVisible(true);
+        // إخفاء المؤشر بعد المدة المحددة
+        const timeout = setTimeout(() => {
+          setInternalVisible(false);
+        }, autoHideDelay);
+
+        return () => clearTimeout(timeout);
+      } else {
+        setInternalVisible(false);
+      }
+    }, [isVisible, autoHideDelay]);
+
+    if (!internalVisible) return null;
 
     return (
       <Animated.View
@@ -20,7 +38,7 @@ const OfflineIndicator = React.memo(
         exiting={ZoomOut.duration(300)}
       >
         <Text className="text-white text-center text-sm">
-          {lang === "ar" ? "لا يوجد اتصال بالإنترنت" : "No internet connection"}
+          {translationNoInterNet[lang].noInternet}
         </Text>
       </Animated.View>
     );

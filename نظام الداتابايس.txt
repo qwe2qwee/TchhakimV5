@@ -1,0 +1,209 @@
+create table public.followers (
+  follower_id uuid not null,
+  followed_id uuid not null,
+  followed_at timestamp with time zone not null default now(),
+  constraint followers_pkey primary key (follower_id, followed_id),
+  constraint followers_followed_id_fkey foreign KEY (followed_id) references users (user_id) on delete CASCADE,
+  constraint followers_follower_id_fkey foreign KEY (follower_id) references users (user_id) on delete CASCADE,
+  constraint no_self_follow check ((follower_id <> followed_id))
+) TABLESPACE pg_default;
+
+create index IF not exists idx_followers_follower_id on public.followers using btree (follower_id) TABLESPACE pg_default;
+
+create index IF not exists idx_followers_followed_id on public.followers using btree (followed_id) TABLESPACE pg_default;
+
+create trigger trigger_update_follow_counts
+after INSERT
+or DELETE on followers for EACH row
+execute FUNCTION update_follow_counts ();  
+
+
+create table public.users (
+  user_id uuid not null default extensions.uuid_generate_v4 (),
+  full_name character varying(150) not null,
+  email character varying(150) not null,
+  phone character varying(20) not null,
+  password_hash character varying(255) not null,
+  user_type public.user_type_enum not null,
+  profile_image character varying(255) null,
+  city character varying(100) null,
+  bio text null,
+  verified boolean not null default false,
+  rating_avg numeric(3, 2) not null default 0.00,
+  followers_count integer not null default 0,
+  views_count integer not null default 0,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  last_seen timestamp with time zone null default now(),
+  is_online boolean null default false,
+  gender public.gender_enum null,
+  birth_day date null,
+  following_count integer null default 0,
+  constraint users_pkey primary key (user_id),
+  constraint users_email_key unique (email),
+  constraint users_phone_key unique (phone)
+) TABLESPACE pg_default;
+
+create trigger trigger_users_updated_at BEFORE
+update on users for EACH row
+execute FUNCTION update_users_updated_at ();  
+
+
+
+DECLARE
+  followers_count INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO followers_count
+  FROM public.followers
+  WHERE followed_id = user_id;
+
+  RETURN followers_count;
+END;
+
+
+
+DECLARE
+  following_count INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO following_count
+  FROM public.followers
+  WHERE follower_id = user_id;
+
+  RETURN following_count;
+END;
+
+
+
+
+begin
+  if follower = followed then
+    raise exception 'User cannot follow themselves.';
+  end if;
+
+  insert into public.followers (follower_id, followed_id)
+  values (follower, followed)
+  on conflict do nothing;
+
+  update users
+  set followers_count = get_followers_count(followed)
+  where user_id = followed;
+
+  update users
+  set following_count = get_following_count(follower)
+  where user_id = follower;
+end;
+
+
+
+begin
+  return query
+  select u.user_id, u.full_name, u.profile_image, u.city, f.followed_at
+  from public.followers f
+  join public.users u on u.user_id = f.follower_id
+  where f.followed_id = user_id;
+end;
+
+
+
+declare
+  count_result integer;
+begin
+  select count(*) into count_result
+  from public.followers
+  where followed_id = user_id;
+
+  return count_result;
+end;
+
+
+
+begin
+  return query
+  select u.user_id, u.full_name, u.profile_image, u.city, f.followed_at
+  from public.followers f
+  join public.users u on u.user_id = f.followed_id
+  where f.follower_id = user_id;
+end;
+
+
+
+declare
+  count_result integer;
+begin
+  select count(*) into count_result
+  from public.followers
+  where follower_id = user_id;
+
+  return count_result;
+end;
+
+
+
+
+begin
+  return query
+  select
+    p.product_id,
+    p.title,
+    p.price,
+    p.status,
+    p.created_at,
+    (
+      select image_url
+      from public.product_images pi
+      where pi.product_id = p.product_id
+      order by pi.image_id asc
+      limit 1
+    ) as main_image_url
+  from public.products p
+  where p.user_id = target_user_id
+  order by p.created_at desc;
+end;
+
+
+
+declare
+  exists boolean;
+begin
+  select exists (
+    select 1 from public.followers
+    where follower_id = follower and followed_id = followed
+  ) into exists;
+
+  return exists;
+end;
+
+
+
+begin
+  delete from public.followers
+  where follower_id = follower and followed_id = followed;
+
+  update users
+  set followers_count = get_followers_count(followed)
+  where user_id = followed;
+
+  update users
+  set following_count = get_following_count(follower)
+  where user_id = follower;
+end;
+
+
+
+BEGIN
+  -- تحديث عدد المتابعين للشخص اللي تم متابعته أو إلغاء متابعته
+  UPDATE users
+  SET followers_count = (
+    SELECT COUNT(*) FROM followers WHERE followed_id = NEW.followed_id
+  )
+  WHERE user_id = NEW.followed_id;
+
+  -- تحديث عدد المتابَعين للشخص اللي تابع أو ألغى المتابعة
+  UPDATE users
+  SET following_count = (
+    SELECT COUNT(*) FROM followers WHERE follower_id = NEW.follower_id
+  )
+  WHERE user_id = NEW.follower_id;
+
+  RETURN NULL;
+END;

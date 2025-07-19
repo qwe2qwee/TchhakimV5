@@ -69,6 +69,10 @@ export const stylesFollow = StyleSheet.create({
     borderBottomColor: COLORS.border,
     minHeight: PERFORMANCE_CONSTANTS.ITEM_HEIGHT,
   },
+  disabledButton: {
+    opacity: 0.6,
+  },
+
   userInfo: {
     flexDirection: "row",
     alignItems: "center",

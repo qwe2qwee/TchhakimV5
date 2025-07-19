@@ -13,7 +13,7 @@ const SearchPlaceholder = ({ t }: SearchPlaceholderProps) => {
       StyleSheet.create({
         container: {
           flex: 1,
-          backgroundColor: THEME.COLORS.background,
+          backgroundColor: THEME.COLORS.white,
           justifyContent: "center",
           alignItems: "center",
           paddingHorizontal: 24,

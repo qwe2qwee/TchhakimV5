@@ -63,7 +63,7 @@ const LoadingFooter = memo(
     if (loading) {
       return (
         <View style={{ padding: 16 }}>
-          <ActivityIndicator size="small" color="#3b82f6" />
+          <ActivityIndicator size="small" color="#666" />
         </View>
       );
     }
@@ -353,8 +353,8 @@ const Chats: React.FC = () => {
           windowSize={10}
           removeClippedSubviews={Platform.OS === "android" ? false : true}
           // خصائص التحديث
-          refreshing={refreshing}
-          onRefresh={handleRefresh}
+          refreshing={false} // يخفي المؤشر
+          onRefresh={handleRefresh} // يحتفظ بالوظيفة
           // خصائص التمرير اللانهائي
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.2}

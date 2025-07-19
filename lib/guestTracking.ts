@@ -1,5 +1,6 @@
 import * as Application from "expo-application";
 import * as Device from "expo-device";
+import * as Location from "expo-location";
 import { Platform } from "react-native";
 import { supabase } from "./supabase";
 
@@ -7,6 +8,10 @@ export interface GuestUser {
   guest_id: string;
   device_id: string;
   ip_address?: string;
+  latitude?: number;
+  longitude?: number;
+  location_accuracy?: number;
+  location_timestamp?: string;
 }
 
 const getDeviceId = async (): Promise<string> => {
@@ -34,14 +39,45 @@ const getIpAddress = async (): Promise<string | null> => {
   }
 };
 
+const getLocationIfPermitted = async (): Promise<{
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+} | null> => {
+  try {
+    const { status } = await Location.getForegroundPermissionsAsync();
+
+    if (status !== "granted") {
+      console.log(
+        "Location permission not granted, skipping location recording"
+      );
+      return null;
+    }
+
+    const location = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
+
+    return {
+      latitude: location.coords.latitude ?? undefined,
+      longitude: location.coords.longitude ?? undefined,
+      accuracy: location.coords.accuracy ?? undefined,
+    };
+  } catch (error) {
+    console.error("Error getting location:", error);
+    return null;
+  }
+};
+
 export const checkExistingGuest = async (): Promise<GuestUser | null> => {
   try {
     const device_id = await getDeviceId();
 
-    // Check if this device is already registered
     const { data: existingGuest } = await supabase
       .from("guests")
-      .select("guest_id, device_id")
+      .select(
+        "guest_id, device_id, latitude, longitude, location_accuracy, location_timestamp"
+      )
       .eq("device_id", device_id)
       .single();
 
@@ -57,22 +93,31 @@ export const registerGuest = async (): Promise<GuestUser | null> => {
     const device_id = await getDeviceId();
     const user_agent = getUserAgent();
 
-    // Check if this device is already registered
     const existingGuest = await checkExistingGuest();
     if (existingGuest) {
       return existingGuest;
     }
 
-    // Register new guest
+    const locationData = await getLocationIfPermitted();
+
+    const guestData: any = {
+      device_id,
+      user_agent,
+    };
+
+    if (locationData) {
+      guestData.latitude = locationData.latitude ?? undefined;
+      guestData.longitude = locationData.longitude ?? undefined;
+      guestData.location_accuracy = locationData.accuracy ?? undefined;
+      guestData.location_timestamp = new Date().toISOString();
+    }
+
     const { data: newGuest, error } = await supabase
       .from("guests")
-      .insert([
-        {
-          device_id,
-          user_agent,
-        },
-      ])
-      .select("guest_id, device_id")
+      .insert([guestData])
+      .select(
+        "guest_id, device_id, latitude, longitude, location_accuracy, location_timestamp"
+      )
       .single();
 
     if (error) {
@@ -84,6 +129,39 @@ export const registerGuest = async (): Promise<GuestUser | null> => {
   } catch (error) {
     console.error("Error in registerGuest:", error);
     return null;
+  }
+};
+
+export const updateGuestLocation = async (
+  guest_id: string
+): Promise<boolean> => {
+  try {
+    const locationData = await getLocationIfPermitted();
+
+    if (!locationData) {
+      console.log("No location data available, skipping update");
+      return false;
+    }
+
+    const { error } = await supabase
+      .from("guests")
+      .update({
+        latitude: locationData.latitude ?? undefined,
+        longitude: locationData.longitude ?? undefined,
+        location_accuracy: locationData.accuracy ?? undefined,
+        location_timestamp: new Date().toISOString(),
+      })
+      .eq("guest_id", guest_id);
+
+    if (error) {
+      console.error("Error updating guest location:", error);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error("Error in updateGuestLocation:", error);
+    return false;
   }
 };
 
@@ -102,6 +180,15 @@ export const recordGuestFollowAttempt = async (
     return !error;
   } catch (error) {
     console.error("Error recording follow attempt:", error);
+    return false;
+  }
+};
+
+export const isLocationAvailable = async (): Promise<boolean> => {
+  try {
+    const { status } = await Location.getForegroundPermissionsAsync();
+    return status === "granted";
+  } catch (error) {
     return false;
   }
 };

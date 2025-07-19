@@ -1,3 +1,4 @@
+import { useToast } from "@/components/ui/toast/ToastContext";
 import { THEME } from "@/constants";
 import { translationVerifyResetOtp } from "@/constants/langs/AuthLang";
 import { useAuthLang } from "@/hooks/useAuth";
@@ -16,7 +17,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Toast from "react-native-toast-message";
 
 const { width, height } = Dimensions.get("window");
 
@@ -24,6 +24,7 @@ export default function VerifyResetOtpScreen() {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [resendTimer, setResendTimer] = useState(0);
+  const { showToast } = useToast();
 
   const [loading, setLoading] = useState(false);
   const [focusedInput, setFocusedInput] = useState<null | "email" | "otp">(
@@ -32,6 +33,34 @@ export default function VerifyResetOtpScreen() {
 
   const lang = useAuthLang();
   const t = translationVerifyResetOtp[lang];
+
+  // Add this error messages object at the top of your component
+  const errorMessages = {
+    ar: {
+      errorEmail: "يرجى إدخال البريد الإلكتروني",
+      errorOtp: "يرجى إدخال رمز التحقق",
+      success: "تم التحقق بنجاح",
+      otpResent: "تم إرسال رمز التحقق مرة أخرى",
+      verificationError: "حدث خطأ أثناء التحقق",
+      resendError: "حدث خطأ أثناء إعادة إرسال الرمز",
+    },
+    en: {
+      errorEmail: "Please enter your email",
+      errorOtp: "Please enter the verification code",
+      success: "Verification successful",
+      otpResent: "Verification code sent again",
+      verificationError: "Error occurred during verification",
+      resendError: "Error occurred while resending code",
+    },
+    fr: {
+      errorEmail: "Veuillez saisir votre email",
+      errorOtp: "Veuillez saisir le code de vérification",
+      success: "Vérification réussie",
+      otpResent: "Code de vérification renvoyé",
+      verificationError: "Erreur lors de la vérification",
+      resendError: "Erreur lors du renvoi du code",
+    },
+  };
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
@@ -43,14 +72,17 @@ export default function VerifyResetOtpScreen() {
     return () => clearInterval(interval);
   }, [resendTimer]);
 
+  // Updated handleVerifyOtp function
   const handleVerifyOtp = async () => {
+    const errors = errorMessages[lang] || errorMessages.en;
+
     if (!email.trim()) {
-      Toast.show({ type: "error", text1: t.errorEmail });
+      showToast(t.errorEmail || errors.errorEmail, "error");
       return;
     }
 
     if (!otp.trim()) {
-      Toast.show({ type: "error", text1: t.errorOtp });
+      showToast(t.errorOtp || errors.errorOtp, "error");
       return;
     }
 
@@ -59,10 +91,10 @@ export default function VerifyResetOtpScreen() {
     setLoading(false);
 
     if (result.success) {
-      Toast.show({ type: "success", text1: t.success });
+      showToast(t.success || errors.success, "success");
       router.push("/screens/SetNewPasswordScreen");
     } else {
-      Toast.show({ type: "error", text1: result.error?.message });
+      showToast(result.error?.message || errors.verificationError, "error");
     }
   };
 
@@ -191,13 +223,13 @@ export default function VerifyResetOtpScreen() {
 
                     // TODO: قم هنا بإرسال OTP من جديد عبر Supabase إذا توفر endpoint لذلك
                     if (result.success) {
-                      Toast.show({ type: "success", text1: t.otpResent });
+                      showToast(t.otpResent, "success");
                       router.push("/screens/VerifyResetOtpScreen");
                     } else {
-                      Toast.show({
-                        type: "error",
-                        text1: result.error?.message,
-                      });
+                      showToast(
+                        result.error?.message || "errors resent",
+                        "error"
+                      );
                     }
                   }}
                 >

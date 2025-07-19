@@ -14,7 +14,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 // المكونات
 import { RecentSearches } from "@/components/Search/RecentSearches";
@@ -23,8 +22,8 @@ import { SearchInput } from "@/components/Search/SearchInput";
 import { SearchSuggestions } from "@/components/Search/SearchSuggestions";
 
 // الأدوات والخطافات
+import CardHome from "@/components/Home/CardHome/CardHomeRoot";
 import CardHomeSkeleton from "@/components/Home/CardHomeSkeleton";
-import CardHome from "@/components/Home/Details/CardHome";
 import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
 import { SearchEmpty } from "@/components/Search/SearchEmpty";
 import SearchPlaceholder from "@/components/Search/SearchPlaceholder";
@@ -35,6 +34,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useResponsiveTheme } from "@/hooks/useResponsiveTheme";
 import { searchProductsByTerm } from "@/lib/supabaseAPIS/Products";
 import { initialSearchState, SearchState } from "@/types/search";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // الثوابت
 const MIN_SEARCH_LENGTH = 2;
@@ -62,6 +62,8 @@ const Search = () => {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [phone, setPhone] = useState("");
   const [isModalVisible, setModalVisible] = useState(false);
+
+  const insets = useSafeAreaInsets();
 
   // المراجع
   const searchRequestIdRef = useRef<number>(0); // بديل للـ AbortController
@@ -368,7 +370,7 @@ const Search = () => {
   const closePhoneModal = useCallback(() => setModalVisible(false), []);
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: "#fff" }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
@@ -379,7 +381,7 @@ const Search = () => {
         >
           <SearchHeader t={t} />
 
-          <View style={dynamicStyles.searchSection}>
+          <View style={[dynamicStyles.searchSection]}>
             <SearchInput
               ref={searchInputRef}
               searchTerm={searchState.searchTerm}
@@ -453,7 +455,7 @@ const Search = () => {
           />
         </SearchScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 };
 

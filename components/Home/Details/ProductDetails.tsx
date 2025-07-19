@@ -1,26 +1,47 @@
 import React, { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 
+import { isTextRTL } from "@/constants";
 import { translationProducst } from "@/constants/langs/DetailsLang";
 import { useAuthData } from "@/hooks/useAuth";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import ImageGrid from "./ImageGrid";
 
+// 🧠 Responsive Hook
+const useResponsive = () => {
+  const { width } = useWindowDimensions();
+  if (width < 380) return "small";
+  if (width < 768) return "medium";
+  return "large";
+};
+
 const ProductDetails: React.FC = () => {
   const { lang } = useAuthData();
   const { currentProduct } = useProductDetailsStore();
+  const screenSize = useResponsive();
 
   const t = useMemo(() => translationProducst[lang || "en"], [lang]);
 
-  // Format price with proper currency display
   const formattedPrice = useMemo(() => {
     if (typeof currentProduct?.price !== "number") return "";
-
     return currentProduct.price.toLocaleString();
   }, [currentProduct?.price]);
 
-  // Handle RTL/LTR text alignment based on language
-  const isRTL = useMemo(() => lang === "ar", [lang]);
+  const titleIsRTL = useMemo(
+    () => isTextRTL(currentProduct?.title || ""),
+    [currentProduct?.title]
+  );
+
+  const descriptionIsRTL = useMemo(
+    () => isTextRTL(currentProduct?.description || ""),
+    [currentProduct?.description]
+  );
 
   if (!currentProduct) {
     return (
@@ -32,44 +53,68 @@ const ProductDetails: React.FC = () => {
     );
   }
 
+  const fontSizes = {
+    title: screenSize === "small" ? 22 : screenSize === "medium" ? 25 : 28,
+    price: screenSize === "small" ? 12 : 14,
+    description: screenSize === "small" ? 14 : 16,
+  };
+
   return (
     <ScrollView
       style={styles.container}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.contentContainer}
     >
-      {/* Header Section with Price and Title */}
+      {/* Title & Price */}
       <View
-        style={[styles.headerContainer, isRTL && styles.headerContainerRTL]}
+        style={[
+          styles.headerContainer,
+          { flexDirection: titleIsRTL ? "row-reverse" : "row" },
+        ]}
       >
+        <View style={{ flex: 1 }}>
+          <Text
+            style={[
+              styles.titleText,
+              { fontSize: fontSizes.title },
+              titleIsRTL ? styles.titleTextRTL : styles.titleTextLTR,
+            ]}
+            numberOfLines={2}
+            ellipsizeMode="tail"
+          >
+            {currentProduct.title}
+          </Text>
+        </View>
+
         <View style={styles.priceContainer}>
-          <Text style={styles.priceText}>
+          <Text
+            style={[
+              styles.priceText,
+              { fontSize: fontSizes.price, lineHeight: fontSizes.price + 4 },
+            ]}
+          >
             <Text style={styles.currencyText}>{t.currency}</Text>
             {formattedPrice}
           </Text>
         </View>
+      </View>
 
+      {/* Description */}
+      <View style={[styles.descriptionContainer]}>
         <Text
-          style={[styles.titleText, isRTL && styles.titleTextRTL]}
-          numberOfLines={2}
-          ellipsizeMode="tail"
+          style={[
+            styles.descriptionText,
+            {
+              textAlign: descriptionIsRTL ? "right" : "left",
+              fontSize: fontSizes.description,
+            },
+          ]}
         >
-          {currentProduct.title}
+          {currentProduct.description || t.noDescription}
         </Text>
       </View>
 
-      {/* Description Section */}
-      {(currentProduct.description || t.noDescription) && (
-        <View style={styles.descriptionContainer}>
-          <Text
-            style={[styles.descriptionText, isRTL && styles.descriptionTextRTL]}
-          >
-            {currentProduct.description || t.noDescription}
-          </Text>
-        </View>
-      )}
-
-      {/* Images Section */}
+      {/* Images */}
       <View style={styles.imageGridContainer}>
         <ImageGrid />
       </View>
@@ -97,35 +142,40 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   headerContainer: {
-    flexDirection: "row",
+    marginBottom: 9,
+    paddingVertical: 0,
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
-    paddingVertical: 12,
   },
-  headerContainerRTL: {
-    flexDirection: "row-reverse",
+  titleText: {
+    fontWeight: "bold",
+    color: "#FF6E4E",
+    lineHeight: 26,
+    marginBottom: 4,
+  },
+  titleTextRTL: {
+    textAlign: "right",
+    marginRight: 8,
+  },
+  titleTextLTR: {
+    textAlign: "left",
+    marginLeft: 8,
   },
   priceContainer: {
     backgroundColor: "#FF6E4E",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingHorizontal: 4,
+
+    paddingVertical: 6,
+    borderRadius: 4,
     minWidth: 80,
     alignItems: "center",
     elevation: 2,
-    shadowColor: "#000000",
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
     shadowOpacity: 0.22,
     shadowRadius: 2.22,
   },
   priceText: {
     color: "#FFFFFF",
     fontWeight: "bold",
-    fontSize: 16,
     textAlign: "center",
   },
   currencyText: {
@@ -133,40 +183,18 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     marginRight: 4,
   },
-  titleText: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#FF6E4E",
-    textAlign: "right",
-    marginLeft: 12,
-    lineHeight: 24,
-  },
-  titleTextRTL: {
-    textAlign: "left",
-    marginLeft: 0,
-    marginRight: 12,
-  },
   descriptionContainer: {
-    marginBottom: 20,
-    padding: 12,
-    backgroundColor: "#FAFAFA",
-    borderRadius: 8,
-    borderLeftWidth: 3,
-    borderLeftColor: "#FF6E4E",
+    marginBottom: 18,
+    paddingTop: 0,
+    paddingHorizontal: 8,
+    borderColor: "#FF6E4E",
   },
   descriptionText: {
-    fontSize: 16,
-    color: "#707070",
-    lineHeight: 24,
-    textAlign: "right",
-  },
-  descriptionTextRTL: {
-    textAlign: "left",
+    color: "#505050",
+    lineHeight: 28,
   },
   imageGridContainer: {
     flex: 1,
-    marginTop: 8,
   },
 });
 

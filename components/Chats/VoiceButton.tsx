@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   ViewStyle,
 } from "react-native";
-import Toast from "react-native-toast-message";
+import { useToast } from "../ui/toast/ToastContext";
 
 interface VoiceButtonProps {
   isRecording: boolean;
@@ -26,6 +26,7 @@ export const VoiceButton = ({
 }: VoiceButtonProps) => {
   const pressStartTime = useRef(0);
   const isActive = useRef(false);
+  const { showToast } = useToast();
 
   return (
     <TouchableOpacity
@@ -44,13 +45,9 @@ export const VoiceButton = ({
         await onStop();
         isActive.current = false;
 
-        if (duration < 0.5) {
-          Toast.show({
-            type: "error",
-            text1: "⏱️ التسجيل قصير جدًا",
-            position: "top",
-          });
-        }
+        // if (duration < 0.5) {
+        //   showToast("⏱️ التسجيل قصير جدًا", "error");
+        // }
       }}
       style={[styles.voiceButton, isRecording && styles.recordingButton]}
       disabled={!hasPermission}

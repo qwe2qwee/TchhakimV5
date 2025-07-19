@@ -1,4 +1,5 @@
 import { translationUserTop } from "@/constants/langs/HomeLang";
+import { useResponsive } from "@/hooks/useResponsive";
 import { ProductDisplay } from "@/types/product";
 import { router } from "expo-router";
 import React, {
@@ -11,19 +12,18 @@ import React, {
 import {
   ActivityIndicator,
   Animated,
-  Dimensions,
   Image,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import Toast from "react-native-toast-message";
 import { icons } from "../../constants";
 import {
   isProductLikedByUser,
   toggleLike,
 } from "../../lib/supabaseAPIS/Products";
+import { useToast } from "../ui/toast/ToastContext";
 
 interface UserTopHomeProps {
   lang: "ar" | "en" | "fr";
@@ -86,7 +86,6 @@ const IconButton: React.FC<{
 }) => (
   <TouchableOpacity
     activeOpacity={0.7}
-    disabled={disabled}
     onPress={onPress}
     style={[
       {
@@ -140,8 +139,8 @@ const ProfileImage: React.FC<{
           style={[
             styles.profileImage,
             {
-              width: size,
-              height: size,
+              width: size + 8,
+              height: size + 8,
               borderRadius: size / 2,
             },
           ]}
@@ -152,8 +151,8 @@ const ProfileImage: React.FC<{
           style={[
             styles.profilePlaceholder,
             {
-              width: size,
-              height: size,
+              width: size + 2,
+              height: size + 2,
               borderRadius: size / 2,
             },
           ]}
@@ -213,8 +212,8 @@ const InfoBadge: React.FC<{
   screenWidth,
 }) => {
   const fontSize = isSmallScreen ? 10 : 11;
-  const paddingHorizontal = isSmallScreen ? 6 : 8;
-  const paddingVertical = isSmallScreen ? 2 : 3;
+  const paddingHorizontal = isSmallScreen ? 2 : 2;
+  const paddingVertical = isSmallScreen ? 2 : 2;
   const smallIconSize = isSmallScreen ? 10 : 12;
 
   return (
@@ -271,12 +270,11 @@ const LikeButton: React.FC<{
       icon={liked ? icons.heartFill : icons.heart}
       size={size}
       iconSize={iconSize}
-      backgroundColor={liked ? "#ec4899" : "#f3f4f6"}
-      iconColor={liked ? "#ffffff" : "#6b7280"}
-      borderColor={liked ? undefined : "#e5e7eb"}
+      backgroundColor={liked ? "#fff" : "#fff"}
+      iconColor={liked ? "#FF6E4E" : "#6b7280"}
+      // borderColor={liked ? undefined : "#e5e7eb"}
       disabled={isDisabled}
       isLoading={isLoading}
-      style={{ opacity: isDisabled ? 0.5 : 1 }}
     />
   </Animated.View>
 );
@@ -293,7 +291,7 @@ const ShareButton: React.FC<{
     icon={icons.shareH}
     size={size}
     iconSize={iconSize}
-    backgroundColor="#fb923c"
+    backgroundColor="#DFDFDF"
     iconColor="#ffffff"
     disabled={isDisabled}
     style={{ opacity: isDisabled ? 0.5 : 1 }}
@@ -325,9 +323,10 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
   const likeAnimation = useRef(new Animated.Value(1)).current;
   const [liked, setLiked] = useState(isLiked ?? false);
   const [isLoadingLike, setIsLoadingLike] = useState(false);
-  const [screenWidth, setScreenWidth] = useState(
-    Dimensions.get("window").width
-  );
+
+  const { isSmallScreen, isMediumScreen, width: screenWidth } = useResponsive();
+
+  const { showToast } = useToast();
 
   // تحسين الترجمة - استخدام prop إذا متوفر، وإلا الافتراضي
   const translations = useMemo(() => {
@@ -341,32 +340,20 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
     };
   }, [lang, propTranslations]);
 
-  // تحديث أبعاد الشاشة عند التغيير
-  useEffect(() => {
-    const updateSize = () => {
-      const { width } = Dimensions.get("window");
-      setScreenWidth(width);
-    };
-
-    const subscription = Dimensions.addEventListener("change", updateSize);
-    return () => subscription?.remove?.();
-  }, []);
-
   // الأبعاد والأحجام الديناميكية
   const screenDimensions = useMemo(() => {
-    const isSmallScreen = screenWidth < 380;
-    const isMediumScreen = screenWidth >= 380 && screenWidth < 414;
-
     return {
       screenWidth,
       isSmallScreen,
       isMediumScreen,
-      profileSize: isSmallScreen ? 48 : isMediumScreen ? 52 : 56,
-      actionButtonSize: isSmallScreen ? 38 : isMediumScreen ? 42 : 48,
-      iconSize: isSmallScreen ? 20 : isMediumScreen ? 22 : 24,
-      containerPadding: isSmallScreen ? 12 : isMediumScreen ? 16 : 20,
+      profileSize: isSmallScreen ? 20 : isMediumScreen ? 53 : 57,
+      actionButtonSize: isSmallScreen ? 15 : isMediumScreen ? 42 : 50,
+      actionButtonSizeShare: isSmallScreen ? 17 : isMediumScreen ? 30 : 35,
+      iconSize: isSmallScreen ? 17 : isMediumScreen ? 23 : 26,
+      iconSizeShare: isSmallScreen ? 17 : isMediumScreen ? 15 : 16,
+      containerPadding: isSmallScreen ? 10 : isMediumScreen ? 10 : 12,
     };
-  }, [screenWidth]);
+  }, [screenWidth, isSmallScreen, isMediumScreen]);
 
   // جلب حالة الإعجاب فقط إذا لم تكن متوفرة - تحسين الشرط
   useEffect(() => {
@@ -409,10 +396,8 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
     if (isLoadingLike) return;
 
     if (isGuest) {
-      Toast.show({
-        type: "info",
-        text1: translations.loginRequired,
-      });
+      showToast(translations.loginRequired, "info");
+
       return;
     }
 
@@ -423,11 +408,8 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
       if (newLiked) animateLike();
       onLikeToggle?.(newLiked);
     } catch (error) {
-      console.error("Failed to toggle like:", error);
-      Toast.show({
-        type: "error",
-        text1: translations.productDetailsError,
-      });
+      console.error("Error toggling like:", error);
+      showToast(translations.productDetailsError, "error");
     } finally {
       setIsLoadingLike(false);
     }
@@ -445,10 +427,7 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
     if (onShare) {
       onShare();
     } else {
-      Toast.show({
-        type: "info",
-        text1: translations.share,
-      });
+      showToast(translations.share, "info");
     }
   }, [onShare, translations]);
 
@@ -469,7 +448,14 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
 
   return (
     <View
-      style={[styles.container, { padding: screenDimensions.containerPadding }]}
+      style={[
+        styles.container,
+        {
+          padding: screenDimensions.containerPadding,
+          paddingHorizontal: screenDimensions.containerPadding + 8,
+          paddingBottom: screenDimensions.containerPadding - 5,
+        },
+      ]}
     >
       <View
         style={[
@@ -500,8 +486,8 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
             style={[
               styles.userDetails,
               {
-                marginLeft: lang === "ar" ? 0 : 12,
-                marginRight: lang === "ar" ? 12 : 0,
+                marginLeft: lang === "ar" ? 0 : 6,
+                marginRight: lang === "ar" ? 6 : 0,
                 alignItems: lang === "ar" ? "flex-end" : "flex-start",
               },
             ]}
@@ -533,6 +519,7 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
             <View
               style={[
                 styles.badgeContainer,
+
                 {
                   flexDirection: lang === "ar" ? "row-reverse" : "row",
                 },
@@ -542,9 +529,9 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
                 <InfoBadge
                   icon={icons.datePP}
                   text={timeAgo}
-                  bgColor="#f9fafb"
-                  textColor="#6b7280"
-                  iconColor="#9ca3af"
+                  bgColor="#fff"
+                  textColor="#010035"
+                  iconColor="#010035"
                   lang={lang}
                   isSmallScreen={screenDimensions.isSmallScreen}
                   screenWidth={screenDimensions.screenWidth}
@@ -554,9 +541,9 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
                 <InfoBadge
                   icon={icons.located}
                   text={city}
-                  bgColor="#eff6ff"
-                  textColor="#2563eb"
-                  iconColor="#3b82f6"
+                  bgColor="#fff"
+                  textColor="#010035"
+                  iconColor="#010035"
                   lang={lang}
                   isSmallScreen={screenDimensions.isSmallScreen}
                   screenWidth={screenDimensions.screenWidth}
@@ -579,8 +566,8 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
           {isOwner ? (
             <ShareButton
               onPress={handleSharePress}
-              size={screenDimensions.actionButtonSize}
-              iconSize={screenDimensions.iconSize}
+              size={screenDimensions.actionButtonSizeShare}
+              iconSize={screenDimensions.iconSizeShare}
               isDisabled={isActionDisabled}
             />
           ) : (
@@ -602,12 +589,12 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#ffffff",
+    backgroundColor: "#fff",
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#f3f4f6",
-    marginBottom: 16,
+    borderBottomWidth: 0.5,
+    borderBottomColor: "#BBBBBB",
+    marginBottom: 8,
   },
   loadingContainer: {
     flexDirection: "row",
@@ -632,7 +619,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   userName: {
-    marginBottom: 4,
+    marginBottom: 2,
+    marginTop: 4,
   },
   userNameText: {
     fontWeight: "bold",
@@ -640,6 +628,7 @@ const styles = StyleSheet.create({
   badgeContainer: {
     alignItems: "center",
     gap: 8,
+    backgroundColor: "#fff",
     flexWrap: "wrap",
   },
   actionButton: {

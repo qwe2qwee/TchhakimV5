@@ -7,13 +7,14 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Toast from "react-native-toast-message";
 
 import { useAuthActions, useAuthData, useAuthError } from "@/hooks/useAuth";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import {
   translationLogin,
   translationSignUp,
 } from "../../constants/langs/AuthLang";
+import { useToast } from "../ui/toast/ToastContext";
 import { FormField } from "./FormField";
 
 // تحسين 1: استخدام React.memo لتجنب إعادة الرسم غير الضرورية
@@ -24,8 +25,10 @@ export default React.memo(function SignInForm() {
   );
   const [loading, setLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
+  const { showToast } = useToast();
 
   const router = useRouter();
+  const isOnline = useNetworkStatus();
 
   // ✅ استبدله بـ
   const { lang } = useAuthData();
@@ -51,32 +54,11 @@ export default React.memo(function SignInForm() {
 
   // تحسين 5: تخزين دوال Toast في useCallback
   const showSuccessMessage = useCallback((message: string) => {
-    Toast.show({
-      type: "success",
-      text1: message,
-      position: "top",
-      visibilityTime: 2500,
-    });
+    showToast(message, "success");
   }, []);
 
   const showErrorMessage = useCallback((title: string, message?: string) => {
-    Toast.show({
-      type: "error",
-      text1: title,
-      text2: message,
-      position: "top",
-      visibilityTime: 3000,
-    });
-  }, []);
-
-  const showInfoMessage = useCallback((title: string, message?: string) => {
-    Toast.show({
-      type: "info",
-      text1: title,
-      text2: message,
-      position: "top",
-      visibilityTime: 2500,
-    });
+    showToast(message || title, "error");
   }, []);
 
   // تحسين 6: تحسين دالة handleChange
@@ -203,6 +185,13 @@ export default React.memo(function SignInForm() {
   ]);
 
   const handleGuestSignIn = useCallback(async () => {
+    // إذا لم يكن متصل بالإنترنت، اذهب مباشرة للصفحة الرئيسية
+    if (!isOnline) {
+      router.push("/(tabs)");
+      return; // إيقاف تنفيذ باقي الكود
+    }
+
+    // إذا كان متصل بالإنترنت، قم بتسجيل الدخول كضيف
     setGuestLoading(true);
     setErrors({});
     setAuthError(null);
@@ -221,6 +210,8 @@ export default React.memo(function SignInForm() {
           result.error ||
           translations.login.guestSessionFailed ||
           "Failed to create guest session";
+
+        console.error("Guest sign in error:", errorMessage);
         showErrorMessage(
           translations.login.guestSessionError || "Guest Sign In Failed",
           errorMessage
@@ -241,12 +232,14 @@ export default React.memo(function SignInForm() {
       setGuestLoading(false);
     }
   }, [
+    isOnline, // إضافة isOnline للـ dependencies
     signInAsGuest,
     showSuccessMessage,
     showErrorMessage,
     redirectToApp,
     translations.login,
     setAuthError,
+    router, // إضافة router للـ dependencies
   ]);
 
   const handleForgotPassword = useCallback(() => {

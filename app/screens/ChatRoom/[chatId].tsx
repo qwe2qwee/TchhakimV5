@@ -1,6 +1,7 @@
 import { InputToolbar } from "@/components/Chats/InputToolbar";
 import MessageList from "@/components/Chats/MessageList";
 import BackButton from "@/components/Home/Details/Backbottun";
+import { THEME } from "@/constants";
 import { useChatLifecycle } from "@/hooks/chatRoom/useChatLifecycle";
 import React from "react";
 import {
@@ -41,7 +42,13 @@ const ChatRoom = () => {
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={styles.content}>
             {/* زر الرجوع */}
-            <BackButton />
+            <BackButton
+              containerStyle={{
+                paddingHorizontal: THEME.SPACING.lg,
+                justifyContent: "flex-end",
+                marginBottom: 0,
+              }}
+            />
 
             {/* قائمة الرسائل */}
             <View style={styles.messagesContainer}>
