@@ -18,14 +18,14 @@ export const styles = StyleSheet.create({
     paddingHorizontal: THEME.SPACING.sm,
   },
   headerRow: {
-    flexDirection: "row",
+    flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: THEME.SPACING.sm - 2,
   },
   headerBack: {
     flex: 1,
-    alignItems: "flex-start",
+    alignItems: "flex-end",
   },
   headerTitle: {
     flex: 2,

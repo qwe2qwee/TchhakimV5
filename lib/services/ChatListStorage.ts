@@ -51,6 +51,11 @@ export class OptimizedChatStorage {
     return [...this.inMemoryMap!.values()];
   }
 
+  static async getById(chatId: string): Promise<ChatSummary | undefined> {
+    const all = await this.getAll();
+    return all.find((chat) => chat.chat_id === chatId);
+  }
+
   static async getOne(chat_id: string): Promise<ChatSummary | null> {
     await this.initialize();
     const chat = this.inMemoryMap!.get(chat_id);

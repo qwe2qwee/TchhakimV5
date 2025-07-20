@@ -294,7 +294,6 @@ export class MessageService {
       .select("thread_id, product_id, created_at, updated_at")
       .eq("product_id", productId)
       .single();
-
     if (error) {
       console.error("Failed to fetch thread by product_id", error);
       return null;

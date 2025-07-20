@@ -17,17 +17,18 @@ import {
 
 // المكونات
 import { RecentSearches } from "@/components/Search/RecentSearches";
-import { SearchHeader } from "@/components/Search/SearchHeader";
 import { SearchInput } from "@/components/Search/SearchInput";
 import { SearchSuggestions } from "@/components/Search/SearchSuggestions";
 
 // الأدوات والخطافات
 import CardHome from "@/components/Home/CardHome/CardHomeRoot";
 import CardHomeSkeleton from "@/components/Home/CardHomeSkeleton";
+import BackButton from "@/components/Home/Details/Backbottun";
 import PhoneNumberModal from "@/components/Home/PhoneNumberModal";
 import { SearchEmpty } from "@/components/Search/SearchEmpty";
 import SearchPlaceholder from "@/components/Search/SearchPlaceholder";
 import SearchScrollView from "@/components/Search/SearchScrollView";
+import { THEME } from "@/constants";
 import { translationsSearch } from "@/constants/langs/SearchLang";
 import { getDynamicStyles } from "@/constants/styles/Search.styles";
 import { useAuth } from "@/hooks/useAuth";
@@ -379,7 +380,18 @@ const Search = () => {
           onEndReached={handleLoadMore}
           loadingMore={searchState.loadingMore}
         >
-          <SearchHeader t={t} />
+          <BackButton
+            variant="ghost"
+            size="medium"
+            go="r"
+            justB
+            tintColor={THEME.COLORS.textDark}
+            containerStyle={{
+              margin: 0,
+              padding: 0,
+              justifyContent: "flex-start",
+            }}
+          />
 
           <View style={[dynamicStyles.searchSection]}>
             <SearchInput

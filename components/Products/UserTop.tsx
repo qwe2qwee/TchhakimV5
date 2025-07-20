@@ -12,7 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { icons } from "../../constants";
+import { icons, THEME } from "../../constants";
 import Delt from "./Delt";
 
 type UserTopProps = {
@@ -29,12 +29,16 @@ const getResponsiveSize = () => {
   const baseWidth = 375; // iPhone SE width as base
   const scale = screenWidth / baseWidth;
 
+  const isSmallScreen = screenHeight < 650 || screenWidth < 360;
+  const isMediumScreen = !isSmallScreen && screenWidth < 800;
+  const isLargeScreen = screenHeight >= 800;
+
   return {
     // Clamp scale between 0.8 and 1.2 for reasonable limits
     scale: Math.max(0.8, Math.min(scale, 1.2)),
-    isSmallScreen: screenWidth < 350,
-    isMediumScreen: screenWidth >= 350 && screenWidth < 400,
-    isLargeScreen: screenWidth >= 400,
+    isSmallScreen,
+    isMediumScreen,
+    isLargeScreen,
   };
 };
 
@@ -382,11 +386,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginHorizontal: 4,
     backgroundColor: "#ffffff",
-    borderTopEndRadius: 16,
-    borderTopStartRadius: 16,
+    borderTopEndRadius: THEME.BORDER_RADIUS.sm,
+    borderTopStartRadius: THEME.BORDER_RADIUS.sm,
     borderWidth: 1,
     borderColor: "#e5e7eb",
-    minHeight: 70, // Ensure minimum height for very small screens
+    minHeight: 60, // Ensure minimum height for very small screens
   },
   containerRTL: {
     flexDirection: "row-reverse",

@@ -3,7 +3,9 @@ import { useVoiceRecorder } from "@/components/Chats/Recording";
 import { useAuth } from "@/hooks/useAuth";
 import { uploadAudioToCloudChat } from "@/lib/idriveE2Simple";
 import { trackUserActivity } from "@/lib/lastSeenTracker";
+import { ChatService as ChatListService } from "@/lib/services/chat-list-service";
 import { ChatService } from "@/lib/services/chat-service";
+
 import { OptimizedChatStorage } from "@/lib/services/ChatListStorage";
 import { EnhancedChatService } from "@/lib/services/EnhancedChatService";
 import { Database } from "@/supaDb/types/supabase";
@@ -19,6 +21,11 @@ export function useChatLifecycle() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isComponentMounted, setIsComponentMounted] = useState(true);
+  const [partnerInfo, setPartnerInfo] = useState<{
+    name: string;
+    image: string;
+    lastSeen: string | null;
+  } | null>(null);
 
   const flatListRef = useRef<FlatList<LocalMessage> | null>(null);
   const chatServiceRef = useRef<EnhancedChatService | null>(null);
@@ -53,6 +60,11 @@ export function useChatLifecycle() {
     }, [chatId, userId])
   );
 
+  useEffect(() => {
+    if (chatId && typeof chatId === "string") {
+      ChatListService.getChatPartnerInfo(chatId).then(setPartnerInfo);
+    }
+  }, [chatId]);
   // التنظيف الكامل عند إلغاء التحميل
   useEffect(() => {
     return () => performFullCleanup();
@@ -334,6 +346,7 @@ export function useChatLifecycle() {
     isLoading,
     deletingId,
     confirmDelete,
+    partnerInfo,
 
     isComponentMounted,
     userId,

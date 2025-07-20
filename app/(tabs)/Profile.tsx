@@ -1,13 +1,12 @@
 import { router } from "expo-router";
-import React, { useState } from "react";
-import { View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import NavTop from "@/components/Products/NavTop";
 import CardP from "@/components/Profile/CardP";
 import ProfileStats from "@/components/Profile/ProfileStats";
 import ProfileTop from "@/components/Profile/ProfileTop";
 import CustomButton from "@/components/ui/CustomButton";
-import SafeAreaScrollView from "@/components/ui/SafeAreaScrollView";
 
 import { translationsProfile } from "@/constants/langs/ProfileLang";
 import {
@@ -17,13 +16,28 @@ import {
   useIsGuest,
 } from "@/hooks/useAuth";
 import { useFollowersCount } from "@/hooks/useFollowersCount";
+import { useResponsive } from "@/hooks/useResponsive";
 import { searchCache } from "@/lib/searchCache";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const Profile = () => {
   const { user } = useAuth();
   const { signOut } = useAuthActions();
   const lang = useAuthLang();
   const isGuest = useIsGuest();
+
+  const insets = useSafeAreaInsets();
+
+  const {
+    height: screenHeight,
+    isSmallScreen,
+    isLargeScreen,
+  } = useResponsive();
+  const TABSBUTONSAREAE = useMemo(() => {
+    if (isSmallScreen) return 100;
+    if (isLargeScreen) return 80;
+    return Math.min(Math.max(screenHeight * 0.22, 100), 50); // متوازن
+  }, [screenHeight, isSmallScreen, isLargeScreen]);
 
   const t = translationsProfile[lang] || translationsProfile.en;
 
@@ -44,46 +58,72 @@ const Profile = () => {
   };
 
   return (
-    <SafeAreaScrollView className="flex-1 bg-white px-4 py-6">
-      <NavTop
-        title={t.accountInfo}
-        containerS="h-14 w-14 mr-0 mt-2 bg-bgcolor"
-        logo
-      />
-
-      <ProfileTop />
-
-      {!isGuest && (
-        <ProfileStats
-          followers={followers}
-          following={following}
-          language={lang}
-          rating={user?.profile?.rating_avg || 0}
+    <View
+      style={[
+        styles.safeArea,
+        { paddingBottom: TABSBUTONSAREAE, paddingTop: insets.top },
+      ]}
+    >
+      <ScrollView
+        contentContainerStyle={[styles.scrollViewContent]}
+        showsVerticalScrollIndicator={false}
+        style={[styles.scrollView]}
+      >
+        <NavTop
+          title={t.accountInfo}
+          containerS="h-14 w-14 mr-0 mt-2 bg-bgcolor"
+          logo
         />
-      )}
 
-      <CardP
-        UserId={user?.id}
-        language={lang}
-        hiddenItems={isGuest ? ["myInfo", "address", "likes"] : []}
-        showFutureItems={true}
-        onItemPress={(itemId, to) => {
-          router.push(to as any);
-        }}
-      />
+        <ProfileTop />
 
-      {!isGuest && (
-        <View className="items-center justify-center mb-10">
-          <CustomButton
-            title={t.signOut}
-            loguot
-            handlePress={handleLogout}
-            isLoading={isLoading}
+        {!isGuest && (
+          <ProfileStats
+            followers={followers}
+            following={following}
+            language={lang}
+            rating={user?.profile?.rating_avg || 0}
           />
-        </View>
-      )}
-    </SafeAreaScrollView>
+        )}
+
+        <CardP
+          UserId={user?.id}
+          language={lang}
+          hiddenItems={isGuest ? ["myInfo", "address", "likes"] : []}
+          showFutureItems={true}
+          onItemPress={(itemId, to) => {
+            router.push(to as any);
+          }}
+        />
+
+        {!isGuest && (
+          <View className="items-center justify-center mb-10">
+            <CustomButton
+              title={t.signOut}
+              loguot
+              handlePress={handleLogout}
+              isLoading={isLoading}
+            />
+          </View>
+        )}
+      </ScrollView>
+    </View>
   );
 };
 
 export default Profile;
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#fff",
+  },
+  scrollView: {
+    flex: 1,
+    width: "100%",
+  },
+  scrollViewContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+});

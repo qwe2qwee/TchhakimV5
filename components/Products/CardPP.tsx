@@ -1,7 +1,8 @@
+import { getProductViewCount } from "@/lib/supabaseAPIS/Products";
 import { ProductList } from "@/types/product";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Dimensions, Image, StyleSheet, Text, View } from "react-native";
-import { icons } from "../../constants";
+import { icons, THEME } from "../../constants";
 import { ImageAt } from "../ui/ImageAt";
 
 type CardPPProps = {
@@ -11,12 +12,14 @@ type CardPPProps = {
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
 
+// 🔥 الكاش خارج المكون لتفادي إعادة الإنشاء
+const viewsCache: Record<string, number> = {};
+
 // Calculate dynamic sizes based on screen dimensions
 const getDynamicSizes = () => {
-  const isSmallScreen = screenWidth < 350;
-  const isMediumScreen = screenWidth >= 350 && screenWidth < 400;
-  const isLargeScreen = screenWidth >= 400 && screenWidth < 500;
-  const isTablet = screenWidth >= 500;
+  const isSmallScreen = screenHeight < 650 || screenWidth < 360;
+  const isMediumScreen = !isSmallScreen && screenWidth < 800;
+  const isLargeScreen = screenHeight >= 800;
 
   return {
     // Container dimensions
@@ -32,8 +35,8 @@ const getDynamicSizes = () => {
       : isMediumScreen
       ? 14
       : isLargeScreen
-      ? 16
-      : 20,
+      ? 10
+      : 10,
     containerMarginHorizontal: isSmallScreen
       ? 2
       : isMediumScreen
@@ -48,7 +51,7 @@ const getDynamicSizes = () => {
       : isLargeScreen
       ? 20
       : 24,
-    borderWidth: isTablet ? 1.5 : 1,
+    borderWidth: 1,
 
     // Info section
     infoSectionPadding: isSmallScreen
@@ -142,11 +145,11 @@ const getDynamicSizes = () => {
       ? 10
       : 12,
     priceBadgeRadius: isSmallScreen
-      ? 10
+      ? 6
       : isMediumScreen
-      ? 11
+      ? 8
       : isLargeScreen
-      ? 12
+      ? 10
       : 14,
 
     // Image dimensions
@@ -238,18 +241,55 @@ const CardPP: React.FC<CardPPProps> = ({ item, language = "en" }) => {
   const isRTL = language === "ar";
   const sizes = getDynamicSizes();
 
+  const [viewsCount, setViewsCount] = useState<number | null>(null);
+
+  // 🔥 useEffect واحد مُحسّن مع الكاش
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchViews = async () => {
+      try {
+        // تحقق من الكاش أولاً
+        if (viewsCache[item.product_id]) {
+          if (isMounted) {
+            setViewsCount(viewsCache[item.product_id]);
+          }
+          return;
+        }
+
+        // جلب البيانات من API
+        const views = await getProductViewCount(item.product_id);
+        if (isMounted) {
+          viewsCache[item.product_id] = views; // حفظ في الكاش
+          setViewsCount(views);
+        }
+      } catch (err) {
+        console.error("Failed to fetch views:", err);
+        if (isMounted) {
+          setViewsCount(0); // fallback في حالة الخطأ
+        }
+      }
+    };
+
+    fetchViews();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [item.product_id]);
+
   // Format price with proper thousand separators
   const formatPrice = (price: number | string) => {
     const numPrice = typeof price === "string" ? parseFloat(price) : price;
     return numPrice.toLocaleString();
   };
 
-  // Format view count
+  // 🔥 Format view count مُحسّن
   const formatViewCount = (count: number) => {
     if (count >= 1000000) {
-      return `${(count / 1000000).toFixed(1)}M`;
+      return `${Math.floor(count / 100000) / 10}M`;
     } else if (count >= 1000) {
-      return `${(count / 1000).toFixed(1)}K`;
+      return `${Math.floor(count / 100) / 10}K`;
     }
     return count.toString();
   };
@@ -257,11 +297,10 @@ const CardPP: React.FC<CardPPProps> = ({ item, language = "en" }) => {
   const dynamicStyles = StyleSheet.create({
     container: {
       flexDirection: isRTL ? "row-reverse" : "row",
-      backgroundColor: "#ffffff",
-      borderBottomEndRadius: sizes.borderRadius,
-      borderBottomStartRadius: sizes.borderRadius,
+      backgroundColor: "#fff",
+      borderBottomEndRadius: THEME.BORDER_RADIUS.sm,
+      borderBottomStartRadius: THEME.BORDER_RADIUS.sm,
       padding: sizes.containerPadding,
-      marginBottom: sizes.containerMarginBottom,
       marginHorizontal: sizes.containerMarginHorizontal,
       borderWidth: sizes.borderWidth,
       borderColor: "#e5e7eb",
@@ -275,12 +314,12 @@ const CardPP: React.FC<CardPPProps> = ({ item, language = "en" }) => {
     },
     productName: {
       fontSize: sizes.productNameFontSize,
-      fontWeight: "700",
-      color: "#111827",
+      fontWeight: "800",
+      color: THEME.COLORS.primary,
       marginBottom: sizes.productNameMarginBottom,
       lineHeight: sizes.productNameLineHeight,
       textAlign: isRTL ? "right" : "left",
-      fontFamily: isRTL ? "System" : "System", // Replace with your font families
+      fontFamily: isRTL ? "System" : "System",
     },
     description: {
       fontSize: sizes.descriptionFontSize,
@@ -290,19 +329,19 @@ const CardPP: React.FC<CardPPProps> = ({ item, language = "en" }) => {
       fontWeight: "400",
       flex: 1,
       textAlign: isRTL ? "right" : "left",
-      fontFamily: isRTL ? "System" : "System", // Replace with your font families
+      fontFamily: isRTL ? "System" : "System",
     },
     priceContainer: {
       alignItems: isRTL ? "flex-end" : "flex-start",
       marginTop: "auto",
     },
     priceBadge: {
-      backgroundColor: "#FF5C39",
+      backgroundColor: THEME.COLORS.primary,
       paddingHorizontal: sizes.priceBadgePaddingHorizontal,
       paddingVertical: sizes.priceBadgePaddingVertical,
-      borderRadius: sizes.priceBadgeRadius,
+      borderRadius: THEME.BORDER_RADIUS.sm,
       borderWidth: sizes.borderWidth,
-      borderColor: "#FF4820",
+      borderColor: THEME.COLORS.primary,
     },
     priceText: {
       fontSize: sizes.priceFontSize,
@@ -340,6 +379,7 @@ const CardPP: React.FC<CardPPProps> = ({ item, language = "en" }) => {
       paddingVertical: sizes.viewsContainerPaddingVertical,
       borderRadius: sizes.viewsContainerRadius,
       borderWidth: sizes.borderWidth,
+      borderTopWidth: 0,
       borderColor: "#e2e8f0",
       minWidth: sizes.viewsContainerMinWidth,
       justifyContent: "center",
@@ -412,7 +452,7 @@ const CardPP: React.FC<CardPPProps> = ({ item, language = "en" }) => {
             resizeMode="contain"
           />
           <Text style={dynamicStyles.viewText}>
-            {formatViewCount(item.views_count ?? 0)}
+            {viewsCount !== null ? formatViewCount(viewsCount) : "--"}
           </Text>
         </View>
       </View>

@@ -12,7 +12,10 @@ import {
   View,
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import { GuestPrompt } from "@/components/Auth/GuestPrompt";
 import ChatListItem, { ChatItem } from "@/components/ChatList/ChatListItem";
@@ -23,6 +26,7 @@ import NotfoundPage from "@/components/ui/NotfoundPage";
 import { translationChats } from "@/constants/langs/ChatsLang";
 import { useAuth } from "@/hooks/useAuth";
 import { useChatList } from "@/hooks/useChatList";
+import { useResponsive } from "@/hooks/useResponsive";
 import { ChatSummary } from "@/types/ChatList";
 import { MAX_RETRIES, REFRESH_INTERVAL } from "@/utils/helper";
 import { debounce } from "lodash";
@@ -137,6 +141,19 @@ const Chats: React.FC = () => {
     prevUserIdRef,
     isScreenFocusedRef,
   } = useChatList(user, router);
+
+  const insets = useSafeAreaInsets();
+
+  const {
+    height: screenHeight,
+    isSmallScreen,
+    isLargeScreen,
+  } = useResponsive();
+  const TABSBUTONSAREAE = useMemo(() => {
+    if (isSmallScreen) return 100;
+    if (isLargeScreen) return 80;
+    return Math.min(Math.max(screenHeight * 0.22, 100), 60); // متوازن
+  }, [screenHeight, isSmallScreen, isLargeScreen]);
 
   // تحسين 5: تحسين debounced search
   const debouncedSearch = useMemo(
@@ -313,30 +330,47 @@ const Chats: React.FC = () => {
   // معالجة حالة المستخدم الضيف
   if (isGuest) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: "#ffffff" }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#ffffff",
+          paddingBottom: TABSBUTONSAREAE,
+        }}
+      >
         <MemoizedOfflineIndicator {...offlineProps} />
         <MemoizedGuestPrompt {...guestPromptProps} />
-      </SafeAreaView>
+      </View>
     );
   }
 
   // معالجة حالة عدم وجود محادثات
   if (!chats || (chats.length === 0 && !searchQuery)) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: "#ffffff" }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#ffffff",
+          paddingTop: insets.top,
+          paddingBottom: TABSBUTONSAREAE,
+        }}
+      >
         <MemoizedOfflineIndicator {...offlineProps} />
         <MemoizedSearchBar {...searchBarProps} />
         <NotfoundPage text={t.noChats} lang={lang} />
-      </SafeAreaView>
+      </View>
     );
   }
 
   // العرض الرئيسي
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaView
-        edges={["top", "left", "right"]}
-        style={{ flex: 1, backgroundColor: "#ffffff" }}
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#ffffff",
+          paddingTop: insets.top,
+          paddingBottom: TABSBUTONSAREAE,
+        }}
       >
         <MemoizedOfflineIndicator {...offlineProps} />
         <MemoizedSearchBar {...searchBarProps} />
@@ -365,7 +399,7 @@ const Chats: React.FC = () => {
           // تحسين: استخدام مكون Footer محسن
           ListFooterComponent={<LoadingFooter {...footerProps} />}
         />
-      </SafeAreaView>
+      </View>
     </GestureHandlerRootView>
   );
 };

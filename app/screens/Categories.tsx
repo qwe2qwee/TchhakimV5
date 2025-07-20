@@ -461,8 +461,13 @@ const Categories = () => {
                 variant="ghost"
                 size="medium"
                 justB
+                go="r"
                 tintColor={THEME.COLORS.white}
-                containerStyle={{ paddingHorizontal: THEME.SPACING.md }}
+                containerStyle={{
+                  paddingHorizontal: THEME.SPACING.sm,
+                  marginRight: 0,
+                  padding: 0,
+                }}
               />
             </View>
             <View style={styles.headerTitle}>

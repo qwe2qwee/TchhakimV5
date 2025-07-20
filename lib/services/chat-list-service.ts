@@ -311,6 +311,21 @@ export class ChatService {
     }
   }
 
+  static async getChatPartnerInfo(chatId: string): Promise<{
+    name: string;
+    image: string;
+    lastSeen: string | null;
+  } | null> {
+    const chat = await OptimizedChatStorage.getById(chatId);
+    if (!chat) return null;
+
+    return {
+      name: chat.other_full_name ?? "",
+      image: chat.other_profile_image ?? "",
+      lastSeen: chat.other_last_seen ?? null,
+    };
+  }
+
   static subscribeToUserChatsRealtime(
     chatIds: string[],
     userId: string,
