@@ -14,6 +14,7 @@ import {
   unfollowUser,
 } from "@/lib/supabaseAPIS/Auth";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import NetInfo from "@react-native-community/netinfo";
 import { Image } from "expo-image";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -167,6 +168,7 @@ const UserProfileScreen = () => {
   const [followLoading, setFollowLoading] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState<ErrorState | null>(null);
+  const { push } = useSafeNavigate();
 
   // Refs for optimization
   const profileCacheRef = useRef<Record<string, CachedData>>({});
@@ -524,7 +526,7 @@ const UserProfileScreen = () => {
 
       try {
         setProductId(productId);
-        router.push("/screens/ProductDetailsPageN");
+        push("/screens/ProductDetailsPageN");
       } catch (error) {
         console.error("Navigation error:", error);
         Alert.alert(texts.error, texts.navigationError);
@@ -536,7 +538,7 @@ const UserProfileScreen = () => {
   const handleFollowersPress = useCallback(() => {
     try {
       clear();
-      router.push({
+      push({
         pathname: "/screens/Profile/FollowersScreen",
         params: { userId },
       });
@@ -549,7 +551,7 @@ const UserProfileScreen = () => {
   const handleFollowingPress = useCallback(() => {
     try {
       clear();
-      router.push({
+      push({
         pathname: "/screens/Profile/FollowingScreen",
         params: { userId },
       });

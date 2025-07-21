@@ -4,7 +4,7 @@ import { onboardingContent } from "@/constants/langs/AuthLang";
 import { Onboardingstyles } from "@/constants/styles/onboarding.style";
 import { useAuthActions, useAuthData } from "@/hooks/useAuth";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
-import { router } from "expo-router";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -27,6 +27,7 @@ const Onboarding = () => {
   const { signInAsGuest } = useAuthActions();
   const isOnline = useNetworkStatus();
   const { showToast } = useToast();
+  const { replace } = useSafeNavigate();
 
   const changelangS =
     language === "ar" ? "font-ZainBold" : "font-MontserratSemiBold";
@@ -37,7 +38,7 @@ const Onboarding = () => {
     try {
       // إذا لم يكن متصل بالإنترنت، اذهب مباشرة للصفحة الرئيسية
       if (!isOnline) {
-        router.replace("/(tabs)");
+        replace("/(tabs)");
         return;
       }
 
@@ -53,16 +54,16 @@ const Onboarding = () => {
             : "Bienvenue! Vous naviguez en tant qu'invité",
           "success"
         );
-        router.replace("/(tabs)");
+        replace("/(tabs)");
       } else {
         // في حالة فشل تسجيل الدخول كضيف، اذهب للصفحة الرئيسية
         console.error("Guest sign in failed:", result.error);
-        router.replace("/(tabs)");
+        replace("/(tabs)");
       }
     } catch (error) {
       console.error("Error during guest sign in:", error);
       // في حالة حدوث خطأ، اذهب للصفحة الرئيسية
-      router.replace("/(tabs)");
+      replace("/(tabs)");
     } finally {
       setLoading(false);
     }
@@ -92,7 +93,7 @@ const Onboarding = () => {
             {/* Skip Button */}
             {item.skip && (
               <TouchableOpacity
-                onPress={() => router.replace("/(auth)")}
+                onPress={() => replace("/(auth)")}
                 style={Onboardingstyles.skipButton}
               >
                 <Text

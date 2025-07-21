@@ -17,27 +17,7 @@ export const translationAbout = {
       "دعم للنمو المحلي والانتشار الرقمي داخل تشاد.",
     ],
     copyright: "© مؤسسة تك فالي 2024 - 2025",
-    plusFeatures: {
-      title: "تشكم +بلس",
-      subtitle: "حسّن حسابك بخاصيات ستسهل معاملاتك على تشكم:",
-      items: [
-        "آخر الإعلانات المشاهدة (تمكن من الرجوع لآخر 300 إعلان مشاهد، لا تضيع أي لقطة)",
-        "آخر عمليات البحث (اذهب بدون عناء لآخر البحوث، فعل التنبيه لتكن أول من يعلم)",
-        "إخفاء الإعلانات التجارية (تمتع بالسوق المفتوح بدون إعلانات تجارية)",
-        "تميز بوسام بلس+ (اربح ثقة المستخدمين الآخرين بوسام بلس+)",
-      ],
-      howToActivateTitle: "كيفية تفعيل خدمة تشكم بلس+",
-      steps: [
-        "قم بالذهاب إلى حسابي.",
-        'اضغط على "آخر عمليات البحث".',
-        'اضغط على "فعل تشكم بلس+" لترى المزيد.',
-        "اختر المدة المطلوبة.",
-        'اضغط على زر "تفعيل الآن" وسيتم توجيهك إلى موقع تشكم.',
-        "قم بتسجيل الدخول إلى حسابك على الموقع.",
-        "اختر طريقة الدفع المناسبة وأكمل عملية الدفع من خلال بوابة الدفع الآمنة.",
-      ],
-      note: "ملاحظة مهمة: عملية الدفع والتفعيل تتم من خلال موقع تشكم الإلكتروني، وسيتم تفعيل الخدمة على حسابك خلال 24 ساعة من إتمام عملية الدفع بنجاح.",
-    },
+
     aboutPlatform: {
       whatIs: {
         title: "ما هي تشكم؟",
@@ -103,28 +83,7 @@ export const translationAbout = {
       "Support for local growth and digital expansion in Chad.",
     ],
     copyright: "© Tech Valley Foundation 2024 - 2025",
-    plusFeatures: {
-      title: "Tchackim Plus+",
-      subtitle:
-        "Enhance your account with features that simplify your Tchackim experience:",
-      items: [
-        "Recently viewed ads (access the last 300 ads you viewed — never miss an opportunity)",
-        "Recent searches (quickly revisit your latest searches, enable alerts to be the first to know)",
-        "Hide commercial ads (enjoy an open market experience without commercial interruptions)",
-        "Stand out with the Plus+ badge (gain user trust with a verified badge)",
-      ],
-      howToActivateTitle: "How to Activate Tchackim Plus+",
-      steps: [
-        "Go to 'My Account'.",
-        "Click on 'Recent Searches'.",
-        "Click on 'Activate Tchackim Plus+' to explore more.",
-        "Choose your desired duration.",
-        "Click the 'Activate Now' button to be redirected to the Tchackim website.",
-        "Log in to your account on the site.",
-        "Choose your preferred payment method and complete the transaction via the secure payment gateway.",
-      ],
-      note: "Important: Payment and activation are handled through the Tchackim website. Your service will be activated within 24 hours after successful payment.",
-    },
+
     aboutPlatform: {
       whatIs: {
         title: "What is Tchackim?",
@@ -188,31 +147,10 @@ export const translationAbout = {
     features: [
       "Interface utilisateur simple et rapide.",
       "Espace pour présenter des produits et services de manière professionnelle.",
-      "Soutien à la croissance locale et à l’expansion numérique au Tchad.",
+      "Soutien à la croissance locale et à l'expansion numérique au Tchad.",
     ],
     copyright: "© Fondation Tech Valley 2024 - 2025",
-    plusFeatures: {
-      title: "Tchackim Plus+",
-      subtitle:
-        "Améliorez votre compte avec des fonctionnalités qui simplifient votre expérience sur Tchackim :",
-      items: [
-        "Dernières annonces consultées (accédez aux 300 dernières annonces vues — ne ratez aucune opportunité)",
-        "Dernières recherches (retrouvez facilement vos recherches récentes, activez les alertes pour être le premier informé)",
-        "Masquer les annonces commerciales (profitez du marché sans publicités commerciales)",
-        "Distinguez-vous avec le badge Plus+ (gagnez la confiance des autres utilisateurs grâce au badge Plus+)",
-      ],
-      howToActivateTitle: "Comment activer Tchackim Plus+",
-      steps: [
-        "Allez dans 'Mon Compte'.",
-        "Cliquez sur 'Dernières recherches'.",
-        "Cliquez sur 'Activer Tchackim Plus+' pour voir plus.",
-        "Choisissez la durée souhaitée.",
-        "Cliquez sur 'Activer maintenant' pour être redirigé vers le site Tchackim.",
-        "Connectez-vous à votre compte sur le site.",
-        "Choisissez le mode de paiement et finalisez la transaction via la passerelle sécurisée.",
-      ],
-      note: "Remarque importante : le paiement et l’activation se font via le site de Tchackim. Le service sera activé sur votre compte dans les 24 heures suivant le paiement.",
-    },
+
     aboutPlatform: {
       whatIs: {
         title: "Qu'est-ce que Tchackim ?",
@@ -222,7 +160,7 @@ export const translationAbout = {
       mission: {
         title: "Notre mission",
         description:
-          "Chez Tchackim, nous visons à rendre les opérations d’achat et de vente plus simples et plus rapides que les méthodes traditionnelles. La plateforme est conçue pour être sécurisée et accessible à tous, qu’il s’agisse d’un particulier ou d’une entreprise.",
+          "Chez Tchackim, nous visons à rendre les opérations d'achat et de vente plus simples et plus rapides que les méthodes traditionnelles. La plateforme est conçue pour être sécurisée et accessible à tous, qu'il s'agisse d'un particulier ou d'une entreprise.",
       },
       goal: {
         title: "Notre objectif",

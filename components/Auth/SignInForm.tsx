@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -10,6 +9,7 @@ import {
 
 import { useAuthActions, useAuthData, useAuthError } from "@/hooks/useAuth";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import {
   translationLogin,
   translationSignUp,
@@ -27,7 +27,8 @@ export default React.memo(function SignInForm() {
   const [guestLoading, setGuestLoading] = useState(false);
   const { showToast } = useToast();
 
-  const router = useRouter();
+  const { push, replace } = useSafeNavigate();
+
   const isOnline = useNetworkStatus();
 
   // ✅ استبدله بـ
@@ -101,9 +102,9 @@ export default React.memo(function SignInForm() {
     setForm({ email: "", password: "" });
     // استخدام requestAnimationFrame بدلاً من setTimeout
     requestAnimationFrame(() => {
-      router.replace("/(tabs)");
+      replace("/(tabs)");
     });
-  }, [router]);
+  }, [replace]);
 
   // تحسين 9: تحسين معالجة الأخطاء
   const getErrorMessage = useCallback(
@@ -187,7 +188,7 @@ export default React.memo(function SignInForm() {
   const handleGuestSignIn = useCallback(async () => {
     // إذا لم يكن متصل بالإنترنت، اذهب مباشرة للصفحة الرئيسية
     if (!isOnline) {
-      router.push("/(tabs)");
+      push("/(tabs)");
       return; // إيقاف تنفيذ باقي الكود
     }
 
@@ -239,12 +240,12 @@ export default React.memo(function SignInForm() {
     redirectToApp,
     translations.login,
     setAuthError,
-    router, // إضافة router للـ dependencies
+    push, // إضافة router للـ dependencies
   ]);
 
   const handleForgotPassword = useCallback(() => {
-    router.push("/screens/ForgotPasswordScreen");
-  }, [router]);
+    push("/screens/ForgotPasswordScreen");
+  }, [push]);
 
   // تحسين 10: حساب الحالة المحسّنة
   const isLoading = useMemo(

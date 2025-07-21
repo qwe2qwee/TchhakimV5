@@ -36,8 +36,8 @@ const MiddleTabButton = React.forwardRef<View, MiddleTabButtonProps>(
 
     const getButtonSize = () => {
       if (isSmallScreen) return { width: 50, height: 50, borderRadius: 25 };
-      if (isMediumScreen) return { width: 60, height: 60, borderRadius: 30 };
-      return { width: 70, height: 70, borderRadius: 35 }; // للشاشات الكبيرة
+      if (isMediumScreen) return { width: 50, height: 50, borderRadius: 30 };
+      return { width: 60, height: 60, borderRadius: 35 }; // للشاشات الكبيرة
     };
 
     const getTopOffset = () => {

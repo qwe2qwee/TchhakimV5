@@ -3,8 +3,8 @@ import { THEME } from "@/constants";
 import { translationNewPassword } from "@/constants/langs/AuthLang";
 import { useAuthLang } from "@/hooks/useAuth";
 import { resetPasswordAfterOtp } from "@/lib/supabaseAPIS/Auth";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
@@ -56,6 +56,7 @@ export default function SetNewPasswordScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const { showToast } = useToast();
+  const { replace } = useSafeNavigate();
 
   const lang = useAuthLang();
   const t = translationNewPassword[lang];
@@ -156,7 +157,7 @@ export default function SetNewPasswordScreen() {
 
     if (result.success) {
       showToast(t.confirmLabel || errors.resetSuccess, "success");
-      router.replace("/(auth)");
+      replace("/(auth)");
     } else {
       showToast(result.error?.message || errors.resetError, "error");
     }
@@ -353,10 +354,7 @@ export default function SetNewPasswordScreen() {
           <View style={styles.footer}>
             <Text style={styles.footerText}>
               {t.footerText}
-              <Text
-                style={styles.linkText}
-                onPress={() => router.replace("/(auth)")}
-              >
+              <Text style={styles.linkText} onPress={() => replace("/(auth)")}>
                 {t.loginLink}
               </Text>
             </Text>

@@ -41,7 +41,8 @@ interface UseProductsHandlersProps {
   productsRef: React.MutableRefObject<ProductList[]>;
   syncInProgressRef: React.MutableRefObject<boolean>;
   showToast: (type: "success" | "error", message: string) => void;
-  syncProducts: ({ reset }?: { reset?: boolean }) => Promise<void>;
+  // ✅ تم إصلاح تعريف syncProducts
+  syncProducts: (options?: { reset?: boolean }) => Promise<void>;
   isComponentMountedRef: React.MutableRefObject<boolean>;
   handleEndReachedRef: React.MutableRefObject<number | null>;
 }
@@ -176,6 +177,7 @@ export const useProductsHandlers = ({
       }
 
       handleEndReachedRef.current = setTimeout(() => {
+        // ✅ تم إصلاح استدعاء syncProducts
         syncProducts();
       }, 300);
     }

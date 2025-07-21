@@ -4,8 +4,8 @@ import { EnhancedChatService } from "@/lib/services/EnhancedChatService";
 import { useChatListStore } from "@/stores/useChatListStore";
 import { ChatSummary, SwipeableRef, UseChatListReturn } from "@/types/ChatList";
 import { MAX_RETRIES, MIN_REFRESH_INTERVAL, PAGE_SIZE } from "@/utils/helper";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import NetInfo from "@react-native-community/netinfo";
-import { Router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InteractionManager, Keyboard } from "react-native";
 
@@ -14,10 +14,7 @@ export interface User {
   // أضف أي خصائص إضافية حسب الحاجة
 }
 
-export const useChatList = (
-  user: User | null,
-  router: Router
-): UseChatListReturn => {
+export const useChatList = (user: User | null): UseChatListReturn => {
   // States
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -40,6 +37,7 @@ export const useChatList = (
   const swipeableRefs = useRef(new Map<string, SwipeableRef>());
   const fetchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { push } = useSafeNavigate();
 
   const subscriptionRef = useRef<{ unsubscribe: () => void } | null>(null);
 
@@ -308,9 +306,9 @@ export const useChatList = (
         );
       }
 
-      router.push(`/screens/ChatRoom/${item.chat_id}`);
+      push(`/screens/ChatRoom/${item.chat_id}`);
     },
-    [router, setChats, user]
+    [push, setChats, user]
   );
 
   // تحسين 8: حذف المحادثة محسن

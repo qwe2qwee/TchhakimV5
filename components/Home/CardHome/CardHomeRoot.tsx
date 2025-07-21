@@ -14,7 +14,7 @@ import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { useProductViewStore } from "@/stores/useProductViewStore";
 import { CardHomeProps, OwnerUserData } from "@/types/home";
-import { useRouter } from "expo-router";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { getDynamicStyles } from ".";
@@ -28,7 +28,8 @@ const dynamicStyles = getDynamicStyles();
 
 const CardHome: React.FC<CardHomeProps> = React.memo(
   ({ item, isOwnerProduct, setPhone, setModalVisible, isGuest }) => {
-    const router = useRouter();
+    const { push, replace } = useSafeNavigate();
+
     const [loadingDetails, setLoadingDetails] = useState(false);
     const [loadingChat, setLoadingChat] = useState(false);
     const [likeCount, setLikeCount] = useState(0);
@@ -160,7 +161,7 @@ const CardHome: React.FC<CardHomeProps> = React.memo(
           );
           setChats(updatedChats);
 
-          router.push({
+          push({
             pathname: "/screens/ChatRoom/[chatId]",
             params: { chatId: thread.chatId },
           });
@@ -172,7 +173,7 @@ const CardHome: React.FC<CardHomeProps> = React.memo(
       } finally {
         setLoadingChat(false);
       }
-    }, [user, item.id, item.owner, t.chatError, setChats, router]);
+    }, [user, item.id, item.owner, t.chatError, setChats, push]);
 
     const handleCallPress = useCallback(() => {
       if (!user || user.isGuest) {
@@ -203,7 +204,7 @@ const CardHome: React.FC<CardHomeProps> = React.memo(
       setLoadingDetails(true);
 
       try {
-        router.push(`/screens/ProductDetailsPage`);
+        push(`/screens/ProductDetailsPage`);
       } catch (error) {
         console.error("Error navigating to details:", error);
         showToast(t.productDetailsError, "error");
@@ -216,7 +217,7 @@ const CardHome: React.FC<CardHomeProps> = React.memo(
       clearCurrentProduct,
       clear,
       setCurrentProduct,
-      router,
+      push,
     ]);
 
     // 🔧 تحسين: تحسين دالة toggle like

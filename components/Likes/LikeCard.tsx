@@ -3,9 +3,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { toggleLike } from "@/lib/supabaseAPIS/Products";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { CardPPProps } from "@/types/Likes";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
@@ -66,6 +66,7 @@ const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
   const { setProductId } = useProductDetailsNStore();
   const { lang: language, user } = useAuth();
   const dimensions = getResponsiveDimensions();
+  const { push } = useSafeNavigate();
 
   const t = translationsLikesCard[language] || translationsLikesCard.en;
 
@@ -117,7 +118,7 @@ const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
 
   const handleProductPress = () => {
     setProductId(item.product_id);
-    router.push(`/screens/ProductDetailsPageN`);
+    push(`/screens/ProductDetailsPageN`);
   };
 
   const formatLikedDate = (dateString: string) => {
@@ -130,7 +131,7 @@ const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
   };
 
   const handleOwnerPress = () => {
-    router.push({
+    push({
       pathname: `/screens/Profile/UserProfileScreen`,
       params: {
         userId: item.owner.id,

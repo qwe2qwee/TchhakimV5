@@ -4,6 +4,7 @@ import { THEME } from "@/constants";
 import { translationForgotPassword } from "@/constants/langs/AuthLang";
 import { useAuthLang } from "@/hooks/useAuth";
 import { sendOtpToReset } from "@/lib/supabaseAPIS/Auth";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
@@ -29,6 +30,7 @@ export default function ForgotPasswordScreen() {
   const lang = useAuthLang();
   const t = translationForgotPassword[lang];
   const { showToast } = useToast();
+  const { push } = useSafeNavigate();
 
   const handleSendOtp = async () => {
     if (!email.trim()) {
@@ -42,7 +44,7 @@ export default function ForgotPasswordScreen() {
 
     if (result.success) {
       showToast(t.sendCode, "success");
-      router.push("/screens/VerifyResetOtpScreen");
+      push("/screens/VerifyResetOtpScreen");
     } else {
       showToast(result.error?.message || "failed verying", "error");
     }

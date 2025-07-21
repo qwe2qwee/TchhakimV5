@@ -169,9 +169,11 @@ export const useProductsFetcher = () => {
     fetchCurrentUser();
   }, [lang, showToast, t.errorFetchingUser, currentUserId]);
 
-  // تحسين syncProducts
+  // تحسين syncProducts - النسخة المحسنة
   const syncProducts = useCallback(
-    async ({ reset }: { reset?: boolean } = {}) => {
+    async (options?: { reset?: boolean }) => {
+      const { reset } = options || {};
+
       if (
         !currentUserId ||
         !isComponentMountedRef.current ||

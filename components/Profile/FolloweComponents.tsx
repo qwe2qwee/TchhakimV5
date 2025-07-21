@@ -8,7 +8,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { FollowerUser } from "@/lib/supabaseAPIS/Auth";
 import { LangType } from "@/types/authTypes";
-import { router } from "expo-router";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import React, { useCallback, useEffect, useMemo } from "react";
 import {
   ActivityIndicator,
@@ -96,6 +96,8 @@ export const FollowerCard = React.memo<{
   isCurrentUser: boolean;
 }>(({ user, isFollowing, onToggleFollow, loading, lang, isCurrentUser }) => {
   const { user: authUser } = useAuth();
+  const { push } = useSafeNavigate();
+
   const isGuest = !authUser || authUser.isGuest;
   const t = useMemo(
     () =>
@@ -111,7 +113,7 @@ export const FollowerCard = React.memo<{
 
   // الانتقال إلى الملف الشخصي
   const handleViewProfile = useCallback(() => {
-    router.push({
+    push({
       pathname: `/screens/Profile/UserProfileScreen`,
       params: {
         userId: user.user_id,

@@ -1,7 +1,7 @@
 import { translationUserTop } from "@/constants/langs/HomeLang";
 import { useResponsive } from "@/hooks/useResponsive";
 import { ProductDisplay } from "@/types/product";
-import { router } from "expo-router";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import React, {
   useCallback,
   useEffect,
@@ -328,6 +328,8 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
 
   const { showToast } = useToast();
 
+  const { push } = useSafeNavigate();
+
   // تحسين الترجمة - استخدام prop إذا متوفر، وإلا الافتراضي
   const translations = useMemo(() => {
     if (propTranslations) return propTranslations;
@@ -433,7 +435,7 @@ const UserTopHome: React.FC<UserTopHomeProps> = ({
 
   const handleUserPress = useCallback(() => {
     if (!isOwner) {
-      router.push({
+      push({
         pathname: `/screens/Profile/UserProfileScreen`,
         params: {
           userId: item.owner.id,

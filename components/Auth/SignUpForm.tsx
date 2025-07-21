@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -10,6 +9,7 @@ import {
 
 import { useAuthActions, useAuthData, useAuthError } from "@/hooks/useAuth";
 import { useAuthStoreStatuss } from "@/stores/useModal";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { translationSignUp } from "../../constants/langs/AuthLang";
 import { useToast } from "../ui/toast/ToastContext";
 import { FormField } from "./FormField";
@@ -31,7 +31,7 @@ export default React.memo(function SignUpForm() {
   const [loading, setLoading] = useState(false);
   const { showToast } = useToast();
 
-  const router = useRouter();
+  const { push, replace } = useSafeNavigate();
 
   const { lang } = useAuthData();
   const { signUp, setAuthError } = useAuthActions();
@@ -151,8 +151,8 @@ export default React.memo(function SignUpForm() {
   // دالة التوجيه بعد النجاح
   const redirectToApp = useCallback(() => {
     setForm({ name: "", email: "", phone: "", password: "" });
-    router.replace("/(tabs)");
-  }, [router]);
+    replace("/(tabs)");
+  }, [replace]);
 
   // دالة معالجة الأخطاء
   const getErrorMessage = useCallback(
@@ -210,7 +210,7 @@ export default React.memo(function SignUpForm() {
           phone: form.phone,
         });
 
-        router.push("/modal");
+        push("/modal");
       } else {
         showSuccessMessage(
           translations.AccountCreated || "Account created successfully!"
@@ -239,13 +239,13 @@ export default React.memo(function SignUpForm() {
     redirectToApp,
     translations,
     setAuthError,
-    router,
+    push,
   ]);
 
   // دالة الانتقال لصفحة الشروط
   const handlePrivacyPolicy = useCallback(() => {
-    router.push("/screens/TermsPage");
-  }, [router]);
+    push("/screens/TermsPage");
+  }, [push]);
 
   // حساب ما إذا كان النموذج صالح
   const isFormValid = useMemo(() => {

@@ -1,6 +1,6 @@
+import Header from "@/components/comon/Header";
 import LikeCard from "@/components/Likes/LikeCard";
 import LikeCardSkeleton from "@/components/Likes/LikeCardSkeleton";
-import NavTop from "@/components/Products/NavTop";
 import NotfoundPage from "@/components/ui/NotfoundPage";
 import GetCityName from "@/constants/GetArabicCityName";
 import { translationsLikes } from "@/constants/langs/LikesLang";
@@ -22,7 +22,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 const Likes = () => {
   const [products, setProducts] = useState<ProductList[]>([]);
@@ -237,34 +236,26 @@ const Likes = () => {
   }, [user?.id, fetchLikedProducts]);
 
   return (
-    <SafeAreaView style={{ flex: 1 }} className="bg-bgcolor">
-      <View style={{ paddingHorizontal: 3 }}>
-        <NavTop title={t.title} />
-        {loading && !refreshing ? (
-          <LikeCardSkeleton />
-        ) : (
-          <FlatList
-            data={products}
-            showsVerticalScrollIndicator={false}
-            keyExtractor={keyExtractor}
-            renderItem={renderProduct}
-            ListEmptyComponent={renderEmptyComponent}
-            refreshControl={refreshControl}
-            contentContainerStyle={contentContainerStyle}
-            removeClippedSubviews={true}
-            maxToRenderPerBatch={10}
-            windowSize={10}
-            initialNumToRender={10}
-            // إزالة getItemLayout لأن حجم العناصر غير ثابت
-            // getItemLayout={(data, index) => ({
-            //   length: 200,
-            //   offset: 200 * index,
-            //   index,
-            // })}
-          />
-        )}
-      </View>
-    </SafeAreaView>
+    <View style={{ paddingHorizontal: 3, flex: 1 }}>
+      <Header title={t.title} />
+      {loading && !refreshing ? (
+        <LikeCardSkeleton />
+      ) : (
+        <FlatList
+          data={products}
+          showsVerticalScrollIndicator={false}
+          keyExtractor={keyExtractor}
+          renderItem={renderProduct}
+          ListEmptyComponent={renderEmptyComponent}
+          refreshControl={refreshControl}
+          contentContainerStyle={contentContainerStyle}
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={10}
+          windowSize={10}
+          initialNumToRender={10}
+        />
+      )}
+    </View>
   );
 };
 

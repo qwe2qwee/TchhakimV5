@@ -1,7 +1,7 @@
 import { useAuthData } from "@/hooks/useAuth";
 import { useEditStore } from "@/stores/EditStore";
 import { ProductList } from "@/types/product";
-import { useRouter } from "expo-router";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
@@ -43,7 +43,8 @@ const getResponsiveSize = () => {
 };
 
 const UserTop: React.FC<UserTopProps> = ({ timeAgo, city, item, onDelete }) => {
-  const router = useRouter();
+  const { push } = useSafeNavigate();
+
   const responsiveSize = getResponsiveSize();
 
   const [isDeleteModalVisible, setDeleteModalVisible] = useState(false);
@@ -56,7 +57,7 @@ const UserTop: React.FC<UserTopProps> = ({ timeAgo, city, item, onDelete }) => {
   const handleEditPress = () => {
     clearProductData();
     setProductData(item);
-    router.push(`/screens/[edit]`);
+    push(`/screens/[edit]`);
   };
 
   const handleDeletePress = () => {

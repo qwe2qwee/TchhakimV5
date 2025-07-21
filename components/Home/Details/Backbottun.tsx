@@ -1,4 +1,5 @@
 import { icons, THEME } from "@/constants";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { router } from "expo-router";
 import React, { useCallback } from "react";
 import {
@@ -48,6 +49,8 @@ const BackButton: React.FC<BackButtonProps> = ({
   go = "l",
   testID = "back-button",
 }) => {
+  const { replace } = useSafeNavigate();
+
   const sizeConfigs: Record<string, SizeConfig> = {
     small: {
       container: { width: 36, height: 36 },
@@ -108,7 +111,7 @@ const BackButton: React.FC<BackButtonProps> = ({
       if (router.canGoBack()) {
         router.back();
       } else {
-        router.replace("/(tabs)");
+        replace("/(tabs)");
       }
     }
   }, [onBack, disabled]);

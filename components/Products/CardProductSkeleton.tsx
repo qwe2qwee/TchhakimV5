@@ -1,61 +1,256 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Dimensions, StyleSheet, View } from "react-native";
+import { THEME } from "../../constants";
 
-const { width: screenWidth } = Dimensions.get("window");
+const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
+
+// نفس منطق الأحجام من الكارت الأصلي
+const getDynamicSizes = () => {
+  const isSmallScreen = screenHeight < 650 || screenWidth < 360;
+  const isMediumScreen = !isSmallScreen && screenWidth < 800;
+  const isLargeScreen = screenHeight >= 800;
+
+  return {
+    containerPadding: isSmallScreen
+      ? 14
+      : isMediumScreen
+      ? 16
+      : isLargeScreen
+      ? 20
+      : 24,
+    containerMarginHorizontal: isSmallScreen
+      ? 2
+      : isMediumScreen
+      ? 3
+      : isLargeScreen
+      ? 4
+      : 6,
+
+    // User section
+    profileSize: isSmallScreen ? 40 : isMediumScreen ? 45 : 50,
+    userNameWidth: isSmallScreen ? 100 : isMediumScreen ? 120 : 140,
+    userNameHeight: isSmallScreen ? 14 : isMediumScreen ? 15 : 17,
+    metaHeight: isSmallScreen ? 10 : isMediumScreen ? 11 : 12,
+    actionBtnSize: isSmallScreen ? 36 : isMediumScreen ? 40 : 44,
+
+    // Card content
+    titleHeight: isSmallScreen ? 15 : isMediumScreen ? 17 : 19,
+    descHeight: isSmallScreen ? 13 : isMediumScreen ? 14 : 15,
+    priceWidth: isSmallScreen ? 80 : isMediumScreen ? 90 : 100,
+    priceHeight: isSmallScreen ? 28 : isMediumScreen ? 30 : 32,
+    imageSize: isSmallScreen
+      ? 90
+      : isMediumScreen
+      ? 100
+      : isLargeScreen
+      ? 120
+      : 140,
+    viewBadgeWidth: isSmallScreen ? 50 : isMediumScreen ? 55 : 60,
+    viewBadgeHeight: isSmallScreen ? 20 : isMediumScreen ? 22 : 24,
+  };
+};
 
 const CardProductSkeleton = () => {
-  const opacity = useRef(new Animated.Value(0.3)).current;
+  const opacity = useRef(new Animated.Value(0.4)).current;
+  const sizes = getDynamicSizes();
 
   useEffect(() => {
-    const pulse = () => {
+    const pulse = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, {
-          toValue: 1,
-          duration: 800,
+          toValue: 0.8,
+          duration: 1000,
           useNativeDriver: true,
         }),
         Animated.timing(opacity, {
-          toValue: 0.3,
-          duration: 800,
+          toValue: 0.4,
+          duration: 1000,
           useNativeDriver: true,
         }),
-      ]).start(() => pulse());
-    };
-    pulse();
+      ])
+    );
+    pulse.start();
+
+    return () => pulse.stop();
   }, [opacity]);
 
+  const SkeletonBox = ({ style }: { style: any }) => (
+    <Animated.View style={[style, { opacity }]} />
+  );
+
   return (
-    <View style={styles.cardContainer}>
+    <View
+      style={[
+        styles.cardContainer,
+        {
+          marginHorizontal: sizes.containerMarginHorizontal,
+        },
+      ]}
+    >
       {/* UserTop Skeleton */}
-      <View style={styles.userTopContainer}>
+      <View
+        style={[
+          styles.userTopContainer,
+          {
+            padding: sizes.containerPadding,
+          },
+        ]}
+      >
         <View style={styles.userSection}>
-          <Animated.View style={[styles.profileImage, { opacity }]} />
-          <View style={styles.userTextContainer}>
-            <Animated.View style={[styles.userName, { opacity }]} />
-            <View style={styles.userMeta}>
-              <Animated.View style={[styles.metaLine, { opacity }]} />
-              <Animated.View
-                style={[styles.metaLine, { opacity, width: 50 }]}
+          {/* Profile Image */}
+          <SkeletonBox
+            style={[
+              styles.profileImage,
+              {
+                width: sizes.profileSize,
+                height: sizes.profileSize,
+                borderRadius: sizes.profileSize / 2,
+              },
+            ]}
+          />
+
+          {/* User Info */}
+          <View style={styles.userInfo}>
+            <SkeletonBox
+              style={[
+                styles.userName,
+                {
+                  width: sizes.userNameWidth,
+                  height: sizes.userNameHeight,
+                },
+              ]}
+            />
+            <View style={styles.metaRow}>
+              <SkeletonBox
+                style={[
+                  styles.metaItem,
+                  {
+                    width: 60,
+                    height: sizes.metaHeight,
+                  },
+                ]}
+              />
+              <SkeletonBox
+                style={[
+                  styles.metaItem,
+                  {
+                    width: 50,
+                    height: sizes.metaHeight,
+                  },
+                ]}
               />
             </View>
           </View>
         </View>
+
+        {/* Action Buttons */}
         <View style={styles.actions}>
-          <Animated.View style={[styles.actionBtn, { opacity }]} />
-          <Animated.View style={[styles.actionBtn, { opacity }]} />
+          <SkeletonBox
+            style={[
+              styles.actionBtn,
+              {
+                width: sizes.actionBtnSize,
+                height: sizes.actionBtnSize,
+                borderRadius: sizes.actionBtnSize / 2,
+              },
+            ]}
+          />
+          <SkeletonBox
+            style={[
+              styles.actionBtn,
+              {
+                width: sizes.actionBtnSize,
+                height: sizes.actionBtnSize,
+                borderRadius: sizes.actionBtnSize / 2,
+              },
+            ]}
+          />
         </View>
       </View>
 
       {/* CardPP Skeleton */}
-      <View style={styles.cardContent}>
+      <View
+        style={[
+          styles.cardContent,
+          {
+            padding: sizes.containerPadding,
+          },
+        ]}
+      >
+        {/* Info Section */}
         <View style={styles.infoSection}>
-          <Animated.View style={[styles.titleLine, { opacity }]} />
-          <Animated.View style={[styles.descLine, { opacity }]} />
-          <Animated.View style={[styles.priceTag, { opacity }]} />
+          {/* Product Name */}
+          <SkeletonBox
+            style={[
+              styles.titleLine,
+              {
+                height: sizes.titleHeight,
+              },
+            ]}
+          />
+          <SkeletonBox
+            style={[
+              styles.titleLine,
+              {
+                width: "60%",
+                height: sizes.titleHeight,
+              },
+            ]}
+          />
+
+          {/* Description */}
+          <SkeletonBox
+            style={[
+              styles.descLine,
+              {
+                height: sizes.descHeight,
+              },
+            ]}
+          />
+          <SkeletonBox
+            style={[
+              styles.descLine,
+              {
+                width: "80%",
+                height: sizes.descHeight,
+              },
+            ]}
+          />
+
+          {/* Price Badge */}
+          <View style={styles.priceContainer}>
+            <SkeletonBox
+              style={[
+                styles.priceTag,
+                {
+                  width: sizes.priceWidth,
+                  height: sizes.priceHeight,
+                },
+              ]}
+            />
+          </View>
         </View>
+
+        {/* Image Section */}
         <View style={styles.imageSection}>
-          <Animated.View style={[styles.productImage, { opacity }]} />
-          <Animated.View style={[styles.viewBadge, { opacity }]} />
+          <SkeletonBox
+            style={[
+              styles.productImage,
+              {
+                width: sizes.imageSize,
+                height: sizes.imageSize,
+              },
+            ]}
+          />
+          <SkeletonBox
+            style={[
+              styles.viewBadge,
+              {
+                width: sizes.viewBadgeWidth,
+                height: sizes.viewBadgeHeight,
+              },
+            ]}
+          />
         </View>
       </View>
     </View>
@@ -65,17 +260,26 @@ const CardProductSkeleton = () => {
 const styles = StyleSheet.create({
   cardContainer: {
     backgroundColor: "#fff",
-    borderRadius: 20,
+    borderBottomEndRadius: THEME.BORDER_RADIUS.sm,
+    borderBottomStartRadius: THEME.BORDER_RADIUS.sm,
+    borderTopEndRadius: THEME.BORDER_RADIUS.sm,
+    borderTopStartRadius: THEME.BORDER_RADIUS.sm,
     borderWidth: 1,
     borderColor: "#e5e7eb",
-    marginHorizontal: 4,
-    marginBottom: 16,
+    marginBottom: 12,
     overflow: "hidden",
   },
+
+  // UserTop Skeleton Styles
   userTopContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
-    padding: 20,
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    borderTopEndRadius: THEME.BORDER_RADIUS.sm,
+    borderTopStartRadius: THEME.BORDER_RADIUS.sm,
+    borderBottomWidth: 0,
+    minHeight: 60,
   },
   userSection: {
     flexDirection: "row",
@@ -83,91 +287,85 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   profileImage: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
     backgroundColor: "#e5e7eb",
-    marginRight: 10,
+    marginRight: 12,
   },
-  userTextContainer: {
+  userInfo: {
     flex: 1,
     justifyContent: "center",
   },
   userName: {
-    width: 120,
-    height: 14,
-    borderRadius: 4,
     backgroundColor: "#e5e7eb",
-    marginBottom: 8,
+    borderRadius: 4,
+    marginBottom: 6,
   },
-  userMeta: {
+  metaRow: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
   },
-  metaLine: {
-    height: 10,
-    width: 60,
-    borderRadius: 4,
-    backgroundColor: "#e5e7eb",
+  metaItem: {
+    backgroundColor: "#f3f4f6",
+    borderRadius: 3,
   },
   actions: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
   },
   actionBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
     backgroundColor: "#f3f4f6",
     borderWidth: 1,
     borderColor: "#e5e7eb",
   },
 
+  // CardPP Skeleton Styles
   cardContent: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    padding: 20,
+    backgroundColor: "#fff",
+    borderBottomEndRadius: THEME.BORDER_RADIUS.sm,
+    borderBottomStartRadius: THEME.BORDER_RADIUS.sm,
+    borderTopWidth: 0,
   },
   infoSection: {
     flex: 1,
+    justifyContent: "space-between",
     paddingRight: 20,
+    minHeight: 120,
   },
   titleLine: {
-    width: "80%",
-    height: 16,
-    borderRadius: 6,
+    width: "85%",
     backgroundColor: "#e5e7eb",
-    marginBottom: 10,
+    borderRadius: 4,
+    marginBottom: 4,
   },
   descLine: {
     width: "100%",
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: "#e5e7eb",
-    marginBottom: 20,
+    backgroundColor: "#f3f4f6",
+    borderRadius: 3,
+    marginBottom: 2,
+  },
+  priceContainer: {
+    marginTop: "auto",
+    alignItems: "flex-start",
   },
   priceTag: {
-    width: 100,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: "#FF5C39",
+    backgroundColor: "#e5e7eb",
+    borderRadius: THEME.BORDER_RADIUS.sm,
   },
   imageSection: {
     alignItems: "center",
     justifyContent: "space-between",
+    minHeight: 120,
   },
   productImage: {
-    width: screenWidth > 380 ? 120 : 110,
-    height: screenWidth > 380 ? 120 : 110,
-    borderRadius: 15,
     backgroundColor: "#e5e7eb",
+    borderRadius: 16,
     marginBottom: 12,
   },
   viewBadge: {
-    width: 60,
-    height: 24,
+    backgroundColor: "#f8fafc",
     borderRadius: 12,
-    backgroundColor: "#f3f4f6",
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
   },
 });
 

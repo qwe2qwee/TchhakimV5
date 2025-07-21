@@ -3,7 +3,8 @@ import { translationIsSideGuest } from "@/constants/langs/HomeLang";
 import { useAuthData } from "@/hooks/useAuth";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { SidebarProps } from "@/types/home";
-import { router, useNavigation } from "expo-router";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
+import { useNavigation } from "expo-router";
 import React, { useCallback, useEffect, useMemo } from "react";
 import {
   Animated,
@@ -22,6 +23,7 @@ const IsSideGuest = React.memo(({ onClose, open }: SidebarProps) => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const responsive = useResponsive();
+  const { push } = useSafeNavigate();
 
   // Get the actual sidebar state from store (this is what controls the sidebar)
   const issidebarOpen = useAuthStore((state) => state.sidebarOpen);
@@ -192,7 +194,7 @@ const IsSideGuest = React.memo(({ onClose, open }: SidebarProps) => {
   }, [setSidebarOpen]);
 
   const handleLogin = useCallback(() => {
-    router.push("/(auth)");
+    push("/(auth)");
     handleClose();
   }, [handleClose]);
 

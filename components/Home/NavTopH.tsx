@@ -1,5 +1,5 @@
 import { NavTopHProps } from "@/types/home";
-import { useRouter } from "expo-router";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import React, { memo, useCallback, useMemo } from "react";
 import {
   Dimensions,
@@ -31,15 +31,15 @@ const getResponsiveSizes = () => {
 
 const NavTopH: React.FC<NavTopHProps> = memo(
   ({ title, containerStyle = {}, logo = false, toggleSidebar }) => {
-    const router = useRouter();
+    const { push } = useSafeNavigate();
 
     // استخدم useMemo لتجنب إعادة حساب الأحجام في كل render
     const sizes = useMemo(() => getResponsiveSizes(), []);
 
     // استخدم useCallback لتجنب إعادة إنشاء الدالة في كل render
     const handleSearchPress = useCallback(() => {
-      router.push(`/screens/search`);
-    }, [router]);
+      push(`/screens/search`);
+    }, [push]);
 
     // استخدم useMemo لتجنب إعادة إنشاء الـ styles في كل render
     const dynamicStyles = useMemo(

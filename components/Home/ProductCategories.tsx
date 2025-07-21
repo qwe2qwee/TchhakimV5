@@ -1,7 +1,7 @@
 import { CATEGORIES } from "@/constants";
 import { useAuthData } from "@/hooks/useAuth";
 import { Category } from "@/types/home";
-import { useRouter } from "expo-router";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import React, { useCallback } from "react";
 import {
   Dimensions,
@@ -15,7 +15,6 @@ import {
 
 const { width: screenWidth } = Dimensions.get("window");
 
-// ⚙️ Responsive sizing
 const getResponsiveSizes = () => {
   const isSmallDevice = screenWidth < 350;
   const isMediumDevice = screenWidth < 400;
@@ -33,14 +32,13 @@ const getResponsiveSizes = () => {
 };
 
 const ProductCategories: React.FC = () => {
-  const router = useRouter();
+  const { push } = useSafeNavigate();
   const { lang } = useAuthData();
   const sizes = getResponsiveSizes();
 
-  // ✅ التنقل للصفحة عند الضغط
   const handleCategoryPress = useCallback(
     (item: Category) => {
-      router.push({
+      push({
         pathname: "/screens/Categories",
         params: {
           category: item.category,
@@ -49,10 +47,9 @@ const ProductCategories: React.FC = () => {
         },
       });
     },
-    [router, lang]
+    [push, lang]
   );
 
-  // ✅ عرض كل عنصر تصنيف
   const renderCategoryItem = ({
     item,
     index,
@@ -73,7 +70,7 @@ const ProductCategories: React.FC = () => {
         style={styles.categoryButton}
         onPress={() => handleCategoryPress(item)}
         activeOpacity={0.6}
-        accessible={true}
+        accessible
         accessibilityLabel={`اختر ${item.title[lang]}`}
         accessibilityRole="button"
       >
@@ -95,7 +92,7 @@ const ProductCategories: React.FC = () => {
               tintColor: "#333333",
             }}
             resizeMode="contain"
-            defaultSource={require("@/assets/images/fallback.png")} // Fallback محلي في حالة الفشل
+            defaultSource={require("@/assets/images/fallback.png")}
           />
         </View>
       </TouchableOpacity>
@@ -131,7 +128,6 @@ const ProductCategories: React.FC = () => {
   );
 };
 
-// 🎨 الأنماط
 const styles = StyleSheet.create({
   container: {
     paddingVertical: 8,

@@ -4,8 +4,8 @@ import {
   ResponsiveDimensions,
   ThemeColors,
 } from "@/types/authTypes";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import React, { useCallback, useMemo } from "react";
 import {
   FlexAlignType,
@@ -152,7 +152,8 @@ export const GuestPrompt = React.memo(
     onPressOverride,
     theme,
   }: GuestPromptProps) => {
-    const router = useRouter();
+    const { push } = useSafeNavigate();
+
     const { width: screenWidth, height: screenHeight } = useWindowDimensions();
     const colorScheme = useColorScheme();
 
@@ -221,11 +222,11 @@ export const GuestPrompt = React.memo(
 
     // Memoize navigation handler to prevent recreation on every render
     const handleSignInPress = useCallback(() => {
-      router.push({
+      push({
         pathname: "/(auth)",
         params: { page: "sign-in" },
       });
-    }, [router]);
+    }, [push]);
 
     // Memoize the final press handler
     const handlePress = useCallback(() => {

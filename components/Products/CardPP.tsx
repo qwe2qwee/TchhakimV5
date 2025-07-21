@@ -135,7 +135,7 @@ const getDynamicSizes = () => {
       : isMediumScreen
       ? 14
       : isLargeScreen
-      ? 16
+      ? 10
       : 20,
     priceBadgePaddingVertical: isSmallScreen
       ? 8
@@ -337,8 +337,8 @@ const CardPP: React.FC<CardPPProps> = ({ item, language = "en" }) => {
     },
     priceBadge: {
       backgroundColor: THEME.COLORS.primary,
-      paddingHorizontal: sizes.priceBadgePaddingHorizontal,
-      paddingVertical: sizes.priceBadgePaddingVertical,
+      paddingHorizontal: sizes.priceBadgePaddingHorizontal - 4,
+      paddingVertical: sizes.priceBadgePaddingVertical - 4,
       borderRadius: THEME.BORDER_RADIUS.sm,
       borderWidth: sizes.borderWidth,
       borderColor: THEME.COLORS.primary,

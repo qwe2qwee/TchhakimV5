@@ -1,4 +1,4 @@
-import NavTop from "@/components/Products/NavTop";
+import Header from "@/components/comon/Header";
 import { useAuth } from "@/hooks/useAuth";
 import { FontAwesome } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
@@ -12,7 +12,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 const { width, height } = Dimensions.get("window");
 
@@ -253,10 +252,10 @@ export default function SupportPage() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        <NavTop title={t.title} />
+    <View style={{ flex: 1, backgroundColor: COLORS.background }}>
+      <Header title={t.title} />
 
+      <View style={[styles.content, styles.container]}>
         {/* Header Section */}
         <Animated.View
           style={[
@@ -364,7 +363,7 @@ export default function SupportPage() {
           </View>
         </Animated.View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

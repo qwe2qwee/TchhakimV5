@@ -1,4 +1,4 @@
-import NavTop from "@/components/Products/NavTop";
+import Header from "@/components/comon/Header";
 import { icons } from "@/constants";
 import { translationTerms } from "@/constants/langs/Terms";
 import { useAuth } from "@/hooks/useAuth";
@@ -14,7 +14,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 const { width, height } = Dimensions.get("window");
 
@@ -167,13 +166,9 @@ export default function TermsPage() {
       expandable: true, // ✅ بدّل إلى true
     },
     {
-      title:
-        lang === "en"
-          ? "Commission Payment Policy"
-          : lang === "ar"
-          ? "سياسة دفع العمولة"
-          : "Politique de paiement de la commission",
-      content: t.commissionPolicy,
+      title: t.sectionThreeTitle || "Article Two",
+
+      content: t.contentPolicy,
       expandable: true, // هذا كان بالفعل true
     },
   ];
@@ -230,14 +225,13 @@ export default function TermsPage() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
+      <Header title={""} showBackButton={true} go="r" />
       <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <NavTop title={""} />
-
         {/* Header Section */}
         <Animated.View
           style={[
@@ -333,7 +327,7 @@ export default function TermsPage() {
           </Text>
         </Animated.View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

@@ -7,8 +7,9 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
 import { useProductDetailsStore } from "@/stores/useProductDetails";
 import { SidebarMessage, UserPresence } from "@/types/home";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { Image } from "expo-image";
-import { router, useNavigation } from "expo-router";
+import { useNavigation } from "expo-router";
 import React, {
   useCallback,
   useEffect,
@@ -242,6 +243,8 @@ const Sidebar = React.memo(() => {
   const t = translationSidebar[lang];
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+      const { push } = useSafeNavigate();
+  
 
   // استخدام useWindowDimensions للحصول على أبعاد ديناميكية
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
@@ -669,9 +672,9 @@ const Sidebar = React.memo(() => {
       // التنقل أولاً
       if (type === "product") {
         setProductId(relatedId);
-        router.push(`/screens/ProductDetailsPageN`);
+        push(`/screens/ProductDetailsPageN`);
       } else {
-        router.push({
+        push({
           pathname: "/screens/ChatRoom/[chatId]",
           params: { chatId: relatedId },
         });

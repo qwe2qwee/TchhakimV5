@@ -8,9 +8,10 @@ import {
 } from "@/lib/lastSeenTracker";
 import { cleanOldCache } from "@/lib/services/audioCache";
 import { ChatService } from "@/lib/services/chat-list-service";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { useFonts } from "expo-font";
 import * as Location from "expo-location";
-import { router, Stack, useSegments } from "expo-router";
+import { Stack, useSegments } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, I18nManager, StyleSheet, View } from "react-native";
 import { SystemBars } from "react-native-edge-to-edge";
@@ -27,6 +28,8 @@ type LocationPermissionStatus = "granted" | "denied" | "error" | null;
 export default function RootLayout() {
   const { user, isInitialized, isAppFirstLoad, lang } = useAuthData();
   const { initializeAuth } = useAuthActions();
+  const { replace } = useSafeNavigate();
+
   const authComputed = useAuthComputed();
 
   // Add state to track location permission status with proper typing
@@ -133,11 +136,10 @@ export default function RootLayout() {
     const inApp = segments[0] === "(tabs)" || segments[0] === "screens";
     const isRoot = !segments.length;
 
-    if (user === null && (inApp || isRoot))
-      router.replace("/(auth)/Onboarding");
-    else if (authComputed.isGuest && isRoot) router.replace("/(tabs)");
+    if (user === null && (inApp || isRoot)) replace("/(auth)/Onboarding");
+    else if (authComputed.isGuest && isRoot) replace("/(tabs)");
     else if (!authComputed.isGuest && user && (inAuth || isRoot))
-      router.replace("/(tabs)");
+      replace("/(tabs)");
   }, [
     user,
     segments,

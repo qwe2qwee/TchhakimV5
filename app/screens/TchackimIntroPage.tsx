@@ -1,14 +1,16 @@
-import NavTop from "@/components/Products/NavTop";
+import Header from "@/components/comon/Header";
+import { THEME } from "@/constants";
 import { translationAbout } from "@/constants/langs/translationAbout";
 import { useAuth } from "@/hooks/useAuth";
 import React from "react";
 import {
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
+  View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function TchackimIntroPage() {
   const { lang } = useAuth();
@@ -20,6 +22,15 @@ export default function TchackimIntroPage() {
   const containerPadding = Math.max(16, width * 0.05);
 
   const t = translationAbout[lang];
+
+  // Handle external link opening (for Plus+ features)
+  const handleExternalLink = async () => {
+    const url = "https://tchackim.com"; // Replace with your actual website
+    const canOpen = await Linking.canOpenURL(url);
+    if (canOpen) {
+      await Linking.openURL(url);
+    }
+  };
 
   // Dynamic styles based on screen size
   const dynamicStyles = StyleSheet.create({
@@ -35,7 +46,7 @@ export default function TchackimIntroPage() {
       fontWeight: "bold",
       marginBottom: Math.max(16, height * 0.025),
       textAlign: "center",
-      color: "#1a1a1a",
+      color: THEME.COLORS.primary || "#1a1a1a",
       letterSpacing: 0.5,
       lineHeight: isLargeScreen
         ? 40
@@ -62,9 +73,9 @@ export default function TchackimIntroPage() {
         ? 20
         : Math.max(17, width * 0.045),
       fontWeight: "700",
-      marginTop: Math.max(20, height * 0.025),
+      marginTop: Math.max(24, height * 0.03),
       marginBottom: Math.max(12, height * 0.015),
-      color: "#111827",
+      color: THEME.COLORS.primary || "#111827",
       textAlign: lang === "ar" ? "right" : "left",
       letterSpacing: 0.3,
     },
@@ -75,7 +86,7 @@ export default function TchackimIntroPage() {
         ? 18
         : Math.max(16, width * 0.042),
       fontWeight: "600",
-      marginTop: Math.max(16, height * 0.02),
+      marginTop: Math.max(20, height * 0.025),
       marginBottom: Math.max(10, height * 0.012),
       color: "#1f2937",
       textAlign: lang === "ar" ? "right" : "left",
@@ -88,13 +99,13 @@ export default function TchackimIntroPage() {
         ? 15
         : Math.max(14, width * 0.037),
       lineHeight: isLargeScreen
-        ? 24
+        ? 26
         : isTablet
-        ? 22
-        : Math.max(20, width * 0.055),
+        ? 24
+        : Math.max(22, width * 0.058),
       marginLeft: lang === "ar" ? 0 : Math.max(12, width * 0.03),
       marginRight: lang === "ar" ? Math.max(12, width * 0.03) : 0,
-      marginBottom: Math.max(6, height * 0.008),
+      marginBottom: Math.max(8, height * 0.01),
       color: "#4b5563",
       textAlign: lang === "ar" ? "right" : "left",
       paddingHorizontal: isTablet ? 10 : 5,
@@ -106,13 +117,13 @@ export default function TchackimIntroPage() {
         ? 14
         : Math.max(13, width * 0.035),
       lineHeight: isLargeScreen
-        ? 22
+        ? 24
         : isTablet
-        ? 20
-        : Math.max(18, width * 0.05),
+        ? 22
+        : Math.max(20, width * 0.052),
       marginLeft: lang === "ar" ? 0 : Math.max(12, width * 0.03),
       marginRight: lang === "ar" ? Math.max(12, width * 0.03) : 0,
-      marginBottom: Math.max(4, height * 0.006),
+      marginBottom: Math.max(6, height * 0.008),
       color: "#4b5563",
       textAlign: lang === "ar" ? "right" : "left",
       paddingHorizontal: isTablet ? 10 : 5,
@@ -124,23 +135,28 @@ export default function TchackimIntroPage() {
         ? 13
         : Math.max(12, width * 0.032),
       lineHeight: isLargeScreen
-        ? 20
+        ? 22
         : isTablet
-        ? 18
-        : Math.max(16, width * 0.045),
-      marginTop: Math.max(12, height * 0.015),
-      marginBottom: Math.max(16, height * 0.02),
+        ? 20
+        : Math.max(18, width * 0.048),
+      marginTop: Math.max(16, height * 0.02),
+      marginBottom: Math.max(20, height * 0.025),
       color: "#6b7280",
       textAlign: lang === "ar" ? "right" : "left",
-      paddingHorizontal: isTablet ? 20 : 10,
+      paddingHorizontal: Math.max(16, width * 0.04),
+      paddingVertical: Math.max(12, height * 0.015),
       fontStyle: "italic",
-      backgroundColor: "#f9fafb",
-      padding: Math.max(12, width * 0.03),
-      borderRadius: 8,
-      borderLeftWidth: lang === "ar" ? 0 : 3,
-      borderRightWidth: lang === "ar" ? 3 : 0,
-      borderLeftColor: "#3b82f6",
-      borderRightColor: "#3b82f6",
+      backgroundColor: "#f0f9ff",
+      borderRadius: 12,
+      borderLeftWidth: lang === "ar" ? 0 : 4,
+      borderRightWidth: lang === "ar" ? 4 : 0,
+      borderLeftColor: THEME.COLORS.primary || "#3b82f6",
+      borderRightColor: THEME.COLORS.primary || "#3b82f6",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 3,
+      elevation: 1,
     },
     whyPoint: {
       fontSize: isLargeScreen
@@ -149,18 +165,66 @@ export default function TchackimIntroPage() {
         ? 15
         : Math.max(14, width * 0.037),
       lineHeight: isLargeScreen
-        ? 24
+        ? 26
         : isTablet
-        ? 22
-        : Math.max(20, width * 0.055),
-      marginBottom: Math.max(8, height * 0.01),
+        ? 24
+        : Math.max(22, width * 0.058),
+      marginBottom: Math.max(10, height * 0.012),
       color: "#059669",
       textAlign: lang === "ar" ? "right" : "left",
       paddingHorizontal: isTablet ? 10 : 5,
       fontWeight: "500",
     },
+    plusSection: {
+      backgroundColor: "#fef3c7",
+      borderRadius: 16,
+      padding: Math.max(16, width * 0.04),
+      marginVertical: Math.max(16, height * 0.02),
+      borderWidth: 1,
+      borderColor: "#fbbf24",
+    },
+    plusTitle: {
+      fontSize: isLargeScreen
+        ? 22
+        : isTablet
+        ? 20
+        : Math.max(17, width * 0.045),
+      fontWeight: "700",
+      color: "#92400e",
+      textAlign: lang === "ar" ? "right" : "left",
+      marginBottom: Math.max(8, height * 0.01),
+    },
+    plusSubtitle: {
+      fontSize: isLargeScreen
+        ? 16
+        : isTablet
+        ? 15
+        : Math.max(14, width * 0.037),
+      color: "#a16207",
+      textAlign: lang === "ar" ? "right" : "left",
+      marginBottom: Math.max(12, height * 0.015),
+      fontWeight: "500",
+    },
+    externalLinkButton: {
+      backgroundColor: THEME.COLORS.primary || "#3b82f6",
+      paddingVertical: Math.max(12, height * 0.015),
+      paddingHorizontal: Math.max(20, width * 0.05),
+      borderRadius: 8,
+      marginTop: Math.max(12, height * 0.015),
+      alignSelf: lang === "ar" ? "flex-end" : "flex-start",
+    },
+    externalLinkText: {
+      color: "#ffffff",
+      fontSize: isLargeScreen
+        ? 16
+        : isTablet
+        ? 15
+        : Math.max(14, width * 0.037),
+      fontWeight: "600",
+      textAlign: "center",
+    },
     footer: {
-      marginTop: Math.max(30, height * 0.04),
+      marginTop: Math.max(40, height * 0.05),
       fontSize: isLargeScreen
         ? 14
         : isTablet
@@ -174,24 +238,35 @@ export default function TchackimIntroPage() {
         : isTablet
         ? 18
         : Math.max(16, width * 0.045),
+      paddingTop: Math.max(20, height * 0.025),
+      borderTopWidth: 1,
+      borderTopColor: "#e5e7eb",
+    },
+    separatorLine: {
+      height: 1,
+      backgroundColor: "#e5e7eb",
+      marginVertical: Math.max(20, height * 0.025),
+      marginHorizontal: Math.max(20, width * 0.05),
     },
   });
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#ffffff" }}>
+    <View style={{ flex: 1, backgroundColor: THEME.COLORS.background }}>
+      <Header title={""} showBackButton={true} go="r" />
+
       <ScrollView
         contentContainerStyle={dynamicStyles.container}
         showsVerticalScrollIndicator={false}
         bounces={true}
         alwaysBounceVertical={false}
       >
-        <NavTop title={""} />
-
         {/* Main Title */}
         <Text style={dynamicStyles.title}>{t.title}</Text>
 
         {/* Description */}
         <Text style={dynamicStyles.paragraph}>{t.description}</Text>
+
+        <View style={dynamicStyles.separatorLine} />
 
         {/* Target Audience */}
         <Text style={dynamicStyles.sectionTitle}>{t.targetTitle}</Text>
@@ -209,27 +284,7 @@ export default function TchackimIntroPage() {
           </Text>
         ))}
 
-        {/* Plus Features Section */}
-        <Text style={dynamicStyles.sectionTitle}>{t.plusFeatures.title}</Text>
-        <Text style={dynamicStyles.paragraph}>{t.plusFeatures.subtitle}</Text>
-        {t.plusFeatures.items.map((item, index) => (
-          <Text key={index} style={dynamicStyles.bullet}>
-            {lang === "ar" ? "•" : "•"} {item}
-          </Text>
-        ))}
-
-        {/* How to Activate Plus */}
-        <Text style={dynamicStyles.subsectionTitle}>
-          {t.plusFeatures.howToActivateTitle}
-        </Text>
-        {t.plusFeatures.steps.map((step, index) => (
-          <Text key={index} style={dynamicStyles.stepBullet}>
-            {index + 1}. {step}
-          </Text>
-        ))}
-
-        {/* Plus Features Note */}
-        <Text style={dynamicStyles.note}>{t.plusFeatures.note}</Text>
+        <View style={dynamicStyles.separatorLine} />
 
         {/* About Platform Section */}
         <Text style={dynamicStyles.sectionTitle}>
@@ -267,7 +322,6 @@ export default function TchackimIntroPage() {
             {lang === "ar" ? "•" : "•"} {category}
           </Text>
         ))}
-
         {/* Vision */}
         <Text style={dynamicStyles.subsectionTitle}>
           {t.aboutPlatform.vision.title}
@@ -289,6 +343,6 @@ export default function TchackimIntroPage() {
         {/* Footer */}
         <Text style={dynamicStyles.footer}>{t.copyright}</Text>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import React, {
   memo,
   useCallback,
@@ -97,6 +97,7 @@ const ListC: React.FC<ListCProps> = memo(
     const [isPressed, setIsPressed] = useState(false);
     const scaleValue = useRef(new Animated.Value(1)).current;
     const [navigationInProgress, setNavigationInProgress] = useState(false);
+    const { push } = useSafeNavigate();
 
     // Clean and normalize the navigation path
     const normalizeNavigationPath = useCallback((path: string): string => {
@@ -161,13 +162,13 @@ const ListC: React.FC<ListCProps> = memo(
           // Use different navigation methods based on path
           if (params && Object.keys(params).length > 0) {
             // Navigate with parameters
-            await router.push({
+            push({
               pathname: cleanPath as any,
               params: params,
             });
           } else {
             // Simple navigation
-            await router.push(cleanPath as any);
+            push(cleanPath as any);
           }
 
           console.log("Navigation successful");

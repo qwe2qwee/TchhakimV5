@@ -5,6 +5,7 @@ import { THEME, useResponsive } from "@/constants"; // Import your theme
 import { translationModal } from "@/constants/langs/AuthLang";
 import { useAuthActions, useAuthData } from "@/hooks/useAuth";
 import { useAuthStoreStatuss } from "@/stores/useModal";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
@@ -27,6 +28,7 @@ export default function CodeVerificationModal() {
   const [otpLoading, setOtpLoading] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [isBlocked, setIsBlocked] = useState(false);
+  const { replace } = useSafeNavigate();
 
   // Get responsive dimensions
   const { width, height, fontSize } = useResponsive();
@@ -137,7 +139,7 @@ export default function CodeVerificationModal() {
 
       showToast(t.welcomeMessage, "success");
 
-      router.replace("/(tabs)");
+      replace("/(tabs)");
     } catch (error) {
       console.error("Verification error:", error);
       const errorMessage =

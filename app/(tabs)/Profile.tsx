@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
@@ -18,12 +17,15 @@ import {
 import { useFollowersCount } from "@/hooks/useFollowersCount";
 import { useResponsive } from "@/hooks/useResponsive";
 import { searchCache } from "@/lib/searchCache";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const Profile = () => {
   const { user } = useAuth();
   const { signOut } = useAuthActions();
   const lang = useAuthLang();
+  const { push } = useSafeNavigate();
+
   const isGuest = useIsGuest();
 
   const insets = useSafeAreaInsets();
@@ -92,7 +94,7 @@ const Profile = () => {
           hiddenItems={isGuest ? ["myInfo", "address", "likes"] : []}
           showFutureItems={true}
           onItemPress={(itemId, to) => {
-            router.push(to as any);
+            push(to as any);
           }}
         />
 

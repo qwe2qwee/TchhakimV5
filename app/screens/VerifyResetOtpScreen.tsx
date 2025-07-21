@@ -3,7 +3,7 @@ import { THEME } from "@/constants";
 import { translationVerifyResetOtp } from "@/constants/langs/AuthLang";
 import { useAuthLang } from "@/hooks/useAuth";
 import { sendOtpToReset, verifyResetOtp } from "@/lib/supabaseAPIS/Auth";
-import { router } from "expo-router";
+import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -25,6 +25,7 @@ export default function VerifyResetOtpScreen() {
   const [otp, setOtp] = useState("");
   const [resendTimer, setResendTimer] = useState(0);
   const { showToast } = useToast();
+  const { push } = useSafeNavigate();
 
   const [loading, setLoading] = useState(false);
   const [focusedInput, setFocusedInput] = useState<null | "email" | "otp">(
@@ -92,7 +93,7 @@ export default function VerifyResetOtpScreen() {
 
     if (result.success) {
       showToast(t.success || errors.success, "success");
-      router.push("/screens/SetNewPasswordScreen");
+      push("/screens/SetNewPasswordScreen");
     } else {
       showToast(result.error?.message || errors.verificationError, "error");
     }
@@ -224,7 +225,7 @@ export default function VerifyResetOtpScreen() {
                     // TODO: قم هنا بإرسال OTP من جديد عبر Supabase إذا توفر endpoint لذلك
                     if (result.success) {
                       showToast(t.otpResent, "success");
-                      router.push("/screens/VerifyResetOtpScreen");
+                      push("/screens/VerifyResetOtpScreen");
                     } else {
                       showToast(
                         result.error?.message || "errors resent",

@@ -40,7 +40,10 @@ const Products = () => {
     );
   }
 
-  if (loadingState === "loading") {
+  if (
+    (loadingState === "loading" || loadingState === "refreshing") &&
+    products.length === 0
+  ) {
     return <SkeletonList headerTitle={t.headerTitle} />;
   }
 
