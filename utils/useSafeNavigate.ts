@@ -1,31 +1,26 @@
+// utils/useSafeNavigate.ts
+import { useNavLockStore } from "@/stores/useNavLockStore";
 import { LinkProps, useRouter } from "expo-router";
-import { useCallback, useRef } from "react";
-
-function debounce<T extends (...args: any[]) => void>(func: T, wait: number) {
-  let timeout: ReturnType<typeof setTimeout> | null = null;
-  return (...args: Parameters<T>) => {
-    if (timeout) clearTimeout(timeout);
-    timeout = setTimeout(() => func(...args), wait);
-  };
-}
+import { useCallback } from "react";
 
 type Href = LinkProps["href"]; // ✅ النوع الرسمي من expo-router
 
 export function useSafeNavigate(debounceDelay = 300, resetDelay = 500) {
   const router = useRouter();
-  const isNavigatingRef = useRef(false);
+  const { isLocked, lock, unlock } = useNavLockStore();
 
   const safeAction = useCallback(
-    debounce((action: () => void) => {
-      if (!isNavigatingRef.current) {
-        isNavigatingRef.current = true;
-        action();
-        setTimeout(() => {
-          isNavigatingRef.current = false;
-        }, resetDelay);
-      }
-    }, debounceDelay),
-    [debounceDelay, resetDelay]
+    (action: () => void) => {
+      if (isLocked) return;
+
+      lock();
+      action();
+
+      setTimeout(() => {
+        unlock();
+      }, resetDelay);
+    },
+    [isLocked, lock, unlock, resetDelay]
   );
 
   const safePush = useCallback(
@@ -43,7 +38,13 @@ export function useSafeNavigate(debounceDelay = 300, resetDelay = 500) {
   );
 
   const safeBack = useCallback(() => {
-    safeAction(() => router.back());
+    safeAction(() => {
+      if (router.canGoBack?.()) {
+        router.back();
+      } else {
+        router.replace("/(tabs)"); // أو أي صفحة رئيسية
+      }
+    });
   }, [router, safeAction]);
 
   return {

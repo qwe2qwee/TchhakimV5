@@ -38,6 +38,7 @@ export const stylesFollow = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
     padding: 16,
+    paddingTop: 0,
   },
   safeArea: {
     flex: 1,

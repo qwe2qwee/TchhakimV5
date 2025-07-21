@@ -1,4 +1,4 @@
-import BackButton from "@/components/Home/Details/Backbottun";
+import Header from "@/components/comon/Header";
 import {
   ADDITIONAL_TRANSLATIONS,
   TRANSLATIONSProfileMain,
@@ -169,6 +169,7 @@ const UserProfileScreen = () => {
   const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState<ErrorState | null>(null);
   const { push } = useSafeNavigate();
+  const router = useRouter();
 
   // Refs for optimization
   const profileCacheRef = useRef<Record<string, CachedData>>({});
@@ -181,7 +182,6 @@ const UserProfileScreen = () => {
   const { lang, user } = useAuth();
   const isGuest = !user || user.isGuest;
 
-  const router = useRouter();
   const currentUserId = user?.id || "";
   const {
     userId,
@@ -532,7 +532,7 @@ const UserProfileScreen = () => {
         Alert.alert(texts.error, texts.navigationError);
       }
     },
-    [router, texts, setProductId]
+    [push, texts, setProductId]
   );
 
   const handleFollowersPress = useCallback(() => {
@@ -546,7 +546,7 @@ const UserProfileScreen = () => {
       console.error("Navigation error:", error);
       Alert.alert(texts.error, texts.navigationError);
     }
-  }, [router, userId, texts, clear]);
+  }, [push, userId, texts, clear]);
 
   const handleFollowingPress = useCallback(() => {
     try {
@@ -559,7 +559,7 @@ const UserProfileScreen = () => {
       console.error("Navigation error:", error);
       Alert.alert(texts.error, texts.navigationError);
     }
-  }, [router, userId, texts, clear]);
+  }, [push, userId, texts, clear]);
 
   // Pull to refresh handler
   const onRefresh = useCallback(() => {
@@ -676,8 +676,6 @@ const UserProfileScreen = () => {
   const HeaderComponent = useMemo(
     () => (
       <View>
-        <BackButton />
-
         {/* Header */}
         <View
           style={[
@@ -806,9 +804,9 @@ const UserProfileScreen = () => {
   }
 
   return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: COLORS.background }]}
-    >
+    <View style={[styles.container, { backgroundColor: COLORS.background }]}>
+      <Header title={""} />
+
       <FlatList
         data={profileData.products}
         renderItem={renderProductItem}
@@ -833,7 +831,7 @@ const UserProfileScreen = () => {
         ListEmptyComponent={EmptyComponent}
         contentContainerStyle={styles.contentContainer}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

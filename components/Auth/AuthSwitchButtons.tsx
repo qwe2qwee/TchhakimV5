@@ -8,73 +8,85 @@ interface AuthSwitchButtonsProps {
   onSwitch: (page: "sign-in" | "sign-up") => void;
 }
 
+const styles = {
+  container: {
+    flexDirection: "row" as const,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+    marginBottom: 32,
+    backgroundColor: "#FAFAFA",
+    borderRadius: 16,
+    padding: 8,
+    width: 320,
+    alignSelf: "center" as const,
+  },
+  button: {
+    flex: 1,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    alignItems: "center" as const,
+    borderRadius: 12,
+    position: "relative" as const,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: "600" as const,
+    letterSpacing: 0.3,
+  },
+  activeText: {
+    color: "#FF6E4E",
+  },
+  inactiveText: {
+    color: "#8E8E93",
+  },
+  underline: {
+    position: "absolute" as const,
+    bottom: 8,
+    height: 3,
+    backgroundColor: "#FF6E4E",
+    borderRadius: 2,
+    width: 90,
+  },
+};
+
 export default function AuthSwitchButtons({
   activePage,
   onSwitch,
 }: AuthSwitchButtonsProps) {
   const { lang } = useAuthData();
+
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        justifyContent: "center",
-        alignItems: "center",
-        marginHorizontal: 0,
-        marginBottom: 24,
-        borderRadius: 24,
-        backgroundColor: "#F5F5F5",
-        shadowColor: "#000",
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        width: 320,
-        alignSelf: "center",
-      }}
-    >
+    <View style={styles.container}>
       <TouchableOpacity
         onPress={() => onSwitch("sign-in")}
-        style={{
-          flex: 1,
-          backgroundColor: activePage === "sign-in" ? "#FF6E4E" : "transparent",
-          borderRadius: 20,
-          paddingVertical: 12,
-          alignItems: "center",
-          marginRight: 4,
-        }}
-        activeOpacity={0.85}
+        style={styles.button}
+        activeOpacity={0.7}
       >
         <Text
-          style={{
-            color: activePage === "sign-in" ? "#fff" : "#FF6E4E",
-            fontWeight: "bold",
-            fontSize: 16,
-            letterSpacing: 0.5,
-          }}
+          style={[
+            styles.buttonText,
+            activePage === "sign-in" ? styles.activeText : styles.inactiveText,
+          ]}
         >
           {translationMain[lang].signIn}
         </Text>
+        {activePage === "sign-in" && <View style={styles.underline} />}
       </TouchableOpacity>
+
       <TouchableOpacity
         onPress={() => onSwitch("sign-up")}
-        style={{
-          flex: 1,
-          backgroundColor: activePage === "sign-up" ? "#FF6E4E" : "transparent",
-          borderRadius: 20,
-          paddingVertical: 12,
-          alignItems: "center",
-          marginLeft: 4,
-        }}
-        activeOpacity={0.85}
+        style={styles.button}
+        activeOpacity={0.7}
       >
         <Text
-          style={{
-            color: activePage === "sign-up" ? "#fff" : "#FF6E4E",
-            fontWeight: "bold",
-            fontSize: 16,
-            letterSpacing: 0.5,
-          }}
+          style={[
+            styles.buttonText,
+            activePage === "sign-up" ? styles.activeText : styles.inactiveText,
+          ]}
         >
           {translationMain[lang].signUp}
         </Text>
+        {activePage === "sign-up" && <View style={styles.underline} />}
       </TouchableOpacity>
     </View>
   );

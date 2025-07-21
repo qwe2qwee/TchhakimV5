@@ -1,4 +1,4 @@
-import BackButton from "@/components/Home/Details/Backbottun";
+import Header from "@/components/comon/Header";
 import {
   EmptyState,
   FollowerCard,
@@ -16,7 +16,6 @@ import { FollowerUser } from "@/lib/supabaseAPIS/Auth";
 import { useLocalSearchParams } from "expo-router";
 import React, { useCallback, useMemo } from "react";
 import { FlatList, RefreshControl, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 interface FollowersScreenProps {
   userId: string;
@@ -100,37 +99,35 @@ const FollowingScreen: React.FC<FollowersScreenProps> = () => {
 
   return (
     <View style={stylesFollow.container}>
-      <SafeAreaView style={stylesFollow.safeArea}>
-        <BackButton />
+      <Header title={""} />
 
-        <Text style={stylesFollow.title}>{t.following}</Text>
+      <Text style={stylesFollow.title}>{t.following}</Text>
 
-        {!isConnected && (
-          <NoConnectionBanner
-            lang={lang}
-            onRetry={handleRetry}
-            retrying={retrying}
-          />
-        )}
+      {!isConnected && (
+        <NoConnectionBanner
+          lang={lang}
+          onRetry={handleRetry}
+          retrying={retrying}
+        />
+      )}
 
-        {followers.length === 0 ? (
-          <EmptyState message={t.noFollowers} />
-        ) : (
-          <FlatList
-            data={followers}
-            renderItem={renderFollowerItem}
-            keyExtractor={keyExtractor}
-            showsVerticalScrollIndicator={false}
-            refreshControl={refreshControl}
-            removeClippedSubviews={true}
-            maxToRenderPerBatch={PERFORMANCE_CONSTANTS.BATCH_SIZE}
-            windowSize={PERFORMANCE_CONSTANTS.WINDOW_SIZE}
-            initialNumToRender={PERFORMANCE_CONSTANTS.BATCH_SIZE}
-            getItemLayout={getItemLayout}
-          />
-        )}
-        <ToastComponent toast={toast} onHide={hideToast} />
-      </SafeAreaView>
+      {followers.length === 0 ? (
+        <EmptyState message={t.noFollowers} />
+      ) : (
+        <FlatList
+          data={followers}
+          renderItem={renderFollowerItem}
+          keyExtractor={keyExtractor}
+          showsVerticalScrollIndicator={false}
+          refreshControl={refreshControl}
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={PERFORMANCE_CONSTANTS.BATCH_SIZE}
+          windowSize={PERFORMANCE_CONSTANTS.WINDOW_SIZE}
+          initialNumToRender={PERFORMANCE_CONSTANTS.BATCH_SIZE}
+          getItemLayout={getItemLayout}
+        />
+      )}
+      <ToastComponent toast={toast} onHide={hideToast} />
     </View>
   );
 };

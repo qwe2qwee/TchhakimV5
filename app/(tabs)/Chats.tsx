@@ -1,6 +1,6 @@
 // screens/Chats.tsx - محسن للأداء
 import * as Haptics from "expo-haptics";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import React, { memo, useCallback, useEffect, useMemo } from "react";
 import {
   ActivityIndicator,
@@ -113,7 +113,6 @@ const RetryIndicator = memo(
 
 const Chats: React.FC = () => {
   const { lang, user } = useAuth();
-  const router = useRouter();
 
   const isGuest = !user || user.isGuest;
   const t = translationChats[lang] || translationChats.ar;
@@ -140,7 +139,7 @@ const Chats: React.FC = () => {
     handleMomentumScrollBegin,
     prevUserIdRef,
     isScreenFocusedRef,
-  } = useChatList(user, router);
+  } = useChatList(user);
 
   const insets = useSafeAreaInsets();
 
