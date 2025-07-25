@@ -40,11 +40,7 @@ const ProfileFormFields: React.FC<Props> = ({
         onChangeText={(text: string) => onChangeField("name", text)}
         placeholder="Name"
       />
-      <BirthdayPicker
-        birthDay={formData.birthDay}
-        onDateChange={onDateChange}
-        lang={language}
-      />
+
       <CustomInputP
         type="p"
         value={formData.email}
@@ -57,11 +53,15 @@ const ProfileFormFields: React.FC<Props> = ({
       <CustomInputP
         type="f"
         value={formData.phoneNumber}
-        edit={false}
         lang={language}
         onChangeText={(text: string) => onChangeField("phoneNumber", text)}
         placeholder="Phone"
         keyboardType="phone-pad"
+      />
+      <BirthdayPicker
+        birthDay={formData.birthDay}
+        onDateChange={onDateChange}
+        lang={language}
       />
       <GenderSelection
         onGenderChange={onGenderChange}

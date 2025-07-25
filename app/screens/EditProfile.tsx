@@ -80,6 +80,7 @@ const EditProfile: React.FC = () => {
       formData.name.trim() !== user?.name ||
       formData.gender !== user?.profile?.gender ||
       formData.birthDay !== user?.profile?.birth_day ||
+      formData.phoneNumber !== user?.profile?.phone ||
       (profileImage?.uri && profileImage.uri !== user?.profile?.profile_image)
     );
   }, [formData, profileImage, user]);
@@ -212,6 +213,7 @@ const EditProfile: React.FC = () => {
               : undefined,
           birth_day: formData.birthDay,
           profile_image: profile_image_url,
+          phone: formData.phoneNumber,
         },
         language
       );
