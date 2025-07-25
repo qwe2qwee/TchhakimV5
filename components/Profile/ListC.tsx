@@ -1,4 +1,6 @@
+import { translationsProfile } from "@/constants/langs/ProfileLang";
 import { useSafeNavigate } from "@/utils/useSafeNavigate";
+
 import React, {
   memo,
   useCallback,
@@ -18,7 +20,6 @@ import {
   View,
 } from "react-native";
 import { icons } from "../../constants";
-import { translationsProfile } from "./CardP";
 
 // Define language type for better type safety
 type Language = "en" | "ar" | "fr";

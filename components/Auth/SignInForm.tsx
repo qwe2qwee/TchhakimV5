@@ -307,12 +307,22 @@ export default React.memo(function SignInForm() {
 
       {/* رابط نسيان كلمة المرور */}
       <TouchableOpacity
-        style={styles.forgotPasswordContainer}
+        style={[
+          styles.forgotPasswordContainer,
+          lang === "ar"
+            ? { alignSelf: "flex-end" } // يمين
+            : { alignSelf: "flex-start" }, // يسار
+        ]}
         onPress={handleForgotPassword}
         disabled={isLoading}
         activeOpacity={0.7}
       >
-        <Text style={styles.forgotPasswordText}>
+        <Text
+          style={[
+            styles.forgotPasswordText,
+            lang === "ar" && { textAlign: "right" },
+          ]}
+        >
           {translations.login.forgotPassword}
         </Text>
       </TouchableOpacity>
@@ -376,7 +386,8 @@ export default React.memo(function SignInForm() {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: "#FFFFFF",
-    padding: 24,
+    padding: 0,
+    paddingHorizontal: 24,
     maxWidth: 576, // max-w-xl equivalent
     width: "100%",
     alignSelf: "center",
@@ -402,7 +413,6 @@ const styles = StyleSheet.create({
     marginLeft: 24,
   },
   forgotPasswordContainer: {
-    alignSelf: "flex-end",
     marginBottom: 16,
   },
   forgotPasswordText: {
@@ -412,8 +422,8 @@ const styles = StyleSheet.create({
   },
   buttonBase: {
     borderRadius: 12,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
     marginBottom: 12,
     alignItems: "center",
     justifyContent: "center",

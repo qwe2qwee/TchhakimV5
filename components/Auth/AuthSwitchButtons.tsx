@@ -14,7 +14,7 @@ const styles = {
     justifyContent: "center" as const,
     alignItems: "center" as const,
     marginBottom: 32,
-    backgroundColor: "#FAFAFA",
+    backgroundColor: "#Fff",
     borderRadius: 16,
     padding: 8,
     width: 320,
@@ -42,7 +42,7 @@ const styles = {
   underline: {
     position: "absolute" as const,
     bottom: 8,
-    height: 3,
+    height: 2,
     backgroundColor: "#FF6E4E",
     borderRadius: 2,
     width: 90,
@@ -72,7 +72,6 @@ export default function AuthSwitchButtons({
         </Text>
         {activePage === "sign-in" && <View style={styles.underline} />}
       </TouchableOpacity>
-
       <TouchableOpacity
         onPress={() => onSwitch("sign-up")}
         style={styles.button}

@@ -69,7 +69,7 @@ const menuConfig: Record<string, Omit<MenuItem, "title">> = {
   about: {
     id: "about",
     icon: icons.llogo,
-    to: "screens/TchackimIntroPage", // Root path for home
+    to: "screens/AboutTchakam", // Root path for home
     requiresAuth: false,
     enabled: true, // Enable for testing
     section: "future",

@@ -47,7 +47,7 @@ export default function AuthIndex() {
 
   // Dynamic values
   const logoSize = getResponsiveSize(80, 100);
-  const cardPadding = getResponsiveSpacing(16);
+  const cardPadding = getResponsiveSpacing(4);
   const horizontalPadding = getResponsiveSpacing(10);
   const logoContainerPadding = getResponsiveSize(16, 20);
   const logoContainerRadius = getResponsiveSize(20, 24);
@@ -125,7 +125,7 @@ export default function AuthIndex() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#F7F7F7" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#Fff" }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
@@ -161,7 +161,7 @@ export default function AuthIndex() {
               >
                 <View
                   style={{
-                    backgroundColor: "#fff",
+                    backgroundColor: "#F7F7F7",
                     borderRadius: logoContainerRadius,
                     padding: logoContainerPadding,
                     shadowColor: "#000",
@@ -215,7 +215,7 @@ export default function AuthIndex() {
               {/* Auth Switch Buttons */}
               <View
                 style={{
-                  marginBottom: getResponsiveSpacing(24),
+                  marginBottom: getResponsiveSpacing(7),
                   width: "100%",
                 }}
               >
@@ -230,13 +230,8 @@ export default function AuthIndex() {
                 style={{
                   backgroundColor: "#fff",
                   borderRadius: cardRadius,
-                  paddingVertical: cardPadding,
+                  paddingVertical: 0,
                   paddingHorizontal: cardPadding,
-                  shadowColor: "#000",
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.06,
-                  shadowRadius: 16,
-                  elevation: 3,
                   width: "100%",
                   minHeight: getCardMinHeight(),
                   justifyContent: "center",

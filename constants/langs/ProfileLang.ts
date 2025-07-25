@@ -242,7 +242,7 @@ const TRANSLATIONSProfileMain = {
     unfollow: "إلغاء المتابعة",
     follow: "متابعة",
     noProducts: "لا توجد منتجات",
-    sar: "ريال",
+    sar: "XAF",
   },
   en: {
     error: "Error",
@@ -269,7 +269,7 @@ const TRANSLATIONSProfileMain = {
     unfollow: "Unfollow",
     follow: "Follow",
     noProducts: "No products",
-    sar: "SAR",
+    sar: "XAF",
   },
   fr: {
     error: "Erreur",
@@ -296,7 +296,7 @@ const TRANSLATIONSProfileMain = {
     unfollow: "Ne plus suivre",
     follow: "Suivre",
     noProducts: "Aucun produit",
-    sar: "SAR",
+    sar: "XAF",
   },
 };
 

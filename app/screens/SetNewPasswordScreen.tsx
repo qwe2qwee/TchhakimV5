@@ -1,3 +1,4 @@
+import Header from "@/components/comon/Header";
 import { useToast } from "@/components/ui/toast/ToastContext";
 import { THEME } from "@/constants";
 import { translationNewPassword } from "@/constants/langs/AuthLang";
@@ -171,196 +172,204 @@ export default function SetNewPasswordScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.content}>
-          {/* Header Section */}
-          <View style={styles.header}>
-            <View style={styles.iconContainer}>
-              <Ionicons
-                name="lock-closed"
-                size={32}
-                color={THEME.COLORS.primary}
-              />
-            </View>
-            <Text style={styles.title}>{t.title}</Text>
-            <Text style={styles.subtitle}>{t.subtitle}</Text>
-          </View>
-
-          {/* Form Section */}
-          <View style={styles.form}>
-            {/* Password Input */}
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>{t.passwordLabel}</Text>
-              <View style={styles.passwordContainer}>
-                <TextInput
-                  secureTextEntry={!showPassword}
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder={t.passwordPlaceholder}
-                  placeholderTextColor={THEME.COLORS.textLight}
-                  textAlign="right"
-                  onFocus={() => setFocusedInput("password")}
-                  onBlur={() => setFocusedInput(null)}
-                  style={[
-                    styles.textInput,
-                    styles.passwordInput,
-                    focusedInput === "password" && styles.textInputFocused,
-                    !password.trim() && styles.textInputError,
-                  ]}
+      <View style={{ flex: 1, backgroundColor: THEME.COLORS.white }}>
+        <Header title={""} showBackButton={true} go="r" />
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.content}>
+            {/* Header Section */}
+            <View style={styles.header}>
+              <View style={styles.iconContainer}>
+                <Ionicons
+                  name="lock-closed"
+                  size={32}
+                  color={THEME.COLORS.primary}
                 />
-                <TouchableOpacity
-                  onPress={() => setShowPassword(!showPassword)}
-                  style={styles.eyeIcon}
-                >
-                  <Ionicons
-                    name={showPassword ? "eye-off" : "eye"}
-                    size={20}
-                    color={THEME.COLORS.textLight}
-                  />
-                </TouchableOpacity>
               </View>
+              <Text style={styles.title}>{t.title}</Text>
+              <Text style={styles.subtitle}>{t.subtitle}</Text>
+            </View>
 
-              {/* Password Strength Indicator */}
-              {password.length > 0 && (
-                <View style={styles.strengthContainer}>
-                  <View style={styles.strengthBar}>
-                    {[...Array(5)].map((_, i) => (
-                      <View
-                        key={i}
-                        style={[
-                          styles.strengthSegment,
-                          i < strength && {
-                            backgroundColor: getStrengthColor(strength),
-                          },
-                        ]}
-                      />
+            {/* Form Section */}
+            <View style={styles.form}>
+              {/* Password Input */}
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>{t.passwordLabel}</Text>
+                <View style={styles.passwordContainer}>
+                  <TextInput
+                    secureTextEntry={!showPassword}
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder={t.passwordPlaceholder}
+                    placeholderTextColor={THEME.COLORS.textLight}
+                    textAlign="right"
+                    onFocus={() => setFocusedInput("password")}
+                    onBlur={() => setFocusedInput(null)}
+                    style={[
+                      styles.textInput,
+                      styles.passwordInput,
+                      focusedInput === "password" && styles.textInputFocused,
+                      !password.trim() && styles.textInputError,
+                    ]}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setShowPassword(!showPassword)}
+                    style={styles.eyeIcon}
+                  >
+                    <Ionicons
+                      name={showPassword ? "eye-off" : "eye"}
+                      size={20}
+                      color={THEME.COLORS.textLight}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Password Strength Indicator */}
+                {password.length > 0 && (
+                  <View style={styles.strengthContainer}>
+                    <View style={styles.strengthBar}>
+                      {[...Array(5)].map((_, i) => (
+                        <View
+                          key={i}
+                          style={[
+                            styles.strengthSegment,
+                            i < strength && {
+                              backgroundColor: getStrengthColor(strength),
+                            },
+                          ]}
+                        />
+                      ))}
+                    </View>
+                    <Text
+                      style={[
+                        styles.strengthText,
+                        { color: getStrengthColor(strength) },
+                      ]}
+                    >
+                      {getStrengthText(strength)}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Password Requirements */}
+                {password.length > 0 && feedback.length > 0 && (
+                  <View style={styles.requirementsContainer}>
+                    <Text style={styles.requirementsTitle}>
+                      {t.requirementsTitle}
+                    </Text>
+                    {feedback.map((req, index) => (
+                      <Text key={index} style={styles.requirementItem}>
+                        • {mapFeedback(req)}
+                      </Text>
                     ))}
                   </View>
-                  <Text
-                    style={[
-                      styles.strengthText,
-                      { color: getStrengthColor(strength) },
-                    ]}
-                  >
-                    {getStrengthText(strength)}
-                  </Text>
-                </View>
-              )}
-
-              {/* Password Requirements */}
-              {password.length > 0 && feedback.length > 0 && (
-                <View style={styles.requirementsContainer}>
-                  <Text style={styles.requirementsTitle}>
-                    {t.requirementsTitle}
-                  </Text>
-                  {feedback.map((req, index) => (
-                    <Text key={index} style={styles.requirementItem}>
-                      • {mapFeedback(req)}
-                    </Text>
-                  ))}
-                </View>
-              )}
-            </View>
-
-            {/* Confirm Password Input */}
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>{t.confirmLabel}</Text>
-              <View style={styles.passwordContainer}>
-                <TextInput
-                  secureTextEntry={!showConfirmPassword}
-                  value={confirm}
-                  onChangeText={setConfirm}
-                  placeholder={t.confirmPlaceholder}
-                  placeholderTextColor={THEME.COLORS.textLight}
-                  textAlign="right"
-                  onFocus={() => setFocusedInput("confirm")}
-                  onBlur={() => setFocusedInput(null)}
-                  style={[
-                    styles.textInput,
-                    styles.passwordInput,
-                    focusedInput === "confirm" && styles.textInputFocused,
-                    !confirm.trim() && styles.textInputError,
-                    confirm && !isPasswordMatch && styles.textInputError,
-                  ]}
-                />
-                <TouchableOpacity
-                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                  style={styles.eyeIcon}
-                >
-                  <Ionicons
-                    name={showConfirmPassword ? "eye-off" : "eye"}
-                    size={20}
-                    color={THEME.COLORS.textLight}
-                  />
-                </TouchableOpacity>
+                )}
               </View>
 
-              {/* Password Match Indicator */}
-              {confirm.length > 0 && (
-                <View style={styles.matchContainer}>
-                  <Ionicons
-                    name={isPasswordMatch ? "checkmark-circle" : "close-circle"}
-                    size={16}
-                    color={
-                      isPasswordMatch
-                        ? THEME.COLORS.success
-                        : THEME.COLORS.error
-                    }
-                  />
-                  <Text
+              {/* Confirm Password Input */}
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>{t.confirmLabel}</Text>
+                <View style={styles.passwordContainer}>
+                  <TextInput
+                    secureTextEntry={!showConfirmPassword}
+                    value={confirm}
+                    onChangeText={setConfirm}
+                    placeholder={t.confirmPlaceholder}
+                    placeholderTextColor={THEME.COLORS.textLight}
+                    textAlign="right"
+                    onFocus={() => setFocusedInput("confirm")}
+                    onBlur={() => setFocusedInput(null)}
                     style={[
-                      styles.matchText,
-                      {
-                        color: isPasswordMatch
-                          ? THEME.COLORS.success
-                          : THEME.COLORS.error,
-                      },
+                      styles.textInput,
+                      styles.passwordInput,
+                      focusedInput === "confirm" && styles.textInputFocused,
+                      !confirm.trim() && styles.textInputError,
+                      confirm && !isPasswordMatch && styles.textInputError,
                     ]}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                    style={styles.eyeIcon}
                   >
-                    {isPasswordMatch ? t.passwordMatch : t.passwordNotMatch}
-                  </Text>
+                    <Ionicons
+                      name={showConfirmPassword ? "eye-off" : "eye"}
+                      size={20}
+                      color={THEME.COLORS.textLight}
+                    />
+                  </TouchableOpacity>
                 </View>
-              )}
+
+                {/* Password Match Indicator */}
+                {confirm.length > 0 && (
+                  <View style={styles.matchContainer}>
+                    <Ionicons
+                      name={
+                        isPasswordMatch ? "checkmark-circle" : "close-circle"
+                      }
+                      size={16}
+                      color={
+                        isPasswordMatch
+                          ? THEME.COLORS.success
+                          : THEME.COLORS.error
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.matchText,
+                        {
+                          color: isPasswordMatch
+                            ? THEME.COLORS.success
+                            : THEME.COLORS.error,
+                        },
+                      ]}
+                    >
+                      {isPasswordMatch ? t.passwordMatch : t.passwordNotMatch}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <TouchableOpacity
+                style={[styles.button, loading && styles.buttonDisabled]}
+                onPress={handleResetPassword}
+                disabled={loading}
+                activeOpacity={0.8}
+              >
+                {loading ? (
+                  <View style={styles.buttonContent}>
+                    <ActivityIndicator
+                      size="small"
+                      color={THEME.COLORS.white}
+                      style={styles.loader}
+                    />
+                    <Text style={styles.buttonText}>
+                      {loading ? t.resetting : t.resetButton}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.buttonText}>{t.resetButton}</Text>
+                )}
+              </TouchableOpacity>
             </View>
 
-            <TouchableOpacity
-              style={[styles.button, loading && styles.buttonDisabled]}
-              onPress={handleResetPassword}
-              disabled={loading}
-              activeOpacity={0.8}
-            >
-              {loading ? (
-                <View style={styles.buttonContent}>
-                  <ActivityIndicator
-                    size="small"
-                    color={THEME.COLORS.white}
-                    style={styles.loader}
-                  />
-                  <Text style={styles.buttonText}>
-                    {loading ? t.resetting : t.resetButton}
-                  </Text>
-                </View>
-              ) : (
-                <Text style={styles.buttonText}>{t.resetButton}</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Footer */}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>
-              {t.footerText}
-              <Text style={styles.linkText} onPress={() => replace("/(auth)")}>
-                {t.loginLink}
+            {/* Footer */}
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>
+                {t.footerText}
+                <Text
+                  style={styles.linkText}
+                  onPress={() => replace("/(auth)")}
+                >
+                  {t.loginLink}
+                </Text>
               </Text>
-            </Text>
+            </View>
           </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -368,7 +377,7 @@ export default function SetNewPasswordScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: THEME.COLORS.background,
+    backgroundColor: THEME.COLORS.white,
   },
   scrollContent: {
     flexGrow: 1,

@@ -70,7 +70,7 @@ export const Onboardingstyles = StyleSheet.create({
     borderRadius: 32,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#E4E4E4",
   },
   secondaryIcon: {
     fontSize: 24,

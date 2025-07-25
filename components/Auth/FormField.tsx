@@ -1,3 +1,4 @@
+import { useAuthLang } from "@/hooks/useAuth";
 import { Eye, EyeOff } from "lucide-react-native";
 import React, {
   memo,
@@ -147,7 +148,7 @@ const FormFieldComponent: React.FC<FormFieldProps> = ({
   // ✅ استخدام useRef لتجنب إعادة إنشاء المراجع
   const inputRef = useRef<TextInput>(null);
   const animationTimeoutRef = useRef<number | null>(null);
-
+  const lang = useAuthLang();
   const sizes = useMemo(() => getDynamicSizes(size), [size]);
 
   // ✅ Debounced value للبحث أو التحقق
@@ -315,15 +316,25 @@ const FormFieldComponent: React.FC<FormFieldProps> = ({
     [sizes, variantStyles]
   );
 
+  // ✅ Fixed Arabic label positioning
   const labelStyle = useMemo(
     () => [
       styles.label,
       {
         fontSize: sizes.fontSize * 0.9,
-        left: sizes.padding,
+        // Proper Arabic positioning - completely to the right corner
+        ...(lang === "ar"
+          ? {
+              right: sizes.padding,
+              left: undefined, // Remove left positioning for Arabic
+            }
+          : {
+              left: sizes.padding,
+              right: undefined, // Remove right positioning for English
+            }),
       },
     ],
-    [sizes.fontSize, sizes.padding]
+    [sizes.fontSize, sizes.padding, lang]
   );
 
   const passwordToggleStyle = useMemo(
@@ -350,7 +361,13 @@ const FormFieldComponent: React.FC<FormFieldProps> = ({
   return (
     <View style={[styles.container, otherStyles]} testID={testID}>
       {/* Floating Label */}
-      <Animated.Text style={[labelStyle, animatedLabelStyle]}>
+      <Animated.Text
+        style={[
+          labelStyle,
+          animatedLabelStyle,
+          // Remove the separate Arabic/English styles since we handle it in labelStyle
+        ]}
+      >
         {placeholder}
       </Animated.Text>
 
@@ -454,13 +471,13 @@ const styles = StyleSheet.create({
   },
   label: {
     position: "absolute",
-    left: 0,
     top: 0,
     zIndex: 1,
     backgroundColor: "#ffffff",
     paddingHorizontal: 4,
     fontWeight: "500",
   },
+  // ✅ Removed separate Arabic/English label styles since we handle positioning in labelStyle useMemo
   inputContainer: {
     position: "relative",
     marginTop: 8,

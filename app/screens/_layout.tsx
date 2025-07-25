@@ -21,6 +21,8 @@ export default function StackLayout() {
       <Stack.Screen name="TermsPage" options={{ headerShown: false }} />
       <Stack.Screen name="Support" options={{ headerShown: false }} />
       <Stack.Screen name="TchackimIntroPage" options={{ headerShown: false }} />
+      <Stack.Screen name="AboutTchakam" options={{ headerShown: false }} />
+
       <Stack.Screen
         name="CityNeighborhoodPicker"
         options={{ headerShown: false }}

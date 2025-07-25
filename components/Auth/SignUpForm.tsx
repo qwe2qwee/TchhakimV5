@@ -371,7 +371,8 @@ export default React.memo(function SignUpForm() {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: "#FFFFFF",
-    padding: 24,
+    padding: 0,
+    paddingHorizontal: 24,
     maxWidth: 576,
     width: "100%",
     alignSelf: "center",
@@ -398,8 +399,8 @@ const styles = StyleSheet.create({
   },
   buttonBase: {
     borderRadius: 12,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
     marginTop: 24,
     marginBottom: 12,
     alignItems: "center",

@@ -201,3 +201,44 @@ export const translationAbout = {
     },
   },
 };
+
+export const translationsA = {
+  ar: {
+    about: "عن تشكم",
+    section1_title: "بوابتك الأولى للتجارة الالكترونية في تشاد",
+    section1_text:
+      "تجول بين آلاف المنتاجات الجديدة والمستخدمة ، وأكتشف مئات الفرص والوظيفية والخدمات",
+    section2_title: "تسوق وأبحث عن جميع أحتياجاتك",
+    section2_text:
+      "هنا وجهتك لتسوق كل ما تبحث عنه ، من الكترونيات وعقارات وازياء وعطور وأثاث وغيره",
+    section3_title: "تشكم سوق لكل الناس",
+    section3_text: "بيع واشتري بسهولة وأبحث عن ما تريد وتحدث مع الجميع",
+    footer: "تشكم منصة تشادية",
+  },
+  en: {
+    about: "About Tchakam",
+    section1_title: "Your gateway to e-commerce in Chad",
+    section1_text:
+      "Browse thousands of new and used products, and discover hundreds of jobs and services",
+    section2_title: "Shop and search all your needs",
+    section2_text:
+      "Your destination to shop everything you’re looking for: electronics, real estate, fashion, perfumes, furniture, and more",
+    section3_title: "Tchakam is for everyone",
+    section3_text:
+      "Buy and sell easily, search what you need and chat with everyone",
+    footer: "Tchakam - A Chadian Platform",
+  },
+  fr: {
+    about: "À propos de Tchakam",
+    section1_title: "Votre passerelle vers le e-commerce au Tchad",
+    section1_text:
+      "Parcourez des milliers de produits neufs et d'occasion, et découvrez des centaines d'opportunités d'emploi et de services",
+    section2_title: "Achetez et recherchez tous vos besoins",
+    section2_text:
+      "Votre destination pour acheter tout ce que vous cherchez : électronique, immobilier, mode, parfums, meubles et plus encore",
+    section3_title: "Tchakam est pour tout le monde",
+    section3_text:
+      "Achetez et vendez facilement, trouvez ce que vous cherchez et discutez avec tout le monde",
+    footer: "Tchakam - Une plateforme tchadienne",
+  },
+};

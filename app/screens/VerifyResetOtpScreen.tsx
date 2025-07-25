@@ -1,3 +1,4 @@
+import Header from "@/components/comon/Header";
 import { useToast } from "@/components/ui/toast/ToastContext";
 import { THEME } from "@/constants";
 import { translationVerifyResetOtp } from "@/constants/langs/AuthLang";
@@ -123,125 +124,128 @@ export default function VerifyResetOtpScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.content}>
-          {/* Header Section */}
-          <View style={styles.header}>
-            <Text style={styles.title}>{t.title}</Text>
-            <Text style={styles.subtitle}>{t.subtitle}</Text>
-          </View>
-
-          {/* Form Section */}
-          <View style={styles.form}>
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>{t.emailLabel}</Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder={t.emailPlaceholder}
-                placeholderTextColor={THEME.COLORS.textLight}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                textAlign="right"
-                onFocus={() => setFocusedInput("email")}
-                onBlur={() => setFocusedInput(null)}
-                style={[
-                  styles.textInput,
-                  focusedInput === "email" && styles.textInputFocused,
-                  !email.trim() && styles.textInputError,
-                ]}
-              />
+      <View style={{ flex: 1, backgroundColor: THEME.COLORS.white }}>
+        <Header title={""} showBackButton={true} go="r" />
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.content}>
+            {/* Header Section */}
+            <View style={styles.header}>
+              <Text style={styles.title}>{t.title}</Text>
+              <Text style={styles.subtitle}>{t.subtitle}</Text>
             </View>
 
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>{t.otpLabel}</Text>
-              <TextInput
-                value={otp}
-                onChangeText={handleOtpChange}
-                placeholder={t.otpPlaceholder}
-                placeholderTextColor={THEME.COLORS.textLight}
-                keyboardType="numeric"
-                maxLength={6}
-                textAlign="center"
-                onFocus={() => setFocusedInput("otp")}
-                onBlur={() => setFocusedInput(null)}
-                style={[
-                  styles.textInput,
-                  styles.otpInput,
-                  focusedInput === "otp" && styles.textInputFocused,
-                  !otp.trim() && styles.textInputError,
-                ]}
-              />
-              <Text style={styles.otpHelper}>{t.otpHelper(otp.length)}</Text>
-            </View>
+            {/* Form Section */}
+            <View style={styles.form}>
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>{t.emailLabel}</Text>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder={t.emailPlaceholder}
+                  placeholderTextColor={THEME.COLORS.textLight}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  textAlign="right"
+                  onFocus={() => setFocusedInput("email")}
+                  onBlur={() => setFocusedInput(null)}
+                  style={[
+                    styles.textInput,
+                    focusedInput === "email" && styles.textInputFocused,
+                    !email.trim() && styles.textInputError,
+                  ]}
+                />
+              </View>
 
-            <TouchableOpacity
-              style={[styles.button, loading && styles.buttonDisabled]}
-              onPress={handleVerifyOtp}
-              disabled={loading}
-              activeOpacity={0.8}
-            >
-              {loading ? (
-                <View style={styles.buttonContent}>
-                  <ActivityIndicator
-                    size="small"
-                    color={THEME.COLORS.white}
-                    style={styles.loader}
-                  />
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>{t.otpLabel}</Text>
+                <TextInput
+                  value={otp}
+                  onChangeText={handleOtpChange}
+                  placeholder={t.otpPlaceholder}
+                  placeholderTextColor={THEME.COLORS.textLight}
+                  keyboardType="numeric"
+                  maxLength={6}
+                  textAlign="center"
+                  onFocus={() => setFocusedInput("otp")}
+                  onBlur={() => setFocusedInput(null)}
+                  style={[
+                    styles.textInput,
+                    styles.otpInput,
+                    focusedInput === "otp" && styles.textInputFocused,
+                    !otp.trim() && styles.textInputError,
+                  ]}
+                />
+                <Text style={styles.otpHelper}>{t.otpHelper(otp.length)}</Text>
+              </View>
+
+              <TouchableOpacity
+                style={[styles.button, loading && styles.buttonDisabled]}
+                onPress={handleVerifyOtp}
+                disabled={loading}
+                activeOpacity={0.8}
+              >
+                {loading ? (
+                  <View style={styles.buttonContent}>
+                    <ActivityIndicator
+                      size="small"
+                      color={THEME.COLORS.white}
+                      style={styles.loader}
+                    />
+                    <Text style={styles.buttonText}>
+                      {loading ? t.verifying : t.verifyButton}
+                    </Text>
+                  </View>
+                ) : (
                   <Text style={styles.buttonText}>
                     {loading ? t.verifying : t.verifyButton}
                   </Text>
-                </View>
-              ) : (
-                <Text style={styles.buttonText}>
-                  {loading ? t.verifying : t.verifyButton}
-                </Text>
-              )}
-            </TouchableOpacity>
-          </View>
+                )}
+              </TouchableOpacity>
+            </View>
 
-          {/* Footer */}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>
-              {t.footerText}
-              {resendTimer > 0 ? (
-                <Text
-                  style={[styles.linkText, { color: THEME.COLORS.textLight }]}
-                >
-                  {" "}
-                  ({resendTimer}s)
-                </Text>
-              ) : (
-                <Text
-                  style={styles.linkText}
-                  onPress={async () => {
-                    setResendTimer(30);
-                    const result = await sendOtpToReset(email, lang);
+            {/* Footer */}
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>
+                {t.footerText}
+                {resendTimer > 0 ? (
+                  <Text
+                    style={[styles.linkText, { color: THEME.COLORS.textLight }]}
+                  >
+                    {" "}
+                    ({resendTimer}s)
+                  </Text>
+                ) : (
+                  <Text
+                    style={styles.linkText}
+                    onPress={async () => {
+                      setResendTimer(30);
+                      const result = await sendOtpToReset(email, lang);
 
-                    // TODO: قم هنا بإرسال OTP من جديد عبر Supabase إذا توفر endpoint لذلك
-                    if (result.success) {
-                      showToast(t.otpResent, "success");
-                      push("/screens/VerifyResetOtpScreen");
-                    } else {
-                      showToast(
-                        result.error?.message || "errors resent",
-                        "error"
-                      );
-                    }
-                  }}
-                >
-                  {" "}
-                  {t.resend}
-                </Text>
-              )}
-            </Text>
+                      // TODO: قم هنا بإرسال OTP من جديد عبر Supabase إذا توفر endpoint لذلك
+                      if (result.success) {
+                        showToast(t.otpResent, "success");
+                        push("/screens/VerifyResetOtpScreen");
+                      } else {
+                        showToast(
+                          result.error?.message || "errors resent",
+                          "error"
+                        );
+                      }
+                    }}
+                  >
+                    {" "}
+                    {t.resend}
+                  </Text>
+                )}
+              </Text>
+            </View>
           </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -249,7 +253,7 @@ export default function VerifyResetOtpScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: THEME.COLORS.background,
+    backgroundColor: THEME.COLORS.white,
   },
   scrollContent: {
     flexGrow: 1,
