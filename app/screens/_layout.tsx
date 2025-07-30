@@ -51,6 +51,7 @@ export default function StackLayout() {
         name="Profile/FollowersScreen"
         options={{ headerShown: false }}
       />
+      <Stack.Screen name="Profile/Tests" options={{ headerShown: false }} />
     </Stack>
   );
 }

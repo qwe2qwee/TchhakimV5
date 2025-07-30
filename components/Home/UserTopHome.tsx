@@ -130,7 +130,7 @@ const ProfileImage: React.FC<{
     activeOpacity={isOwner ? 1 : 0.7}
     onPress={onPress}
     disabled={isOwner}
-    style={{ position: "relative" }}
+    style={{ position: "relative", borderRadius: size / 2 }}
   >
     <View style={{ position: "relative" }}>
       {image ? (
@@ -139,8 +139,8 @@ const ProfileImage: React.FC<{
           style={[
             styles.profileImage,
             {
-              width: size + 8,
-              height: size + 8,
+              width: size,
+              height: size,
               borderRadius: size / 2,
             },
           ]}

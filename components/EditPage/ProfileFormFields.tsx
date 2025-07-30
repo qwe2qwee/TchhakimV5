@@ -3,6 +3,7 @@ import CustomInputP from "@/components/EditPage/CustomInputP";
 import GenderSelection from "@/components/EditPage/GenderSelection";
 import { Language } from "@/types";
 import React from "react";
+import CustomPhoneInput from "./CustomPhoneInput";
 
 interface Props {
   formData: {
@@ -50,8 +51,7 @@ const ProfileFormFields: React.FC<Props> = ({
         placeholder="Email"
         keyboardType="email-address"
       />
-      <CustomInputP
-        type="f"
+      <CustomPhoneInput
         value={formData.phoneNumber}
         lang={language}
         onChangeText={(text: string) => onChangeField("phoneNumber", text)}

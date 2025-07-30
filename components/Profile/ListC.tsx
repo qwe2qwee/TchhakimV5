@@ -32,6 +32,7 @@ type NavigationParams = Record<string, any>;
 interface ListCProps {
   title: string;
   icon: number;
+  id: string;
   to: NavigationPath;
   language: Language;
   disabled?: boolean;
@@ -81,6 +82,7 @@ const ListC: React.FC<ListCProps> = memo(
     onPress,
     onError,
     params,
+    id,
     badge,
     subtitle,
     showArrow = true,
@@ -311,6 +313,10 @@ const ListC: React.FC<ListCProps> = memo(
           styles.container,
           containerStyle,
           isDisabled && styles.disabledContainer,
+          id === "support" && {
+            borderBottomWidth: 0,
+            marginBottom: 2,
+          },
         ]}
       >
         <Animated.View style={{ transform: [{ scale: scaleValue }] }}>
@@ -412,21 +418,22 @@ const ListC: React.FC<ListCProps> = memo(
 const styles = StyleSheet.create({
   container: {
     borderBottomWidth: 1,
-    borderBottomColor: "#D2D2D2",
-    marginBottom: 16,
+    marginBottom: 0,
+    borderColor: "#D2D2D2",
   },
   disabledContainer: {
     opacity: 0.6,
   },
   touchable: {
     width: "100%",
-    paddingVertical: 12,
+    paddingVertical: 7,
     paddingHorizontal: 4,
     justifyContent: "space-between",
     alignItems: "center",
-    minHeight: 48,
+    minHeight: 35,
     borderRadius: 8,
     // Enhanced touch feedback
+
     borderWidth: 1,
     borderColor: "transparent",
   },
@@ -471,6 +478,7 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     flex: 1,
+    marginBottom: 3,
   },
   title: {
     fontSize: 16,

@@ -203,6 +203,7 @@ const CardP: React.FC<CardPProps> = ({
             key={`${sectionKey}-${item.id}-${index}`}
             icon={item.icon}
             title={item.title}
+            id={item.id}
             to={item.to}
             language={language}
             onPress={() => handleItemPress(item)}
@@ -228,18 +229,18 @@ const CardP: React.FC<CardPProps> = ({
 // Styles using StyleSheet for better performance
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 12,
-    backgroundColor: "transparent",
+    paddingHorizontal: 8,
+    paddingTop: 2,
+    marginHorizontal: 18,
+    paddingBottom: 0,
     borderRadius: 12,
-    marginBottom: 16,
+    marginBottom: 40,
     marginTop: 8,
     borderWidth: 1,
     borderColor: "#D2D2D2",
   },
   section: {
-    marginBottom: 8,
+    marginBottom: 0,
   },
 });
 

@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     marginLeft: 24,
   },
   forgotPasswordContainer: {
-    marginBottom: 16,
+    marginBottom: 40,
   },
   forgotPasswordText: {
     color: "#FF6E4E", // primary color
@@ -423,8 +423,9 @@ const styles = StyleSheet.create({
   buttonBase: {
     borderRadius: 12,
     paddingVertical: 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: 10,
     marginBottom: 12,
+    marginHorizontal: 13,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -465,6 +466,6 @@ const styles = StyleSheet.create({
     color: "#6B7280", // text-gray-500
     fontSize: 12,
     textAlign: "center",
-    marginTop: 16,
+    marginTop: 8,
   },
 });

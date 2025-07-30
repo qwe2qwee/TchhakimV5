@@ -92,6 +92,83 @@ export const getAllProductsWithUser = async (
   }
 };
 
+export const getProductsByUser = async (
+  userId: string,
+  limit: number = 10,
+  offset: number = 0
+): Promise<{
+  products: ProductDisplay[];
+  total: number;
+  nextOffset: number | null;
+  error: any | null;
+}> => {
+  trackUserActivity("PURCHASE");
+
+  try {
+    const { data: rows, count } = await supabase
+      .from("products")
+      .select(
+        `
+        product_id, title, description, price, condition, is_featured, is_negotiable,
+        status, created_at, updated_at, location,
+        main_category_id, sub_category_id, sub_sub_category_id,
+        product_images(image_url),
+        users:user_id (
+          user_id,
+          full_name,
+          profile_image,
+          phone
+        )
+      `,
+        { count: "exact" }
+      )
+      .eq("user_id", userId) // <-- هنا الفلترة على المستخدم
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1)
+      .throwOnError();
+
+    const formatted: ProductDisplay[] = (rows ?? []).map((row) => {
+      const user = Array.isArray(row.users) ? row.users[0] : row.users;
+
+      return {
+        id: row.product_id,
+        title: row.title,
+        description: row.description,
+        price: row.price,
+        condition: row.condition,
+        is_featured: row.is_featured,
+        is_negotiable: row.is_negotiable,
+        status: row.status,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        city: row.location,
+        images: row.product_images?.map((img) => img.image_url) || [],
+        owner: {
+          id: user?.user_id ?? "",
+          fullName: user?.full_name ?? "Unknown",
+          profileImage: user?.profile_image ?? null,
+          phone: user?.phone ?? null,
+        },
+        main_category_id: row.main_category_id,
+        sub_category_id: row.sub_category_id,
+        sub_sub_category_id: row.sub_sub_category_id,
+      };
+    });
+
+    const nextOffset = rows?.length === limit ? offset + limit : null;
+
+    return {
+      products: formatted,
+      total: count || 0,
+      nextOffset,
+      error: null,
+    };
+  } catch (err) {
+    console.error("Exception fetching user products:", err);
+    return { products: [], total: 0, nextOffset: null, error: err };
+  }
+};
+
 export async function searchProductsByTerm(
   searchTerm: string,
   langCode: string = "en",

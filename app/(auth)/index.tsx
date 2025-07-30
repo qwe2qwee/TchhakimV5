@@ -1,7 +1,6 @@
 import AuthSwitchButtons from "@/components/Auth/AuthSwitchButtons";
 import SignInForm from "@/components/Auth/SignInForm";
 import SignUpForm from "@/components/Auth/SignUpForm";
-import { guestModeHelp } from "@/constants/langs/AuthLang";
 import { useAuth } from "@/hooks/useAuth";
 import React, { useEffect, useState } from "react";
 import {
@@ -12,7 +11,6 @@ import {
   PixelRatio,
   Platform,
   ScrollView,
-  Text,
   TouchableWithoutFeedback,
   View,
 } from "react-native";
@@ -239,33 +237,6 @@ export default function AuthIndex() {
               >
                 {activePage === "sign-in" ? <SignInForm /> : <SignUpForm />}
               </View>
-
-              {/* Guest notice banner */}
-              {user?.isGuest && (
-                <View
-                  style={{
-                    backgroundColor: "#e6f7ff",
-                    padding: cardPadding,
-                    borderRadius: getResponsiveSize(12),
-                    marginTop: getResponsiveSpacing(20),
-                    borderWidth: pixelRatio < 2 ? 1 : 1,
-                    borderColor: "#91d5ff",
-                    width: "100%",
-                  }}
-                >
-                  <Text
-                    style={{
-                      textAlign: "center",
-                      color: "#0050b3",
-                      fontWeight: "500",
-                      fontSize: getResponsiveSize(14, 16),
-                      lineHeight: getResponsiveSize(20, 22),
-                    }}
-                  >
-                    {guestModeHelp[lang]}
-                  </Text>
-                </View>
-              )}
             </View>
 
             {/* Dynamic bottom spacing */}

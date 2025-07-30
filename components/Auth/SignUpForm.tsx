@@ -14,62 +14,110 @@ import { translationSignUp } from "../../constants/langs/AuthLang";
 import { useToast } from "../ui/toast/ToastContext";
 import { FormField } from "./FormField";
 
-// استخدام React.memo لتحسين الأداء
+type FieldKey = "name" | "email" | "phone" | "password";
+
 export default React.memo(function SignUpForm() {
+  // State
   const [form, setForm] = useState({
     name: "",
     email: "",
     phone: "",
     password: "",
   });
-  const [errors, setErrors] = useState<{
-    name?: string;
-    email?: string;
-    phone?: string;
-    password?: string;
-  }>({});
+  const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
+  const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>(
+    {}
+  );
   const [loading, setLoading] = useState(false);
+
+  // Toast
   const { showToast } = useToast();
+  const showSuccessMessage = useCallback(
+    (msg: string) => showToast(msg, "success"),
+    [showToast]
+  );
+  const showErrorMessage = useCallback(
+    (msg: string) => showToast(msg, "error"),
+    [showToast]
+  );
 
+  // Navigation & Auth
   const { push, replace } = useSafeNavigate();
-
   const { lang } = useAuthData();
   const { signUp, setAuthError } = useAuthActions();
   const authError = useAuthError();
-
-  // استدعاء أجزاء من Zustand store
-  const setPendingUserData = useAuthStoreStatuss(
-    (state) => state.setPendingUserData
-  );
   const supabaseError = useAuthStoreStatuss((state) => state.authError);
 
-  // تنظيف الموارد عند إلغاء التحميل
-  useEffect(() => {
-    return () => {
-      setAuthError(null);
-    };
-  }, [setAuthError]);
-
-  // ترجمة النصوص
+  // Translations
   const translations = useMemo(
-    () => translationSignUp[lang] || translationSignUp["en"],
+    () => translationSignUp[lang] || translationSignUp.en,
     [lang]
   );
 
-  // دوال عرض الرسائل
-  const showSuccessMessage = useCallback((message: string) => {
-    showToast(message, "success");
-  }, []);
+  // Cleanup on unmount
+  useEffect(() => () => setAuthError(null), [setAuthError]);
 
-  const showErrorMessage = useCallback((title: string, message?: string) => {
-    showToast(message || title, "error");
-  }, []);
+  // ✅ تحسين validation
+  const validateField = useCallback(
+    (key: FieldKey, value?: string) => {
+      const fieldValue = value !== undefined ? value : form[key];
+      let message: string | undefined;
 
-  // دالة تغيير قيم الحقول
+      switch (key) {
+        case "name":
+          if (
+            !fieldValue?.toString().trim() ||
+            fieldValue.toString().trim().length < 2
+          ) {
+            message = translations.nameRequired;
+          }
+          break;
+        case "email":
+          if (
+            !fieldValue ||
+            !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fieldValue.toString())
+          ) {
+            message = translations.invalidEmail;
+          }
+          break;
+        case "phone":
+          if (
+            !fieldValue?.toString().trim() ||
+            fieldValue.toString().trim().length < 8
+          ) {
+            message = translations.phoneRequired;
+          }
+          break;
+        case "password":
+          if (!fieldValue || fieldValue.toString().length < 6) {
+            message = translations.passwordTooShort;
+          }
+          break;
+      }
+
+      setErrors((prev) => {
+        if (prev[key] === message) return prev;
+        return { ...prev, [key]: message };
+      });
+
+      return !message;
+    },
+    [form, translations]
+  );
+
+  // General validator uses field validator
+  const validate = useCallback(() => {
+    (Object.keys(form) as FieldKey[]).forEach((key) => validateField(key));
+    return Object.values(errors).every((e) => !e);
+  }, [form, errors, validateField]);
+
+  // ✅ تحسين handleChange
   const handleChange = useCallback(
-    (key: "name" | "email" | "phone" | "password", value: string) => {
-      setForm((prev) => ({ ...prev, [key]: value }));
-      // مسح الأخطاء عند الكتابة
+    (key: FieldKey, value: string) => {
+      setForm((prev) => {
+        if (prev[key] === value) return prev; // منع التحديث غير الضروري
+        return { ...prev, [key]: value };
+      });
       if (errors[key]) {
         setErrors((prev) => ({ ...prev, [key]: undefined }));
       }
@@ -78,101 +126,45 @@ export default React.memo(function SignUpForm() {
     [errors, setAuthError]
   );
 
-  const handleBlur = useCallback(
-    (key: "name" | "email" | "phone" | "password") => {
-      const value = form[key];
-      const newErrors = { ...errors };
-
-      if (key === "name" && (!value || value.trim().length < 2)) {
-        newErrors.name = translations.nameRequired || "Name is required";
-      }
-
-      if (
-        key === "email" &&
-        (!value || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value))
-      ) {
-        newErrors.email =
-          translations.invalidEmail || "Please enter a valid email";
-      }
-
-      if (key === "phone" && (!value || value.trim().length < 8)) {
-        newErrors.phone =
-          translations.phoneRequired || "Phone number is required";
-      }
-
-      if (key === "password" && (!value || value.length < 6)) {
-        newErrors.password =
-          translations.passwordTooShort ||
-          "Password must be at least 6 characters";
-      }
-
-      setErrors(newErrors);
+  const handlePhoneChange = useCallback(
+    (raw: string, formatted: string) => {
+      setForm((prev) => ({ ...prev, phone: formatted }));
+      if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
+      setAuthError(null);
     },
-    [form, errors, translations]
+    [errors, setAuthError]
   );
 
-  // دالة التحقق من صحة البيانات
-  const validate = useCallback(() => {
-    const newErrors: {
-      name?: string;
-      email?: string;
-      phone?: string;
-      password?: string;
-    } = {};
+  const handleBlur = useCallback(
+    (key: FieldKey) => {
+      setTouched((prev) => ({ ...prev, [key]: true }));
+      validateField(key);
+    },
+    [validateField]
+  );
 
-    // التحقق من الاسم
-    if (!form.name || form.name.trim().length < 2) {
-      newErrors.name = translations.nameRequired || "Name is required";
-    }
-
-    // التحقق من البريد الإلكتروني
-    if (!form.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) {
-      newErrors.email =
-        translations.invalidEmail || "Please enter a valid email";
-    }
-
-    // التحقق من رقم الهاتف
-    if (!form.phone || form.phone.length < 8) {
-      newErrors.phone =
-        translations.phoneRequired || "Phone number is required";
-    }
-
-    // التحقق من كلمة المرور
-    if (!form.password || form.password.length < 6) {
-      newErrors.password =
-        translations.passwordTooShort ||
-        "Password must be at least 6 characters";
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  }, [form, translations]);
-
-  // دالة التوجيه بعد النجاح
   const redirectToApp = useCallback(() => {
     setForm({ name: "", email: "", phone: "", password: "" });
     replace("/(tabs)");
   }, [replace]);
 
-  // دالة معالجة الأخطاء
   const getErrorMessage = useCallback(
-    (error: string) => {
-      if (error.includes("email")) {
-        return translations.emailExists || "This email is already registered";
-      }
-      if (error.includes("phone")) {
-        return (
-          translations.phoneExists || "This phone number is already registered"
-        );
-      }
-      return error || translations.signUpFailed || "Registration failed";
+    (err: string) => {
+      if (err.includes("email")) return translations.emailExists;
+      if (err.includes("phone")) return translations.phoneExists;
+      return err;
     },
     [translations]
   );
 
-  // دالة التسجيل
   const handleSignUp = useCallback(async () => {
-    if (!validate()) return;
+    // mark all touched
+    setTouched({ name: true, email: true, phone: true, password: true });
+    // validate all
+    (Object.keys(form) as FieldKey[]).forEach((key) => validateField(key));
+    if (!validate()) {
+      return;
+    }
 
     setLoading(true);
     setErrors({});
@@ -182,123 +174,101 @@ export default React.memo(function SignUpForm() {
       const result = await signUp(
         form.email,
         form.password,
-        {
-          name: form.name,
-          phone: form.phone,
-        },
+        { name: form.name, phone: form.phone },
         lang
       );
 
       if (!result.success) {
-        const errorMessage = getErrorMessage(result.error || "");
         showErrorMessage(
-          translations.signUpFailed || "Registration Failed",
-          errorMessage
+          getErrorMessage(result.error || translations.signUpFailed)
         );
-        return;
-      }
-
-      if (result.needsVerification) {
-        showSuccessMessage(
-          translations.verificationCodeSent ||
-            "Verification code sent to your email"
-        );
-
-        setPendingUserData({
+      } else if (result.needsVerification) {
+        showSuccessMessage(translations.verificationCodeSent);
+        useAuthStoreStatuss.getState().setPendingUserData({
           email: form.email,
           name: form.name,
           phone: form.phone,
         });
-
         push("/modal");
       } else {
-        showSuccessMessage(
-          translations.AccountCreated || "Account created successfully!"
-        );
+        showSuccessMessage(translations.AccountCreated);
         redirectToApp();
       }
-    } catch (error) {
-      console.error("Sign up error:", error);
-      const errorMessage =
-        translations.unexpectedError || "An unexpected error occurred";
-      showErrorMessage(
-        translations.signUpFailed || "Registration Failed",
-        errorMessage
-      );
+    } catch {
+      showErrorMessage(translations.unexpectedError);
     } finally {
       setLoading(false);
     }
   }, [
-    validate,
-    signUp,
     form,
+    errors,
+    validate,
+    validateField,
+    signUp,
     lang,
     getErrorMessage,
     showErrorMessage,
     showSuccessMessage,
     redirectToApp,
     translations,
-    setAuthError,
     push,
+    setAuthError,
   ]);
 
-  // دالة الانتقال لصفحة الشروط
-  const handlePrivacyPolicy = useCallback(() => {
-    push("/screens/TermsPage");
-  }, [push]);
-
-  // حساب ما إذا كان النموذج صالح
-  const isFormValid = useMemo(() => {
-    return (
+  const isFormValid = useMemo(
+    () =>
       form.name.trim().length >= 2 &&
       /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email) &&
-      form.phone.length >= 8 &&
-      form.password.length >= 6
-    );
-  }, [form]);
+      form.phone.trim().length >= 8 &&
+      form.password.length >= 6,
+    [form]
+  );
 
   return (
     <View style={styles.container}>
       {/* عرض الخطأ العام */}
-      {authError && (
+      {(authError || supabaseError) && (
         <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>{authError}</Text>
+          <Text style={styles.errorText}>
+            {getErrorMessage(authError || supabaseError || "")}
+          </Text>
         </View>
       )}
 
-      {/* حقل الاسم */}
+      {/* Name */}
       <FormField
-        title="Name"
+        title={translations.namePlaceholder}
         value={form.name}
-        onBlur={() => handleBlur("name")}
         placeholder={translations.namePlaceholder}
-        handleChangeText={handleChange.bind(null, "name")}
-        error={!!errors.name}
+        onBlur={() => handleBlur("name")}
+        handleChangeText={(v) => handleChange("name", v)}
+        error={!!(touched.name && errors.name)}
         editable={!loading}
         autoCapitalize="words"
         returnKeyType="next"
       />
-      {errors.name && <Text style={styles.fieldErrorText}>{errors.name}</Text>}
+      {touched.name && errors.name && (
+        <Text style={styles.fieldErrorText}>{errors.name}</Text>
+      )}
 
-      {/* حقل البريد الإلكتروني */}
+      {/* Email */}
       <FormField
-        title="Email"
+        title={translations.emailPlaceholder}
         value={form.email}
         placeholder={translations.emailPlaceholder}
-        handleChangeText={handleChange.bind(null, "email")}
-        error={!!errors.email}
+        handleChangeText={(v) => handleChange("email", v)}
         onBlur={() => handleBlur("email")}
-        editable={!loading}
+        error={!!(touched.email && errors.email)}
         keyboardType="email-address"
         autoCapitalize="none"
         autoComplete="email"
         returnKeyType="next"
       />
-      {errors.email && (
+      {touched.email && errors.email && (
         <Text style={styles.fieldErrorText}>{errors.email}</Text>
       )}
 
-      {/* حقل رقم الهاتف */}
+      {/* Phone */}
       <FormField
         title="Phone"
         value={form.phone}
@@ -307,31 +277,33 @@ export default React.memo(function SignUpForm() {
         error={!!errors.phone}
         onBlur={() => handleBlur("phone")}
         editable={!loading}
+        isPhoneNumber
+        maxLength={8}
         keyboardType="phone-pad"
         returnKeyType="next"
       />
-      {errors.phone && (
+      {touched.phone && errors.phone && (
         <Text style={styles.fieldErrorText}>{errors.phone}</Text>
       )}
 
-      {/* حقل كلمة المرور */}
+      {/* Password */}
       <FormField
-        title="Password"
+        title={translations.passwordPlaceholder}
         value={form.password}
         placeholder={translations.passwordPlaceholder}
-        handleChangeText={handleChange.bind(null, "password")}
-        error={!!errors.password}
-        editable={!loading}
+        handleChangeText={(v) => handleChange("password", v)}
         onBlur={() => handleBlur("password")}
-        secureTextEntry={true}
-        returnKeyType="done"
+        error={!!(touched.password && errors.password)}
+        secureTextEntry
+        maxLength={18}
         autoComplete="password"
+        returnKeyType="done"
       />
-      {errors.password && (
+      {touched.password && errors.password && (
         <Text style={styles.fieldErrorText}>{errors.password}</Text>
       )}
 
-      {/* زر التسجيل */}
+      {/* Submit */}
       <TouchableOpacity
         style={[
           styles.buttonBase,
@@ -345,23 +317,24 @@ export default React.memo(function SignUpForm() {
       >
         {loading ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator color="#fff" size="small" />
+            <ActivityIndicator size="small" color="#fff" />
             <Text style={styles.buttonText}>
-              {translations.creatingAccount || "Creating account..."}
+              {translations.creatingAccount}
             </Text>
           </View>
         ) : (
-          <Text style={styles.buttonText}>
-            {translations.signUp || "Sign Up"}
-          </Text>
+          <Text style={styles.buttonText}>{translations.signUp}</Text>
         )}
       </TouchableOpacity>
 
-      {/* نص الشروط والسياسات */}
+      {/* Policy */}
       <Text style={styles.policyText}>
-        {translations.agreeText || "By signing up, you agree to our"}{" "}
-        <Text style={styles.policyLink} onPress={handlePrivacyPolicy}>
-          {translations.policiesText || "Terms & Privacy Policy"}
+        {translations.agreeText}{" "}
+        <Text
+          style={styles.policyLink}
+          onPress={() => push("/screens/TermsPage")}
+        >
+          {translations.policiesText}
         </Text>
       </Text>
     </View>
@@ -371,10 +344,9 @@ export default React.memo(function SignUpForm() {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: "#FFFFFF",
-    padding: 0,
     paddingHorizontal: 24,
-    maxWidth: 576,
     width: "100%",
+    maxWidth: 576,
     alignSelf: "center",
   },
   errorContainer: {

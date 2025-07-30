@@ -1,11 +1,11 @@
 import { useAuthLang } from "@/hooks/useAuth";
 import { Eye, EyeOff } from "lucide-react-native";
 import React, {
+  forwardRef,
   memo,
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import {
@@ -17,22 +17,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Animated, {
-  cancelAnimation,
-  FadeInDown,
-  FadeOutUp,
-  interpolate,
-  interpolateColor,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
 
 const { width: screenWidth } = Dimensions.get("window");
 
 interface FormFieldProps extends TextInputProps {
-  ref?: any;
   title: string;
   value: string;
   placeholder?: string;
@@ -43,25 +31,32 @@ interface FormFieldProps extends TextInputProps {
   isPassword?: boolean;
   variant?: "default" | "outlined" | "filled";
   size?: "small" | "medium" | "large";
-  // تحسينات إضافية
   debounceMs?: number;
   maxLength?: number;
   testID?: string;
+  isPhoneNumber?: boolean; // إضافة prop جديد للأرقام
 }
 
-// ✅ Cache مُحسّن مع حد أقصى للذاكرة
-const MAX_CACHE_SIZE = 50;
+// ✅ إضافة حد أقصى للذاكرة مع LRU
+const MAX_CACHE_SIZE = 30; // تقليل الحجم للـ APK
 const sizesCache = new Map<string, any>();
 
 const getDynamicSizes = (size: "small" | "medium" | "large") => {
   const cacheKey = `${size}-${screenWidth}`;
 
   if (sizesCache.has(cacheKey)) {
-    // نقل العنصر لآخر المجموعة (LRU)
     const value = sizesCache.get(cacheKey);
     sizesCache.delete(cacheKey);
     sizesCache.set(cacheKey, value);
     return value;
+  }
+
+  // تنظيف الكاش عند الامتلاء
+  if (sizesCache.size >= MAX_CACHE_SIZE) {
+    const firstKey = sizesCache.keys().next().value;
+    if (firstKey !== undefined) {
+      sizesCache.delete(firstKey);
+    }
   }
 
   // تنظيف الكاش إذا امتلأ
@@ -118,322 +113,265 @@ const useDebounce = (value: string, delay: number) => {
   return debouncedValue;
 };
 
-// ✅ ثوابت محسّنة للأنميشن
-const ANIMATION_CONFIG = {
-  focus: { duration: 200 },
-  spring: { damping: 15, stiffness: 200 },
-  error: { damping: 12, stiffness: 180 },
-} as const;
+const FormFieldComponent = forwardRef<TextInput, FormFieldProps>(
+  (
+    {
+      title,
+      value,
+      placeholder,
+      handleChangeText,
+      error = false,
+      errorMessage,
+      otherStyles = {},
+      isPassword = false,
+      variant = "default",
+      size = "medium",
+      debounceMs = 0,
+      maxLength,
+      testID,
+      isPhoneNumber = false, // القيمة الافتراضية
+      ...props
+    },
+    ref
+  ) => {
+    const [showPassword, setShowPassword] = useState(false);
+    const [isFocused, setIsFocused] = useState(false);
 
-const FormFieldComponent: React.FC<FormFieldProps> = ({
-  title,
-  value,
-  placeholder,
-  handleChangeText,
-  error = false,
-  errorMessage,
-  otherStyles = {},
-  isPassword = false,
-  variant = "default",
-  size = "medium",
-  debounceMs = 0,
-  maxLength,
-  testID,
-  ...props
-}) => {
-  const [showPassword, setShowPassword] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
+    const lang = useAuthLang();
+    const sizes = useMemo(() => getDynamicSizes(size), [size]);
 
-  // ✅ استخدام useRef لتجنب إعادة إنشاء المراجع
-  const inputRef = useRef<TextInput>(null);
-  const animationTimeoutRef = useRef<number | null>(null);
-  const lang = useAuthLang();
-  const sizes = useMemo(() => getDynamicSizes(size), [size]);
+    // ✅ Debounced value للبحث أو التحقق
+    const debouncedValue = useDebounce(value, debounceMs);
 
-  // ✅ Debounced value للبحث أو التحقق
-  const debouncedValue = useDebounce(value, debounceMs);
+    // ✅ Handlers محسّنة
+    const handleFocus = useCallback(() => {
+      setIsFocused(true);
+    }, []);
 
-  // Shared animation values
-  const focusAnimation = useSharedValue(0);
-  const errorAnimation = useSharedValue(0);
-  const labelAnimation = useSharedValue(0);
+    const handleBlur = useCallback(() => {
+      setIsFocused(false);
+    }, []);
 
-  // ✅ تحسين الأنميشن مع worklet
-  const animatedContainerStyle = useAnimatedStyle(() => {
-    "worklet";
-    const borderColor = interpolateColor(
-      error ? errorAnimation.value : focusAnimation.value,
-      [0, 1],
-      error ? ["#ef4444", "#dc2626"] : ["#e5e7eb", "#C8E6C9"]
+    const togglePassword = useCallback(() => {
+      setShowPassword((prev) => !prev);
+    }, []);
+
+    // ✅ تحسين handleChangeText مع validation
+    const handleTextChange = useCallback(
+      (text: string) => {
+        if (maxLength && text.length > maxLength) {
+          return;
+        }
+
+        // إذا كان رقم هاتف، تأكد من أن النص يحتوي على أرقام فقط
+        if (isPhoneNumber) {
+          const numericText = text.replace(/[^0-9]/g, "");
+          // إرجاع الرقم مع رمز الدولة
+          const fullNumber = numericText ? `+235${numericText}` : "";
+          handleChangeText(fullNumber);
+        } else {
+          handleChangeText(text);
+        }
+      },
+      [handleChangeText, maxLength, isPhoneNumber]
     );
 
-    return {
-      borderColor,
-      transform: [
+    // ✅ Memoized styles محسّنة
+    const variantStyles = useMemo(() => {
+      const baseStyles = {
+        default: {
+          backgroundColor: "#ffffff",
+          borderWidth: 1.5,
+        },
+        outlined: {
+          backgroundColor: "transparent",
+          borderWidth: 2,
+        },
+        filled: {
+          backgroundColor: "#f9fafb",
+          borderWidth: 0,
+          borderBottomWidth: 2,
+          borderRadius: 0,
+          borderTopLeftRadius: sizes.borderRadius,
+          borderTopRightRadius: sizes.borderRadius,
+        },
+      };
+
+      return baseStyles[variant];
+    }, [variant, sizes.borderRadius]);
+
+    const textInputStyle = useMemo(
+      () => [
+        styles.textInput,
         {
-          scale: withSpring(isFocused ? 1.01 : 1, ANIMATION_CONFIG.spring),
+          fontSize: sizes.fontSize,
+          paddingRight: isPassword ? 40 : 0,
+          paddingLeft: isPhoneNumber ? 60 : 0, // مساحة لرمز الدولة
         },
       ],
-    };
-  }, [error, isFocused]);
-
-  const animatedLabelStyle = useAnimatedStyle(() => {
-    "worklet";
-    const translateY = interpolate(
-      labelAnimation.value,
-      [0, 1],
-      [0, -sizes.height * 0.5]
+      [sizes.fontSize, isPassword, isPhoneNumber]
     );
 
-    const scale = interpolate(labelAnimation.value, [0, 1], [1, 0.85]);
-
-    const color = interpolateColor(
-      error ? errorAnimation.value : focusAnimation.value,
-      [0, 1],
-      error ? ["#ef4444", "#dc2626"] : ["#6b7280", "#FF6E4E"]
+    const inputWrapperStyle = useMemo(
+      () => [
+        styles.inputWrapper,
+        {
+          height: sizes.height,
+          borderRadius: sizes.borderRadius,
+          paddingHorizontal: sizes.padding,
+          borderColor: error ? "#ef4444" : isFocused ? "#C8E6C9" : "#e5e7eb",
+          ...variantStyles,
+        },
+      ],
+      [sizes, variantStyles, error, isFocused]
     );
 
-    return {
-      transform: [{ translateY }, { scale }],
-      color,
-    };
-  }, [error, sizes.height]);
-
-  // ✅ تحسين الأنميشن مع cleanup
-  useEffect(() => {
-    // إلغاء الأنميشن السابق
-    cancelAnimation(focusAnimation);
-    cancelAnimation(labelAnimation);
-
-    focusAnimation.value = withTiming(
-      isFocused ? 1 : 0,
-      ANIMATION_CONFIG.focus
+    // ✅ Fixed Arabic label positioning
+    // ✅ إضافة lang إلى dependencies
+    const labelStyle = useMemo(
+      () => [
+        styles.label,
+        {
+          fontSize: sizes.fontSize * 0.9,
+          color: error ? "#ef4444" : isFocused ? "#FF6E4E" : "#6b7280",
+          transform: [
+            {
+              translateY:
+                isFocused || value.length > 0 ? -sizes.height * 0.5 : 0,
+            },
+            { scale: isFocused || value.length > 0 ? 0.85 : 1 },
+          ],
+          ...(lang === "ar"
+            ? { right: sizes.padding, left: undefined }
+            : { left: sizes.padding, right: undefined }),
+        },
+      ],
+      [
+        sizes.fontSize,
+        sizes.padding,
+        sizes.height,
+        lang,
+        error,
+        isFocused,
+        value.length,
+      ]
     );
-    labelAnimation.value = withTiming(
-      isFocused || value.length > 0 ? 1 : 0,
-      ANIMATION_CONFIG.focus
+
+    const passwordToggleStyle = useMemo(
+      () => [
+        styles.passwordToggle,
+        {
+          right: sizes.padding,
+          top: sizes.height / 2 - 10,
+        },
+      ],
+      [sizes.padding, sizes.height]
     );
-  }, [isFocused, value.length]);
 
-  useEffect(() => {
-    cancelAnimation(errorAnimation);
-    errorAnimation.value = withSpring(error ? 1 : 0, ANIMATION_CONFIG.error);
-  }, [error]);
+    const errorTextStyle = useMemo(
+      () => [
+        styles.errorText,
+        {
+          fontSize: sizes.fontSize * 0.8,
+        },
+      ],
+      [sizes.fontSize]
+    );
 
-  // ✅ تنظيف الموارد
-  useEffect(() => {
-    return () => {
-      if (animationTimeoutRef.current) {
-        clearTimeout(animationTimeoutRef.current);
-      }
-      cancelAnimation(focusAnimation);
-      cancelAnimation(errorAnimation);
-      cancelAnimation(labelAnimation);
-    };
-  }, []);
+    // ✅ نمط رمز الدولة
+    const countryCodeStyle = useMemo(
+      () => [
+        styles.countryCode,
+        {
+          left: sizes.padding,
+          top: sizes.height / 2 - 12,
+          fontSize: sizes.fontSize,
+        },
+      ],
+      [sizes.padding, sizes.height, sizes.fontSize]
+    );
 
-  // ✅ Handlers محسّنة
-  const handleFocus = useCallback(() => {
-    setIsFocused(true);
-    setIsAnimating(true);
+    return (
+      <View style={[styles.container, otherStyles]} testID={testID}>
+        {/* Static Label */}
+        <Text style={labelStyle}>{placeholder}</Text>
 
-    // تنظيف الأنميشن بعد انتهائها
-    animationTimeoutRef.current = setTimeout(() => {
-      setIsAnimating(false);
-    }, ANIMATION_CONFIG.focus.duration);
-  }, []);
+        <View style={styles.inputContainer}>
+          <View style={inputWrapperStyle}>
+            {/* رمز دولة تشاد */}
+            {isPhoneNumber && (
+              <View style={countryCodeStyle}>
+                <View style={styles.countryCodeContainer}>
+                  <Text style={styles.flag}>🇹🇩</Text>
+                  <Text style={styles.code}>+235</Text>
+                </View>
+              </View>
+            )}
 
-  const handleBlur = useCallback(() => {
-    setIsFocused(false);
-    setIsAnimating(true);
+            <TextInput
+              ref={ref}
+              style={textInputStyle}
+              value={isPhoneNumber ? value.replace("+235", "") : value} // عرض الأرقام فقط
+              onChangeText={handleTextChange}
+              onFocus={handleFocus}
+              onBlur={handleBlur}
+              secureTextEntry={isPassword && !showPassword}
+              multiline={false}
+              maxLength={maxLength}
+              keyboardType={isPhoneNumber ? "numeric" : props.keyboardType}
+              testID={`${testID}-input`}
+              {...props}
+            />
+          </View>
 
-    animationTimeoutRef.current = setTimeout(() => {
-      setIsAnimating(false);
-    }, ANIMATION_CONFIG.focus.duration);
-  }, []);
+          {/* Password toggle */}
+          {isPassword && (
+            <View style={passwordToggleStyle}>
+              <TouchableOpacity
+                onPress={togglePassword}
+                style={styles.passwordButton}
+                activeOpacity={0.7}
+                testID={`${testID}-password-toggle`}
+              >
+                {showPassword ? (
+                  <EyeOff size={20} color={error ? "#ef4444" : "#6b7280"} />
+                ) : (
+                  <Eye size={20} color={error ? "#ef4444" : "#6b7280"} />
+                )}
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
 
-  const togglePassword = useCallback(() => {
-    setShowPassword((prev) => !prev);
-  }, []);
+        {/* Error message */}
+        {error && errorMessage && (
+          <View style={styles.errorContainer}>
+            <Text style={errorTextStyle} testID={`${testID}-error`}>
+              {errorMessage}
+            </Text>
+          </View>
+        )}
 
-  // ✅ تحسين handleChangeText مع validation
-  const handleTextChange = useCallback(
-    (text: string) => {
-      if (maxLength && text.length > maxLength) {
-        return;
-      }
-      handleChangeText(text);
-    },
-    [handleChangeText, maxLength]
-  );
+        {/* Character counter */}
+        {maxLength && !isPhoneNumber && (
+          <View style={styles.counterContainer}>
+            <Text style={styles.counterText}>
+              {value.length}/{maxLength}
+            </Text>
+          </View>
+        )}
 
-  // ✅ Memoized styles محسّنة
-  const variantStyles = useMemo(() => {
-    const baseStyles = {
-      default: {
-        backgroundColor: "#ffffff",
-        borderWidth: 1.5,
-      },
-      outlined: {
-        backgroundColor: "transparent",
-        borderWidth: 2,
-      },
-      filled: {
-        backgroundColor: "#f9fafb",
-        borderWidth: 0,
-        borderBottomWidth: 2,
-        borderRadius: 0,
-        borderTopLeftRadius: sizes.borderRadius,
-        borderTopRightRadius: sizes.borderRadius,
-      },
-    };
-
-    return baseStyles[variant];
-  }, [variant, sizes.borderRadius]);
-
-  const textInputStyle = useMemo(
-    () => [
-      styles.textInput,
-      {
-        fontSize: sizes.fontSize,
-        paddingRight: isPassword ? 40 : 0,
-      },
-    ],
-    [sizes.fontSize, isPassword]
-  );
-
-  const inputWrapperStyle = useMemo(
-    () => [
-      styles.inputWrapper,
-      {
-        height: sizes.height,
-        borderRadius: sizes.borderRadius,
-        paddingHorizontal: sizes.padding,
-        ...variantStyles,
-      },
-    ],
-    [sizes, variantStyles]
-  );
-
-  // ✅ Fixed Arabic label positioning
-  const labelStyle = useMemo(
-    () => [
-      styles.label,
-      {
-        fontSize: sizes.fontSize * 0.9,
-        // Proper Arabic positioning - completely to the right corner
-        ...(lang === "ar"
-          ? {
-              right: sizes.padding,
-              left: undefined, // Remove left positioning for Arabic
-            }
-          : {
-              left: sizes.padding,
-              right: undefined, // Remove right positioning for English
-            }),
-      },
-    ],
-    [sizes.fontSize, sizes.padding, lang]
-  );
-
-  const passwordToggleStyle = useMemo(
-    () => [
-      styles.passwordToggle,
-      {
-        right: sizes.padding,
-        top: sizes.height / 2 - 10,
-      },
-    ],
-    [sizes.padding, sizes.height]
-  );
-
-  const errorTextStyle = useMemo(
-    () => [
-      styles.errorText,
-      {
-        fontSize: sizes.fontSize * 0.8,
-      },
-    ],
-    [sizes.fontSize]
-  );
-
-  return (
-    <View style={[styles.container, otherStyles]} testID={testID}>
-      {/* Floating Label */}
-      <Animated.Text
-        style={[
-          labelStyle,
-          animatedLabelStyle,
-          // Remove the separate Arabic/English styles since we handle it in labelStyle
-        ]}
-      >
-        {placeholder}
-      </Animated.Text>
-
-      <View style={styles.inputContainer}>
-        <Animated.View style={[inputWrapperStyle, animatedContainerStyle]}>
-          <TextInput
-            ref={inputRef}
-            style={textInputStyle}
-            value={value}
-            onChangeText={handleTextChange}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-            secureTextEntry={isPassword && !showPassword}
-            multiline={false}
-            maxLength={maxLength}
-            testID={`${testID}-input`}
-            {...props}
-          />
-        </Animated.View>
-
-        {/* Password toggle */}
-        {isPassword && (
-          <Animated.View
-            style={passwordToggleStyle}
-            entering={FadeInDown.duration(200)}
-          >
-            <TouchableOpacity
-              onPress={togglePassword}
-              style={styles.passwordButton}
-              activeOpacity={0.7}
-              testID={`${testID}-password-toggle`}
-            >
-              {showPassword ? (
-                <EyeOff size={20} color={error ? "#ef4444" : "#6b7280"} />
-              ) : (
-                <Eye size={20} color={error ? "#ef4444" : "#6b7280"} />
-              )}
-            </TouchableOpacity>
-          </Animated.View>
+        {maxLength && isPhoneNumber && (
+          <View style={styles.counterContainer}>
+            <Text style={styles.counterText}>
+              {value.replace("+235", "").length}/{maxLength}
+            </Text>
+          </View>
         )}
       </View>
-
-      {/* Error message */}
-      {error && errorMessage && (
-        <Animated.View
-          entering={FadeInDown.duration(300).springify()}
-          exiting={FadeOutUp.duration(200)}
-          style={styles.errorContainer}
-        >
-          <Text style={errorTextStyle} testID={`${testID}-error`}>
-            {errorMessage}
-          </Text>
-        </Animated.View>
-      )}
-
-      {/* Character counter */}
-      {maxLength && (
-        <View style={styles.counterContainer}>
-          <Text style={styles.counterText}>
-            {value.length}/{maxLength}
-          </Text>
-        </View>
-      )}
-    </View>
-  );
-};
+    );
+  }
+);
 
 // ✅ تحسين memo comparison
 export const FormField = memo(FormFieldComponent, (prev, next) => {
@@ -446,6 +384,7 @@ export const FormField = memo(FormFieldComponent, (prev, next) => {
     "isPassword",
     "placeholder",
     "maxLength",
+    "isPhoneNumber", // إضافة المفتاح الجديد
   ];
 
   return keys.every((key) => prev[key] === next[key]);
@@ -467,7 +406,8 @@ export const getCacheStats = () => ({
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 14,
+    marginTop: 26,
+    marginBottom: 0,
   },
   label: {
     position: "absolute",
@@ -477,7 +417,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     fontWeight: "500",
   },
-  // ✅ Removed separate Arabic/English label styles since we handle positioning in labelStyle useMemo
   inputContainer: {
     position: "relative",
     marginTop: 8,
@@ -518,5 +457,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#6b7280",
     fontWeight: "400",
+  },
+  // ✅ أنماط رمز الدولة
+  countryCode: {
+    position: "absolute",
+    zIndex: 2,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  countryCodeContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingRight: 2,
+    borderRightWidth: 1,
+    borderRightColor: "#e5e7eb",
+  },
+  flag: {
+    fontSize: 16,
+    marginRight: 4,
+  },
+  code: {
+    fontSize: 14,
+    color: "#6b7280",
+    fontWeight: "500",
   },
 });

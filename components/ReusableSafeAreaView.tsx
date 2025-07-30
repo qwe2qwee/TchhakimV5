@@ -6,9 +6,9 @@ import {
   ScrollView,
   ScrollViewProps,
   StyleSheet,
+  View,
   ViewStyle,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 interface ReusableSafeAreaViewProps
   extends Omit<ScrollViewProps, "refreshControl"> {
@@ -93,7 +93,7 @@ const ReusableSafeAreaView: React.FC<ReusableSafeAreaViewProps> = ({
   });
 
   return (
-    <SafeAreaView style={[dynamicStyles.container, style]}>
+    <View style={[dynamicStyles.container, style]}>
       <ScrollView
         style={dynamicStyles.scrollView}
         contentContainerStyle={[
@@ -121,7 +121,7 @@ const ReusableSafeAreaView: React.FC<ReusableSafeAreaViewProps> = ({
       >
         {children}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

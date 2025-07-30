@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 // import { useKeyboard } from "@react-native-community/hooks"; // اختياري
 
+import Header from "@/components/comon/Header";
 import Backbottun from "@/components/Home/Details/Backbottun";
 import ChatInput from "@/components/Home/Details/messaging/ChatInput";
 import ProductDetailsN from "@/components/Home/Details/NHome/ProductDetailssN";
@@ -214,7 +215,7 @@ export default function ProductDetailsPageN() {
             : deviceMetrics.isTablet
             ? 4
             : 4,
-          paddingBottom: deviceMetrics.chatInputHeight + 30,
+          paddingBottom: deviceMetrics.chatInputHeight + 70,
         },
         backbtton: {
           justifyContent: "flex-start",
@@ -235,6 +236,8 @@ export default function ProductDetailsPageN() {
 
   return (
     <View style={dynamicStyles.contentContainer}>
+      <Header title="" go="r" />
+
       {/* المحتوى القابل للتمرير */}
       <ReusableSafeAreaView
         contentContainerStyle={dynamicStyles.scrollableContent}
@@ -242,12 +245,6 @@ export default function ProductDetailsPageN() {
         dynamicPadding={false}
         showsVerticalScrollIndicator={!deviceMetrics.isSmallDevice}
       >
-        <BackButtonMemo
-          variant="ghost"
-          containerStyle={dynamicStyles.backbtton}
-          go="r"
-        />
-
         <UserTopHomeMemo
           timeAgo={timeAgo}
           city={city}

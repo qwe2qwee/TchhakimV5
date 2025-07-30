@@ -1,4 +1,5 @@
 import Header from "@/components/comon/Header";
+import CardPP from "@/components/Products/CardPP";
 import {
   ADDITIONAL_TRANSLATIONS,
   TRANSLATIONSProfileMain,
@@ -10,7 +11,6 @@ import {
   followUser,
   getProductsByUser,
   isFollowing,
-  ProductSummary,
   unfollowUser,
 } from "@/lib/supabaseAPIS/Auth";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
@@ -37,6 +37,56 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+// إضافة نوع ProductDisplay المتوقع من API
+interface ProductDisplay {
+  id: string;
+  title: string;
+  description: string;
+  price: number;
+  condition: string;
+  is_featured: boolean;
+  is_negotiable: boolean;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  city: string;
+  images: string[];
+  owner: {
+    id: string;
+    fullName: string;
+    profileImage: string | null;
+    phone: string | null;
+  };
+  main_category_id: string;
+  sub_category_id: string;
+  sub_sub_category_id: string;
+}
+
+// واجهة موحدة للمنتجات
+type UnifiedProduct = {
+  product_id: string;
+  title: string;
+  description: string;
+  price: number;
+  condition: string;
+  is_featured: boolean;
+  is_negotiable: boolean;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  location: string;
+  images: string[];
+  user_id: string;
+  main_category_id: string;
+  sub_category_id: string;
+  sub_sub_category_id: string;
+  owner_full_name: string;
+  owner_profile_image: string;
+  owner_phone: string;
+  views_count: number;
+  likes_count: number;
+};
+
 // Dynamic theme colors
 const getColors = (scheme: "light" | "dark" | null) => ({
   primary: "#FF6E4E",
@@ -58,7 +108,7 @@ const getColors = (scheme: "light" | "dark" | null) => ({
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 2000, 4000]; // Exponential backoff
-const PRODUCT_ITEM_HEIGHT = 168;
+const PRODUCT_ITEM_HEIGHT = 180; // زيادة ارتفاع العنصر ليتناسب مع CardPP
 
 // Enhanced interfaces with strict typing
 interface ErrorState {
@@ -72,7 +122,7 @@ interface ProfileData {
   isFollowingUser: boolean;
   followersCount: number;
   followingCount: number;
-  products: ProductSummary[];
+  products: UnifiedProduct[]; // استخدام النوع الموحد هنا
 }
 
 interface CachedData {
@@ -80,16 +130,34 @@ interface CachedData {
   timestamp: number;
 }
 
-// Enhanced ProductSummary interface (if not already defined)
-interface EnhancedProductSummary extends ProductSummary {
-  product_id: string;
-  title: string;
-  price: number;
-  status: string;
-  main_image_url?: string | null;
-}
-
-// Additional translations
+// دالة لتحويل ProductDisplay إلى UnifiedProduct
+const convertProductDisplayToProductList = (
+  product: ProductDisplay
+): UnifiedProduct => {
+  return {
+    product_id: product.id,
+    title: product.title,
+    description: product.description ?? "لا يوجد وصف متاح",
+    price: product.price,
+    condition: product.condition,
+    is_featured: product.is_featured,
+    is_negotiable: product.is_negotiable,
+    status: product.status,
+    created_at: product.created_at,
+    updated_at: product.updated_at,
+    location: product.city,
+    images: product.images,
+    user_id: product.owner.id,
+    main_category_id: product.main_category_id,
+    sub_category_id: product.sub_category_id,
+    sub_sub_category_id: product.sub_sub_category_id,
+    owner_full_name: product.owner.fullName,
+    owner_profile_image: product.owner.profileImage ?? "", // تعويض عن null
+    owner_phone: product.owner.phone ?? "", // تعويض عن null
+    views_count: 0,
+    likes_count: 0,
+  };
+};
 
 // Enhanced Image component with better error handling
 const ImageWithFallback = React.memo<{
@@ -263,7 +331,7 @@ const UserProfileScreen = () => {
     }
   }, []);
 
-  // Data loading with improved error handling
+  // Data loading with improved error handling - محدث ليتوافق مع ProductDisplay
   const loadProfileData = useCallback(
     async (isRefresh = false) => {
       if (isRefresh) {
@@ -294,7 +362,7 @@ const UserProfileScreen = () => {
             : isFollowing(currentUserId, userId, lang),
           countFollowers(userId, lang),
           countFollowing(userId, lang),
-          getProductsByUser(userId, lang),
+          getProductsByUser(userId, lang, 0, 20), // استخدام API الجديد
         ]);
 
         // Process results
@@ -319,25 +387,37 @@ const UserProfileScreen = () => {
           } else if (following_count) {
             newData.followingCount = Number(following_count) || 0;
           }
-
-          // Products with enhanced type safety
           if (userProductsResultRaw?.success) {
-            const products = Array.isArray(userProductsResultRaw.data)
+            const productsDisplay = Array.isArray(userProductsResultRaw.data)
               ? userProductsResultRaw.data.filter(
-                  (product: any) =>
+                  (product: any): product is ProductDisplay =>
                     product &&
                     typeof product === "object" &&
-                    product.product_id &&
-                    product.title
+                    typeof product.id === "string" &&
+                    typeof product.title === "string"
                 )
               : [];
-            newData.products = products;
-          }
 
+            const convertedProducts = productsDisplay.map((product) =>
+              convertProductDisplayToProductList({
+                ...product,
+                description: product.description ?? "لا يوجد وصف متاح",
+                city: product.city ?? "غير محدد",
+                main_category_id: product.main_category_id ?? "",
+                sub_category_id: product.sub_category_id ?? "",
+                sub_sub_category_id: product.sub_sub_category_id ?? "",
+                owner: {
+                  ...product.owner,
+                  profileImage: product.owner?.profileImage ?? "",
+                  phone: product.owner?.phone ?? "",
+                },
+              })
+            );
+            newData.products = convertedProducts;
+          }
           setCacheData(userId, newData);
           return newData;
         });
-
         setRetryCount(0);
         setError(null);
       } catch (error) {
@@ -607,41 +687,28 @@ const UserProfileScreen = () => {
     COLORS,
   ]);
 
-  // Enhanced product item renderer with better type safety
+  // Enhanced product item renderer using CardPP - محسن مع تحسين التصميم
   const renderProductItem = useCallback(
-    ({ item }: { item: EnhancedProductSummary }) => (
+    ({ item }: { item: UnifiedProduct }) => (
       <TouchableOpacity
-        style={[
-          styles.productItem,
-          {
-            backgroundColor: COLORS.cardBackground,
-            borderColor: COLORS.border,
-          },
-        ]}
         onPress={() => navigateToProduct(item.product_id)}
-        activeOpacity={0.7}
+        activeOpacity={0.8}
+        style={styles.productCardWrapper}
       >
-        <ImageWithFallback
-          source={item.main_image_url}
-          style={styles.productImage}
-        />
-        <View style={styles.productInfo}>
-          <Text
-            style={[styles.productTitle, { color: COLORS.text }]}
-            numberOfLines={1}
-          >
-            {item.title || texts.untitledProduct}
-          </Text>
-          <Text style={[styles.productPrice, { color: COLORS.primary }]}>
-            {item.price} {texts.sar}
-          </Text>
-          <Text style={[styles.productStatus, { color: COLORS.textSecondary }]}>
-            {item.status || texts.unknown}
-          </Text>
+        <View
+          style={[
+            styles.cardContainer,
+            {
+              backgroundColor: COLORS.cardBackground,
+              borderColor: COLORS.border,
+            },
+          ]}
+        >
+          <CardPP item={item} language={lang} />
         </View>
       </TouchableOpacity>
     ),
-    [navigateToProduct, texts, COLORS]
+    [navigateToProduct, lang, COLORS]
   );
 
   // Memoized empty component
@@ -662,7 +729,7 @@ const UserProfileScreen = () => {
     [texts, loadProfileData, COLORS]
   );
 
-  // Optimized item layout
+  // Optimized item layout - محدث للتناسب مع CardPP
   const getItemLayout = useCallback(
     (data: any, index: number) => ({
       length: PRODUCT_ITEM_HEIGHT,
@@ -811,7 +878,7 @@ const UserProfileScreen = () => {
         data={profileData.products}
         renderItem={renderProductItem}
         keyExtractor={(item) => item.product_id}
-        numColumns={2}
+        numColumns={1} // تغيير إلى عمود واحد لتناسب CardPP
         showsVerticalScrollIndicator={false}
         // Performance optimizations
         initialNumToRender={4}
@@ -925,32 +992,13 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "bold",
   },
-  productItem: {
-    flex: 1,
-    margin: 8,
-    borderRadius: 8,
-    overflow: "hidden",
-    borderWidth: 1,
+  // محدث للتناسب مع CardPP
+  productCardWrapper: {
+    marginVertical: 6,
+    marginHorizontal: 8,
   },
-  productImage: {
-    width: "100%",
-    height: 120,
-  },
-  productInfo: {
-    padding: 8,
-  },
-  productTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    marginBottom: 4,
-  },
-  productPrice: {
-    fontSize: 16,
-    fontWeight: "bold",
-    marginBottom: 4,
-  },
-  productStatus: {
-    fontSize: 12,
+  cardContainer: {
+    borderRadius: 10,
   },
   emptyContainer: {
     flex: 1,
@@ -958,6 +1006,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 40,
   },
+
   emptyText: {
     fontSize: 16,
     marginBottom: 16,

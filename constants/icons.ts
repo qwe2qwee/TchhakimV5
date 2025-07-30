@@ -73,12 +73,14 @@ import upload from "../assets/icons/upload.png";
 import authLogo from "../assets/icons/AuthLogo.png";
 import banUser from "../assets/icons/banUser.png";
 import report from "../assets/icons/report.png";
+import TchakimMain from "../assets/icons/TchakimMain.png";
 
 export default {
   starpp,
   dateIn,
   add,
   profileIn,
+  TchakimMain,
   authLogo,
   phoneIn,
   profileppp,

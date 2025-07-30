@@ -1,0 +1,455 @@
+create table public.users (
+  user_id uuid not null default extensions.uuid_generate_v4 (),
+  full_name character varying(150) not null,
+  email character varying(150) not null,
+  phone character varying(20) not null,
+  password_hash character varying(255) not null,
+  user_type public.user_type_enum not null,
+  profile_image character varying(255) null,
+  city character varying(100) null,
+  bio text null,
+  verified boolean not null default false,
+  rating_avg numeric(3, 2) not null default 0.00,
+  followers_count integer not null default 0,
+  views_count integer not null default 0,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  last_seen timestamp with time zone null default now(),
+  is_online boolean null default false,
+  gender public.gender_enum null,
+  birth_day date null default '2000-01-01'::date,
+  following_count integer null default 0,
+  constraint users_pkey primary key (user_id),
+  constraint users_email_key unique (email),
+  constraint users_phone_key unique (phone)
+) TABLESPACE pg_default;
+
+create trigger trigger_users_updated_at BEFORE
+update on users for EACH row
+execute FUNCTION update_users_updated_at ();
+
+
+
+
+create table public.tags (
+  tag_id uuid not null default gen_random_uuid (),
+  constraint tags_pkey primary key (tag_id)
+) TABLESPACE pg_default;
+
+
+create table public.wishlists (
+  user_id uuid not null,
+  product_id uuid not null,
+  added_at timestamp with time zone not null default now(),
+  constraint wishlists_pkey primary key (user_id, product_id),
+  constraint wishlists_product_id_fkey foreign KEY (product_id) references products (product_id) on delete CASCADE,
+  constraint wishlists_user_id_fkey foreign KEY (user_id) references users (user_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+
+
+create table public.tag_translations (
+  tag_translation_id uuid not null default gen_random_uuid (),
+  tag_id uuid not null,
+  language_code character varying(2) not null,
+  name character varying(50) not null,
+  constraint tag_translations_pkey primary key (tag_translation_id),
+  constraint tag_translations_language_code_name_key unique (language_code, name),
+  constraint tag_translations_tag_id_language_code_key unique (tag_id, language_code),
+  constraint tag_translations_tag_id_fkey foreign KEY (tag_id) references tags (tag_id) on delete CASCADE,
+  constraint tag_translations_language_code_check check (
+    (
+      (language_code)::text = any (
+        (
+          array[
+            'ar'::character varying,
+            'en'::character varying,
+            'fr'::character varying
+          ]
+        )::text[]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+
+
+create table public.subscriptions (
+  subscription_id uuid not null default extensions.uuid_generate_v4 (),
+  user_id uuid not null,
+  plan_type public.plan_type_enum not null,
+  status public.subscription_status_enum not null default 'active'::subscription_status_enum,
+  start_date date not null,
+  end_date date not null,
+  is_current_active boolean not null default false,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint subscriptions_pkey primary key (subscription_id),
+  constraint subscriptions_plan_type_fkey foreign KEY (plan_type) references subscription_plans (plan_type) on delete RESTRICT,
+  constraint subscriptions_user_id_fkey foreign KEY (user_id) references users (user_id) on delete CASCADE,
+  constraint check_dates_valid check ((start_date <= end_date))
+) TABLESPACE pg_default;
+
+create unique INDEX IF not exists unique_active_subscription_per_user on public.subscriptions using btree (user_id) TABLESPACE pg_default
+where
+  (is_current_active = true);
+
+create trigger trigger_update_is_current_active BEFORE INSERT
+or
+update on subscriptions for EACH row
+execute FUNCTION update_is_current_active ();
+
+create trigger update_subscriptions_updated_at BEFORE
+update on subscriptions for EACH row
+execute FUNCTION set_updated_at ();
+
+
+create table public.subscription_plans (
+  plan_id uuid not null default extensions.uuid_generate_v4 (),
+  plan_type public.plan_type_enum not null,
+  plan_name_ar character varying(100) not null,
+  plan_name_en character varying(100) not null,
+  price numeric(10, 2) not null default 0.00,
+  duration_months integer not null,
+  max_products integer not null,
+  max_images_per_product integer not null default 5,
+  priority_support boolean not null default false,
+  featured_products_allowed boolean not null default false,
+  analytics_access boolean not null default false,
+  is_active boolean not null default true,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  price_id text null default ''::text,
+  constraint subscription_plans_pkey primary key (plan_id),
+  constraint subscription_plans_plan_type_unique unique (plan_type)
+) TABLESPACE pg_default;
+
+create trigger update_subscription_plans_updated_at BEFORE
+update on subscription_plans for EACH row
+execute FUNCTION set_updated_at ();
+
+
+create table public.reports (
+  report_id uuid not null default extensions.uuid_generate_v4 (),
+  reporter_id uuid not null,
+  reported_user_id uuid null,
+  reported_product_id uuid null,
+  reported_rating_id uuid null,
+  reason public.report_reason_enum not null,
+  details text null,
+  status public.report_status_enum not null default 'pending'::report_status_enum,
+  created_at timestamp with time zone not null default now(),
+  constraint reports_pkey primary key (report_id),
+  constraint reports_reported_product_id_fkey foreign KEY (reported_product_id) references products (product_id) on delete set null,
+  constraint reports_reported_rating_id_fkey foreign KEY (reported_rating_id) references ratings (rating_id) on delete set null,
+  constraint reports_reported_user_id_fkey foreign KEY (reported_user_id) references users (user_id) on delete set null,
+  constraint reports_reporter_id_fkey foreign KEY (reporter_id) references users (user_id) on delete CASCADE,
+  constraint check_report_target check (
+    (
+      (
+        (
+          ((reported_user_id is not null))::integer + ((reported_product_id is not null))::integer
+        ) + ((reported_rating_id is not null))::integer
+      ) = 1
+    )
+  )
+) TABLESPACE pg_default;
+
+
+create table public.ratings (
+  rating_id uuid not null default extensions.uuid_generate_v4 (),
+  reviewer_id uuid not null,
+  reviewee_id uuid not null,
+  product_id uuid not null,
+  rating smallint not null,
+  comment text null,
+  created_at timestamp with time zone not null default now(),
+  constraint ratings_pkey primary key (rating_id),
+  constraint unique_review_per_product unique (reviewer_id, product_id),
+  constraint ratings_product_id_fkey foreign KEY (product_id) references products (product_id) on delete CASCADE,
+  constraint ratings_reviewee_id_fkey foreign KEY (reviewee_id) references users (user_id) on delete CASCADE,
+  constraint ratings_reviewer_id_fkey foreign KEY (reviewer_id) references users (user_id) on delete CASCADE,
+  constraint ratings_rating_check check (
+    (
+      (rating >= 1)
+      and (rating <= 5)
+    )
+  )
+) TABLESPACE pg_default;
+
+
+
+create table public.products (
+  product_id uuid not null default extensions.uuid_generate_v4 (),
+  user_id uuid not null,
+  title character varying(200) not null,
+  description text not null,
+  price numeric(12, 2) not null,
+  is_negotiable boolean not null default false,
+  condition public.product_condition_enum not null,
+  status public.product_status_enum not null default 'active'::product_status_enum,
+  main_category_id uuid not null,
+  sub_category_id uuid null,
+  sub_sub_category_id uuid null,
+  location character varying(150) not null,
+  views_count integer not null default 0,
+  likes_count integer not null default 0,
+  is_featured boolean not null default false,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint products_pkey primary key (product_id),
+  constraint products_main_category_id_fkey foreign KEY (main_category_id) references categories (category_id) on delete RESTRICT,
+  constraint products_sub_category_id_fkey foreign KEY (sub_category_id) references categories (category_id) on delete set null,
+  constraint products_sub_sub_category_id_fkey foreign KEY (sub_sub_category_id) references categories (category_id) on delete set null,
+  constraint products_user_id_fkey foreign KEY (user_id) references users (user_id) on delete CASCADE,
+  constraint price_positive check ((price > (0)::numeric))
+) TABLESPACE pg_default;
+
+create trigger trigger_check_product_limit BEFORE INSERT on products for EACH row
+execute FUNCTION check_product_limit ();
+
+create trigger trigger_products_updated_at BEFORE
+update on products for EACH row
+execute FUNCTION update_products_updated_at ();
+
+
+create table public.product_views (
+  view_id uuid not null default extensions.uuid_generate_v4 (),
+  product_id uuid not null,
+  viewer_id uuid not null,
+  ip_address character varying(45) not null,
+  viewed_at timestamp with time zone not null default now(),
+  constraint product_views_pkey primary key (view_id),
+  constraint product_views_unique unique (viewer_id, product_id),
+  constraint product_views_product_id_fkey foreign KEY (product_id) references products (product_id) on delete CASCADE,
+  constraint product_views_viewer_id_fkey foreign KEY (viewer_id) references users (user_id) on delete set null
+) TABLESPACE pg_default;
+
+
+create table public.product_thread_participants (
+  thread_id uuid not null,
+  user_id uuid not null,
+  constraint product_thread_participants_pkey primary key (thread_id, user_id),
+  constraint product_thread_participants_thread_fkey foreign KEY (thread_id) references product_message_threads (thread_id) on delete CASCADE,
+  constraint product_thread_participants_user_fkey foreign KEY (user_id) references users (user_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+
+create table public.product_thread_messages (
+  message_id uuid not null default extensions.uuid_generate_v4 (),
+  thread_id uuid not null,
+  sender_id uuid not null,
+  message text not null,
+  is_read boolean not null default false,
+  created_at timestamp with time zone not null default now(),
+  constraint product_thread_messages_pkey primary key (message_id),
+  constraint product_thread_messages_sender_fkey foreign KEY (sender_id) references users (user_id) on delete CASCADE,
+  constraint product_thread_messages_thread_fkey foreign KEY (thread_id) references product_message_threads (thread_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+create index IF not exists idx_message_id on public.product_thread_messages using btree (message_id) TABLESPACE pg_default;
+
+create trigger update_thread_updated_at
+after INSERT on product_thread_messages for EACH row
+execute FUNCTION update_thread_timestamp ();
+
+
+create table public.product_tags (
+  product_id uuid not null,
+  tag_id uuid not null,
+  constraint product_tags_pkey primary key (product_id, tag_id),
+  constraint product_tags_product_id_fkey foreign KEY (product_id) references products (product_id) on delete CASCADE,
+  constraint product_tags_tag_id_fkey foreign KEY (tag_id) references tags (tag_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+
+create table public.product_message_threads (
+  thread_id uuid not null default extensions.uuid_generate_v4 (),
+  product_id uuid not null,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint product_message_threads_pkey primary key (thread_id),
+  constraint product_message_threads_product_fkey foreign KEY (product_id) references products (product_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+create unique INDEX IF not exists unique_product_thread on public.product_message_threads using btree (product_id) TABLESPACE pg_default;
+
+
+create table public.product_images (
+  image_id uuid not null default extensions.uuid_generate_v4 (),
+  product_id uuid not null,
+  image_url character varying(255) not null,
+  constraint product_images_pkey primary key (image_id),
+  constraint product_images_product_id_fkey foreign KEY (product_id) references products (product_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+create table public.offers (
+  offer_id uuid not null default extensions.uuid_generate_v4 (),
+  product_id uuid not null,
+  buyer_id uuid not null,
+  offer_price numeric(12, 2) not null,
+  status public.offer_status_enum not null default 'pending'::offer_status_enum,
+  created_at timestamp with time zone not null default now(),
+  constraint offers_pkey primary key (offer_id),
+  constraint offers_buyer_id_fkey foreign KEY (buyer_id) references users (user_id) on delete CASCADE,
+  constraint offers_product_id_fkey foreign KEY (product_id) references products (product_id) on delete CASCADE,
+  constraint offer_price_positive check ((offer_price > (0)::numeric))
+) TABLESPACE pg_default;
+
+
+create table public.notifications (
+  notification_id uuid not null default extensions.uuid_generate_v4 (),
+  user_id uuid not null,
+  type public.notification_type_enum not null,
+  title character varying(200) not null,
+  body text not null,
+  is_read boolean not null default false,
+  created_at timestamp with time zone not null default now(),
+  constraint notifications_pkey primary key (notification_id),
+  constraint notifications_user_id_fkey foreign KEY (user_id) references users (user_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+
+create table public.messages (
+  message_id uuid not null default extensions.uuid_generate_v4 (),
+  chat_id uuid not null,
+  sender_id uuid not null,
+  content text not null,
+  is_read boolean not null default false,
+  sent_at timestamp with time zone not null default now(),
+  media_url text null,
+  is_deleted boolean null default false,
+  is_edited boolean null default false,
+  message_type public.message_type_enum null,
+  client_id text null,
+  deleted_at timestamp with time zone null,
+  constraint messages_pkey primary key (message_id),
+  constraint unique_client_id unique (client_id),
+  constraint messages_chat_id_fkey foreign KEY (chat_id) references chats (chat_id) on delete CASCADE,
+  constraint messages_sender_id_fkey foreign KEY (sender_id) references users (user_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+create index IF not exists idx_messages_chat_id on public.messages using btree (chat_id) TABLESPACE pg_default;
+
+create index IF not exists idx_messages_sent_at on public.messages using btree (sent_at) TABLESPACE pg_default;
+
+create index IF not exists idx_messages_client_id on public.messages using btree (client_id) TABLESPACE pg_default;
+
+create index IF not exists idx_messages_deleted_at on public.messages using btree (deleted_at) TABLESPACE pg_default;
+
+create index IF not exists idx_messages_not_deleted on public.messages using btree (chat_id, sent_at) TABLESPACE pg_default
+where
+  (deleted_at is null);
+
+create index IF not exists idx_messages_chat_sender_read on public.messages using btree (chat_id, sender_id, is_read) TABLESPACE pg_default
+where
+  (is_deleted = false);
+
+create table public.guests (
+  guest_id uuid not null default gen_random_uuid (),
+  device_id text not null,
+  ip_address text null,
+  user_agent text null,
+  created_at timestamp with time zone null default now(),
+  latitude numeric(10, 8) null,
+  longitude numeric(11, 8) null,
+  location_accuracy numeric(10, 2) null,
+  location_timestamp timestamp with time zone null,
+  constraint guests_pkey primary key (guest_id),
+  constraint guests_device_id_key unique (device_id)
+) TABLESPACE pg_default;
+
+create index IF not exists idx_guests_location on public.guests using btree (latitude, longitude) TABLESPACE pg_default;
+
+
+create table public.guest_follow_attempts (
+  id uuid not null default gen_random_uuid (),
+  guest_id uuid not null,
+  target_user_id uuid not null,
+  attempted_at timestamp with time zone null default now(),
+  constraint guest_follow_attempts_pkey primary key (id),
+  constraint guest_follow_attempts_guest_id_fkey foreign KEY (guest_id) references guests (guest_id) on delete CASCADE,
+  constraint guest_follow_attempts_target_user_id_fkey foreign KEY (target_user_id) references users (user_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+
+create table public.followers (
+  follower_id uuid not null,
+  followed_id uuid not null,
+  followed_at timestamp with time zone not null default now(),
+  constraint followers_pkey primary key (follower_id, followed_id),
+  constraint followers_followed_id_fkey foreign KEY (followed_id) references users (user_id) on delete CASCADE,
+  constraint followers_follower_id_fkey foreign KEY (follower_id) references users (user_id) on delete CASCADE,
+  constraint no_self_follow check ((follower_id <> followed_id))
+) TABLESPACE pg_default;
+
+create index IF not exists idx_followers_follower_id on public.followers using btree (follower_id) TABLESPACE pg_default;
+
+create index IF not exists idx_followers_followed_id on public.followers using btree (followed_id) TABLESPACE pg_default;
+
+create trigger trigger_update_follow_counts
+after INSERT
+or DELETE on followers for EACH row
+execute FUNCTION update_follow_counts ();
+
+create table public.chats (
+  chat_id uuid not null default extensions.uuid_generate_v4 (),
+  product_id uuid not null,
+  buyer_id uuid not null,
+  seller_id uuid not null,
+  created_at timestamp with time zone not null default now(),
+  deleted_for_buyer boolean null default false,
+  deleted_for_seller boolean null default false,
+  last_product_id uuid null,
+  updated_at timestamp with time zone null default now(),
+  constraint chats_pkey primary key (chat_id),
+  constraint unique_chat_per_product_buyer_seller unique (product_id, buyer_id, seller_id),
+  constraint chats_buyer_id_fkey foreign KEY (buyer_id) references users (user_id) on delete CASCADE,
+  constraint chats_product_id_fkey foreign KEY (product_id) references products (product_id) on delete CASCADE,
+  constraint chats_seller_id_fkey foreign KEY (seller_id) references users (user_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+create index IF not exists idx_chats_user_ids on public.chats using btree (buyer_id, seller_id) TABLESPACE pg_default;
+
+create index IF not exists idx_chats_buyer_created_at on public.chats using btree (buyer_id, created_at desc) TABLESPACE pg_default;
+
+create index IF not exists idx_chats_seller_created_at on public.chats using btree (seller_id, created_at desc) TABLESPACE pg_default;
+
+
+create table public.categories (
+  category_id uuid not null default extensions.uuid_generate_v4 (),
+  name character varying(100) not null,
+  parent_id uuid null,
+  created_by_admin boolean not null default true,
+  constraint categories_pkey primary key (category_id),
+  constraint categories_parent_id_fkey foreign KEY (parent_id) references categories (category_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+create table public.blocks (
+  blocker_id uuid not null,
+  blocked_id uuid not null,
+  created_at timestamp with time zone not null default now(),
+  constraint blocks_pkey primary key (blocker_id, blocked_id),
+  constraint blocks_blocked_id_fkey foreign KEY (blocked_id) references users (user_id) on delete CASCADE,
+  constraint blocks_blocker_id_fkey foreign KEY (blocker_id) references users (user_id) on delete CASCADE,
+  constraint check_block_self check ((blocker_id <> blocked_id))
+) TABLESPACE pg_default;
+
+
+create table public.admin_logs (
+  log_id uuid not null default extensions.uuid_generate_v4 (),
+  admin_id uuid not null,
+  action_type character varying(100) not null,
+  target_type public.admin_target_type_enum not null,
+  target_id uuid not null,
+  notes text null,
+  created_at timestamp with time zone not null default now(),
+  constraint admin_logs_pkey primary key (log_id),
+  constraint admin_logs_admin_id_fkey foreign KEY (admin_id) references users (user_id) on delete CASCADE
+) TABLESPACE pg_default;
+
+
+
+
+
+

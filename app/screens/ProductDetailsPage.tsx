@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 // import { useKeyboard } from "@react-native-community/hooks"; // اختياري - إذا كنت تستخدم المكتبة
 
+import Header from "@/components/comon/Header";
 import Backbottun from "@/components/Home/Details/Backbottun";
 import ChatInput from "@/components/Home/Details/messaging/ChatInput";
 import ProductDetailss from "@/components/Home/Details/ProductDetails";
@@ -120,7 +121,6 @@ export default function ProductDetailsPage() {
       StyleSheet.create({
         container: {
           flex: 1,
-          backgroundColor: "#FFFFFF",
         },
         contentContainer: {
           flex: 1,
@@ -131,12 +131,7 @@ export default function ProductDetailsPage() {
             : deviceMetrics.isTablet
             ? 4
             : 4,
-          paddingBottom: deviceMetrics.chatInputHeight + 30,
-        },
-        backbtton: {
-          justifyContent: "flex-start",
-          paddingHorizontal: 0,
-          margin: 0,
+          paddingBottom: deviceMetrics.chatInputHeight + 70,
         },
       }),
     [deviceMetrics]
@@ -151,6 +146,8 @@ export default function ProductDetailsPage() {
   return (
     <View style={styles.contentContainer}>
       {/* المحتوى القابل للتمرير */}
+      <Header title="" go="r" />
+
       <ReusableSafeAreaView
         contentContainerStyle={styles.scrollableContent}
         keyboardShouldPersistTaps="handled"
@@ -162,14 +159,9 @@ export default function ProductDetailsPage() {
             flex: 1,
             backgroundColor: "#FFFFFF",
             justifyContent: "flex-end",
+            paddingTop: 12,
           }}
         >
-          <BackButtonMemo
-            variant="ghost"
-            containerStyle={styles.backbtton}
-            go="r"
-          />
-
           <UserTopHomeMemo
             timeAgo={timeAgo}
             city={city}

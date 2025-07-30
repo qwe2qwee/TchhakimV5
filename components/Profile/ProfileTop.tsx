@@ -83,7 +83,7 @@ const ProfileTop = () => {
 
   return (
     <View
-      className="items-center flex-row-reverse justify-between"
+      className="items-center flex-row-reverse justify-between "
       style={{
         paddingHorizontal: sizes.containerPadding,
         paddingVertical: sizes.containerPadding / 2,
@@ -156,8 +156,6 @@ const ProfileTop = () => {
           minWidth: Math.max(100, screenWidth * 0.3), // Improved minimum width
         }}
       >
-        <CardName title={t.views} icon={icons.pfire} />
-
         {isLoadingViews ? (
           <View
             className="justify-center items-center"
@@ -178,6 +176,7 @@ const ProfileTop = () => {
             {formatViews(views || 0, lang)}
           </Text>
         )}
+        <CardName title={t.views} icon={icons.pfire} />
       </View>
     </View>
   );

@@ -3,7 +3,7 @@ import {
   profileErrorMessages,
 } from "@/constants/langs/AuthLang";
 import { LangType, OtpError } from "@/types/authTypes";
-import { UserProfile } from "@/types/product";
+import { ProductDisplay, UserProfile } from "@/types/product";
 import * as Crypto from "expo-crypto";
 import { supabase } from "../supabase";
 import { UserImageInfo } from "../supabaseMssagesUserInfo";
@@ -1261,12 +1261,64 @@ export const countFollowing = async (
 
 export const getProductsByUser = async (
   userId: string,
-  lang: LangType
-): Promise<ApiResponse<ProductSummary[]>> => {
+  lang: LangType,
+  offset: number = 0,
+  limit: number = 20
+): Promise<ApiResponse<ProductDisplay[]>> => {
   try {
-    const { data, error } = await supabase.rpc("get_products_by_user", {
-      target_user_id: userId,
+    const {
+      data: rows,
+      count,
+      error,
+    } = await supabase
+      .from("products")
+      .select(
+        `
+        product_id, title, description, price, condition, is_featured, is_negotiable,
+        status, created_at, updated_at, location,
+        main_category_id, sub_category_id, sub_sub_category_id,
+        product_images(image_url),
+        users:user_id (
+          user_id,
+          full_name,
+          profile_image,
+          phone
+        )
+      `,
+        { count: "exact" }
+      )
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    const formatted: ProductDisplay[] = (rows ?? []).map((row) => {
+      const user = Array.isArray(row.users) ? row.users[0] : row.users;
+      return {
+        id: row.product_id,
+        title: row.title,
+        description: row.description,
+        price: row.price,
+        condition: row.condition,
+        is_featured: row.is_featured,
+        is_negotiable: row.is_negotiable,
+        status: row.status,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        city: row.location,
+        images: row.product_images?.map((img) => img.image_url) || [],
+        owner: {
+          id: user?.user_id ?? "",
+          fullName: user?.full_name ?? "Unknown",
+          profileImage: user?.profile_image ?? null,
+          phone: user?.phone ?? null,
+        },
+        main_category_id: row.main_category_id,
+        sub_category_id: row.sub_category_id,
+        sub_sub_category_id: row.sub_sub_category_id,
+      };
     });
+
+    const nextOffset = rows?.length === limit ? offset + limit : null;
 
     if (error) {
       return {
@@ -1281,7 +1333,7 @@ export const getProductsByUser = async (
 
     return {
       success: true,
-      data: data ?? [],
+      data: formatted ?? [],
     };
   } catch (error) {
     return {
