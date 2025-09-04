@@ -1,5 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, AppStateStatus } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,6 +9,7 @@ import { useResponsive } from "@/hooks/useResponsive";
 import { getCurrentUser } from "@/lib/supabaseAPIS/Auth";
 import { getMyProducts } from "@/lib/supabaseAPIS/Products";
 import { ProductList } from "@/types/product";
+import { useTabBarHeight } from "../TabBarHeightContext";
 
 // تحسين أنواع البيانات
 type LoadingState = "idle" | "loading" | "refreshing" | "loadingMore";
@@ -64,11 +65,7 @@ export const useProductsFetcher = () => {
     isLargeScreen,
   } = useResponsive();
 
-  const TABSBUTONSAREAE = useMemo(() => {
-    if (isSmallScreen) return 100;
-    if (isLargeScreen) return 80;
-    return Math.min(Math.max(screenHeight * 0.22, 100), 50);
-  }, [screenHeight, isSmallScreen, isLargeScreen]);
+  const { height } = useTabBarHeight();
 
   // تحديث productsRef عند تغيير products
   useEffect(() => {
@@ -299,7 +296,6 @@ export const useProductsFetcher = () => {
     lang,
     t,
     insets,
-    TABSBUTONSAREAE,
     productsRef,
     syncInProgressRef,
     showToast,

@@ -6,7 +6,6 @@
   "build": {
     "base": {
       "node": "20.11.1",
-
       "yarn": "1.22.19",
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://wwiardpxzlahglfmknmc.supabase.co",
@@ -14,7 +13,8 @@
         "EXPO_PUBLIC_IDRIVEe2_endpoint": "https://y4m5.c01.e2-14.dev",
         "EXPO_PUBLIC_IDRIVEe2_accessKeyId": "m3lXpSdLJaqBVCizv8rG",
         "EXPO_PUBLIC_IDRIVEe2_secretAccessKey": "GzIjOF8cv2tBMX9xb4UK1Rm0vA0biYmzkdiBu0TK"
-      }
+      },
+      "channel": "base"
     },
     "development": {
       "extends": "base",
@@ -31,35 +31,31 @@
       "ios": {
         "simulator": true,
         "buildConfiguration": "Debug"
-      }
+      },
+      "channel": "development"
     },
     "preview": {
       "extends": "base",
       "distribution": "internal",
+      "channel": "preview",
       "env": {
         "ENVIRONMENT": "preview",
         "APP_VARIANT": "preview"
       },
       "android": {
         "buildType": "apk"
-      },
-      "ios": {
-        "buildConfiguration": "Release"
       }
     },
     "production": {
       "extends": "base",
       "distribution": "store",
-      "autoIncrement": true,
+      "channel": "production",
       "env": {
         "ENVIRONMENT": "production",
         "APP_VARIANT": "production"
       },
       "android": {
         "buildType": "app-bundle"
-      },
-      "ios": {
-        "buildConfiguration": "Release"
       }
     }
   },

@@ -1,276 +1,295 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Animated, Dimensions, View } from "react-native";
 
-const { width: screenWidth } = Dimensions.get("window");
+const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
 
-// Same responsive dimensions logic as LikeCard
-const getResponsiveDimensions = () => {
-  const isSmallScreen = screenWidth < 350;
-  const isMediumScreen = screenWidth >= 350 && screenWidth < 400;
+// Cached responsive dimensions to avoid recalculation
+const getDynamicSizes = (() => {
+  let cachedSizes: any = null;
 
-  return {
-    // Card dimensions
-    cardMargin: isSmallScreen ? 12 : isMediumScreen ? 16 : 20,
-    cardWidth: screenWidth - (isSmallScreen ? 24 : isMediumScreen ? 32 : 40),
+  return () => {
+    if (cachedSizes) return cachedSizes;
 
-    // Image dimensions
-    imageHeight: isSmallScreen ? 160 : isMediumScreen ? 200 : 240,
+    const isSmallScreen = screenHeight < 650 || screenWidth < 360;
+    const isMediumScreen = !isSmallScreen && screenWidth < 800;
 
-    // Typography
-    titleSize: isSmallScreen ? 16 : isMediumScreen ? 18 : 20,
-    descriptionSize: isSmallScreen ? 12 : 14,
-    priceSize: isSmallScreen ? 18 : isMediumScreen ? 20 : 22,
+    cachedSizes = {
+      containerPadding: isSmallScreen ? 12 : 16,
+      containerMarginHorizontal: isSmallScreen ? 8 : 12,
+      containerMarginVertical: isSmallScreen ? 6 : 8,
+      borderRadius: isSmallScreen ? 12 : 16,
 
-    // Spacing
-    padding: isSmallScreen ? 12 : isMediumScreen ? 16 : 20,
+      imageWidth: isSmallScreen ? 110 : 130,
+      imageHeight: isSmallScreen ? 110 : 130,
+      imageRadius: isSmallScreen ? 12 : 16,
 
-    // Profile image
-    profileImageSize: isSmallScreen ? 32 : isMediumScreen ? 36 : 40,
+      contentSpacing: isSmallScreen ? 12 : 16,
+      infoVerticalSpacing: isSmallScreen ? 8 : 12,
+
+      productNameFontSize: isSmallScreen ? 16 : 18,
+      descriptionFontSize: isSmallScreen ? 13 : 14,
+      priceFontSize: isSmallScreen ? 16 : 18,
+
+      profileImageSize: isSmallScreen ? 28 : 32,
+      ownerNameFontSize: isSmallScreen ? 13 : 14,
+      ownerLocationFontSize: isSmallScreen ? 11 : 12,
+      likedDateFontSize: isSmallScreen ? 10 : 11,
+    };
+
+    return cachedSizes;
   };
-};
+})();
+
+// Shared shimmer animation instance
+const createShimmerAnimation = (() => {
+  let sharedAnimation: Animated.CompositeAnimation | null = null;
+  let sharedValue: Animated.Value | null = null;
+
+  return () => {
+    if (!sharedAnimation || !sharedValue) {
+      sharedValue = new Animated.Value(0);
+      sharedAnimation = Animated.loop(
+        Animated.sequence([
+          Animated.timing(sharedValue, {
+            toValue: 1,
+            duration: 1500,
+            useNativeDriver: false, // Unfortunately can't use native driver for backgroundColor
+          }),
+          Animated.timing(sharedValue, {
+            toValue: 0,
+            duration: 1500,
+            useNativeDriver: false,
+          }),
+        ])
+      );
+    }
+    return { animation: sharedAnimation, value: sharedValue };
+  };
+})();
 
 interface SkeletonProps {
-  width: number;
+  width: number | string;
   height: number;
   borderRadius?: number;
   marginBottom?: number;
   marginRight?: number;
+  style?: any;
 }
 
-const SkeletonBox: React.FC<SkeletonProps> = ({
-  width,
-  height,
-  borderRadius = 8,
-  marginBottom = 0,
-  marginRight = 0,
-}) => {
-  const shimmerValue = useRef(new Animated.Value(0)).current;
+const SkeletonBox: React.FC<SkeletonProps> = React.memo(
+  ({
+    width,
+    height,
+    borderRadius = 6,
+    marginBottom = 0,
+    marginRight = 0,
+    style,
+  }) => {
+    const { value: shimmerValue } = createShimmerAnimation();
 
-  useEffect(() => {
-    const shimmerAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(shimmerValue, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: false,
+    // Memoize interpolated colors
+    const backgroundColor = useMemo(
+      () =>
+        shimmerValue.interpolate({
+          inputRange: [0, 1],
+          outputRange: ["#F3F4F6", "#E5E7EB"],
         }),
-        Animated.timing(shimmerValue, {
-          toValue: 0,
-          duration: 1000,
-          useNativeDriver: false,
-        }),
-      ])
+      [shimmerValue]
     );
 
-    shimmerAnimation.start();
-
-    return () => shimmerAnimation.stop();
-  }, [shimmerValue]);
-
-  const backgroundColor = shimmerValue.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["#E5E7EB", "#F3F4F6"],
-  });
-
-  return (
-    <Animated.View
-      style={{
+    // Memoize style object
+    const boxStyle = useMemo(
+      () => [
+        {
+          width,
+          height,
+          backgroundColor,
+          borderRadius,
+          marginBottom,
+          marginRight,
+        },
+        style,
+      ],
+      [
         width,
         height,
         backgroundColor,
         borderRadius,
         marginBottom,
         marginRight,
-      }}
-    />
-  );
-};
+        style,
+      ]
+    );
 
-const LikeCardSkeleton: React.FC = () => {
-  const dimensions = getResponsiveDimensions();
+    return <Animated.View style={boxStyle} />;
+  }
+);
+
+const SimpleLikeCardSkeleton: React.FC = React.memo(() => {
+  const { animation } = createShimmerAnimation();
+  const sizes = useMemo(() => getDynamicSizes(), []);
+
+  // Start animation only once
+  useEffect(() => {
+    animation.start();
+    return () => animation.stop();
+  }, [animation]);
+
+  // Memoize static styles
+  const containerStyle = useMemo(
+    () => ({
+      flexDirection: "row" as const,
+      backgroundColor: "#fff",
+      borderRadius: sizes.borderRadius,
+      padding: sizes.containerPadding,
+      marginHorizontal: sizes.containerMarginHorizontal,
+      marginVertical: sizes.containerMarginVertical,
+      borderWidth: 1,
+      borderColor: "#e5e7eb",
+      minHeight: 140,
+    }),
+    [sizes]
+  );
+
+  const contentSectionStyle = useMemo(
+    () => ({
+      flex: 1,
+      paddingRight: sizes.contentSpacing,
+      justifyContent: "space-between" as const,
+    }),
+    [sizes.contentSpacing]
+  );
+
+  const imageSectionStyle = useMemo(
+    () => ({
+      width: sizes.imageWidth,
+      alignItems: "center" as const,
+      justifyContent: "center" as const,
+      position: "relative" as const,
+    }),
+    [sizes.imageWidth]
+  );
+
+  const likeButtonContainerStyle = useMemo(
+    () => ({
+      position: "absolute" as const,
+      top: 8,
+      right: 8,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: "rgba(255, 255, 255, 0.95)",
+      justifyContent: "center" as const,
+      alignItems: "center" as const,
+      borderWidth: 1,
+      borderColor: "rgba(229, 231, 235, 0.8)",
+    }),
+    []
+  );
 
   return (
-    <View
-      style={{
-        width: dimensions.cardWidth,
-        marginHorizontal: dimensions.cardMargin / 2,
-        marginVertical: 8,
-      }}
-    >
-      <View
-        style={{
-          backgroundColor: "#FFFFFF",
-          borderRadius: 16,
-          borderWidth: 1,
-          borderColor: "#E5E7EB",
-          overflow: "hidden",
-        }}
-      >
-        {/* Image Section Skeleton */}
-        <View style={{ position: "relative" }}>
+    <View style={containerStyle}>
+      {/* Content Section Skeleton */}
+      <View style={contentSectionStyle}>
+        {/* Top Content - Product Name and Description */}
+        <View style={{ flex: 1, justifyContent: "flex-start" }}>
+          {/* Product Name Skeleton */}
           <SkeletonBox
-            width={dimensions.cardWidth}
-            height={dimensions.imageHeight}
-            borderRadius={0}
+            width="85%"
+            height={sizes.productNameFontSize + 4}
+            marginBottom={sizes.infoVerticalSpacing}
+            borderRadius={4}
           />
 
-          {/* Status Badges Skeleton */}
+          {/* Description Skeleton - 2 lines */}
+          <SkeletonBox
+            width="95%"
+            height={sizes.descriptionFontSize + 2}
+            marginBottom={4}
+            borderRadius={3}
+          />
+          <SkeletonBox
+            width="70%"
+            height={sizes.descriptionFontSize + 2}
+            marginBottom={sizes.infoVerticalSpacing}
+            borderRadius={3}
+          />
+        </View>
+
+        {/* Middle Content - Price and Liked Date */}
+        <View style={{ paddingVertical: 4 }}>
           <View
             style={{
-              position: "absolute",
-              top: 12,
-              left: 12,
               flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: sizes.infoVerticalSpacing,
             }}
           >
+            <SkeletonBox
+              width={90}
+              height={sizes.priceFontSize + 2}
+              borderRadius={4}
+            />
             <SkeletonBox
               width={60}
-              height={20}
-              borderRadius={12}
-              marginRight={6}
+              height={sizes.likedDateFontSize + 2}
+              borderRadius={3}
             />
-            <SkeletonBox width={45} height={20} borderRadius={12} />
-          </View>
-
-          {/* Like Button Skeleton */}
-          <View style={{ position: "absolute", top: 12, right: 12 }}>
-            <SkeletonBox width={40} height={40} borderRadius={20} />
-          </View>
-
-          {/* Image Indicators Skeleton */}
-          <View
-            style={{
-              position: "absolute",
-              bottom: 12,
-              left: 0,
-              right: 0,
-              flexDirection: "row",
-              justifyContent: "center",
-            }}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                backgroundColor: "rgba(0, 0, 0, 0.3)",
-                borderRadius: 20,
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-              }}
-            >
-              {[1, 2, 3].map((_, index) => (
-                <View
-                  key={index}
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: 3,
-                    marginHorizontal: 3,
-                    backgroundColor: "rgba(255, 255, 255, 0.5)",
-                  }}
-                />
-              ))}
-            </View>
           </View>
         </View>
 
-        {/* Content Section Skeleton */}
-        <View style={{ padding: dimensions.padding }}>
-          {/* Title Skeleton */}
-          <SkeletonBox
-            width={dimensions.cardWidth * 0.8}
-            height={dimensions.titleSize * 1.3}
-            marginBottom={4}
-          />
-          <SkeletonBox
-            width={dimensions.cardWidth * 0.6}
-            height={dimensions.titleSize * 1.3}
-            marginBottom={8}
-          />
-
-          {/* Description Skeleton */}
-          <SkeletonBox
-            width={dimensions.cardWidth * 0.9}
-            height={dimensions.descriptionSize * 1.4}
-            marginBottom={4}
-          />
-          <SkeletonBox
-            width={dimensions.cardWidth * 0.7}
-            height={dimensions.descriptionSize * 1.4}
-            marginBottom={4}
-          />
-          <SkeletonBox
-            width={dimensions.cardWidth * 0.5}
-            height={dimensions.descriptionSize * 1.4}
-            marginBottom={12}
-          />
-
-          {/* Liked Date Skeleton */}
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              marginBottom: 12,
-            }}
-          >
+        {/* Bottom Content - Owner Info */}
+        <View style={{ justifyContent: "flex-end" }}>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
             <SkeletonBox
-              width={12}
-              height={12}
-              borderRadius={6}
-              marginRight={4}
+              width={sizes.profileImageSize}
+              height={sizes.profileImageSize}
+              borderRadius={sizes.profileImageSize / 2}
+              marginRight={10}
             />
-            <SkeletonBox width={100} height={11} />
-          </View>
-
-          {/* Price Skeleton */}
-          <View style={{ marginBottom: 16 }}>
-            <SkeletonBox width={120} height={dimensions.priceSize} />
-          </View>
-
-          {/* Owner Section Skeleton */}
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              paddingTop: 16,
-              borderTopWidth: 1,
-              borderTopColor: "#F3F4F6",
-            }}
-          >
-            <View
-              style={{ flexDirection: "row", alignItems: "center", flex: 1 }}
-            >
+            <View style={{ flex: 1, justifyContent: "center" }}>
               <SkeletonBox
-                width={dimensions.profileImageSize}
-                height={dimensions.profileImageSize}
-                borderRadius={dimensions.profileImageSize / 2}
-                marginRight={12}
+                width="60%"
+                height={sizes.ownerNameFontSize + 2}
+                marginBottom={2}
+                borderRadius={3}
               />
-              <View style={{ flex: 1 }}>
-                <SkeletonBox width={120} height={14} marginBottom={2} />
-                <SkeletonBox width={80} height={12} />
-              </View>
+              <SkeletonBox
+                width="45%"
+                height={sizes.ownerLocationFontSize + 2}
+                borderRadius={3}
+              />
             </View>
-            <SkeletonBox width={16} height={16} />
           </View>
         </View>
+      </View>
 
-        {/* Bottom Action Button Skeleton */}
+      {/* Image Section Skeleton */}
+      <View style={imageSectionStyle}>
         <View
           style={{
-            marginHorizontal: dimensions.padding,
-            marginBottom: dimensions.padding,
+            position: "relative",
+            borderRadius: sizes.imageRadius,
+            overflow: "hidden",
           }}
         >
           <SkeletonBox
-            width={dimensions.cardWidth - dimensions.padding * 2}
-            height={42}
-            borderRadius={12}
+            width={sizes.imageWidth}
+            height={sizes.imageHeight}
+            borderRadius={sizes.imageRadius}
           />
+
+          {/* Like Button Skeleton */}
+          <View style={likeButtonContainerStyle}>
+            <SkeletonBox width={20} height={20} borderRadius={10} />
+          </View>
         </View>
       </View>
     </View>
   );
-};
+});
 
-export default LikeCardSkeleton;
+SimpleLikeCardSkeleton.displayName = "SimpleLikeCardSkeleton";
+
+export default SimpleLikeCardSkeleton;

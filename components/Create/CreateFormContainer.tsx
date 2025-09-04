@@ -1,12 +1,12 @@
 // screens/Create/components/CreateFormContainer.tsx
 import { formLabels } from "@/constants/langs/CreateLang";
-import React, { useMemo } from "react";
+import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import CreateErrorModal from "@/components/Create/CreateErrorModal";
 import { CustomCancelModal } from "@/components/Create/CustomCancelModal";
+import { useTabBarHeight } from "@/hooks/TabBarHeightContext";
 import { useCreateLogic } from "@/hooks/useCreateLogic";
-import { useResponsive } from "@/hooks/useResponsive";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionButtonsSection } from "./ActionButtonsSection";
 import { CategoryPickerSection } from "./CategoryPickerSection";
@@ -48,22 +48,13 @@ export const CreateFormContainer: React.FC<CreateFormContainerProps> = ({
 
   const insets = useSafeAreaInsets();
 
-  const {
-    height: screenHeight,
-    isSmallScreen,
-    isLargeScreen,
-  } = useResponsive();
-  const TABSBUTONSAREAE = useMemo(() => {
-    if (isSmallScreen) return 100;
-    if (isLargeScreen) return 80;
-    return Math.min(Math.max(screenHeight * 0.22, 100), 50); // متوازن
-  }, [screenHeight, isSmallScreen, isLargeScreen]);
+  const { height } = useTabBarHeight();
 
   return (
     <View
       style={[
         styles.safeArea,
-        { paddingBottom: TABSBUTONSAREAE, paddingTop: insets.top },
+        { paddingBottom: height, paddingTop: insets.top },
       ]}
     >
       <ScrollView

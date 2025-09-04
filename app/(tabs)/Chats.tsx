@@ -1,7 +1,7 @@
-// screens/Chats.tsx - محسن للأداء
+// screens/Chats.tsx - محسن للتحديث التلقائي
 import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
-import React, { memo, useCallback, useEffect, useMemo } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -24,45 +24,52 @@ import OfflineIndicator from "@/components/ChatList/OfflineIndicator";
 import SearchBar from "@/components/ChatList/SearchBar";
 import NotfoundPage from "@/components/ui/NotfoundPage";
 import { translationChats } from "@/constants/langs/ChatsLang";
+import { useTabBarHeight } from "@/hooks/TabBarHeightContext";
 import { useAuth } from "@/hooks/useAuth";
-import { useChatList } from "@/hooks/useChatList";
+import { useChatListNoRealtime } from "@/hooks/useChatList";
 import { useResponsive } from "@/hooks/useResponsive";
 import { ChatSummary } from "@/types/ChatList";
-import { MAX_RETRIES, REFRESH_INTERVAL } from "@/utils/helper";
+import { MAX_RETRIES } from "@/utils/helper";
 import { debounce } from "lodash";
 
-// تحسين 1: إنشاء مكونات memo للعناصر الثابتة
+// ✅ تحديد فترة التحديث لـ 5 ثواني
+const REFRESH_INTERVAL = 5000; // 5 ثواني
+const BACKGROUND_REFRESH_INTERVAL = 15000; // 15 ثانية في الخلفية
+
+// مكونات memo للعناصر الثابتة
 const MemoizedOfflineIndicator = memo(OfflineIndicator);
 const MemoizedGuestPrompt = memo(GuestPrompt);
 const MemoizedSearchBar = memo(SearchBar);
 const MemoizedChatSkeleton = memo(ChatSkeleton);
 
-// تحسين 2: دالة تنظيف البيانات خارج المكون
+// دالة تنظيف البيانات
 function sanitizeChatData(data: ChatSummary[]): ChatItem[] {
   return data.map((chat) => ({
     ...chat,
     other_profile_image: chat.other_profile_image ?? undefined,
-    other_name: chat.other_name ?? "Unknown", // ✅ اسم بديل عند عدم وجود اسم
-    chat_id: chat.chat_id ?? `${chat.other_user_id}`, // fallback آمن
+    other_name: chat.other_name ?? "Unknown",
+    chat_id: chat.chat_id ?? `${chat.other_user_id}`,
     last_message: chat.last_message ?? "",
     last_message_time: chat.last_message_time ?? "",
   }));
 }
 
-// تحسين 3: مكون LoadingFooter منفصل
+// ✅ مكون LoadingFooter محسن
 const LoadingFooter = memo(
   ({
     loading,
     hasMore,
-    filteredChatsLength,
+    chatsLength,
     searchQuery,
     lang,
+    lastUpdate,
   }: {
     loading: boolean;
     hasMore: boolean;
-    filteredChatsLength: number;
+    chatsLength: number;
     searchQuery: string;
     lang: string;
+    lastUpdate?: Date;
   }) => {
     if (loading) {
       return (
@@ -72,15 +79,23 @@ const LoadingFooter = memo(
       );
     }
 
-    if (!hasMore && filteredChatsLength > 0 && !searchQuery) {
+    if (!hasMore && chatsLength > 0 && !searchQuery) {
       return (
-        <Text className="text-center py-4 text-gray-500">
-          {lang === "ar" ? "تم عرض جميع المحادثات" : "All chats loaded"}
-        </Text>
+        <View>
+          <Text className="text-center py-4 text-gray-500">
+            {lang === "ar" ? "تم عرض جميع المحادثات" : "All chats loaded"}
+          </Text>
+          {lastUpdate && (
+            <Text className="text-center text-xs text-gray-400 pb-2">
+              {lang === "ar" ? "آخر تحديث: " : "Last update: "}
+              {lastUpdate.toLocaleTimeString()}
+            </Text>
+          )}
+        </View>
       );
     }
 
-    if (searchQuery && filteredChatsLength === 0) {
+    if (searchQuery && chatsLength === 0) {
       return (
         <View className="py-8">
           <Text className="text-center text-gray-500">
@@ -94,7 +109,7 @@ const LoadingFooter = memo(
   }
 );
 
-// تحسين 4: مكون RetryIndicator منفصل
+// مكون RetryIndicator
 const RetryIndicator = memo(
   ({ retryCount, lang }: { retryCount: number; lang: string }) => {
     if (retryCount <= 0) return null;
@@ -113,6 +128,11 @@ const RetryIndicator = memo(
 
 const Chats: React.FC = () => {
   const { lang, user } = useAuth();
+
+  // ✅ refs لتتبع حالة التحديث
+  const intervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastUpdateRef = useRef<Date>(new Date());
+  const isAutoUpdatingRef = useRef<boolean>(false);
 
   const isGuest = !user || user.isGuest;
   const t = translationChats[lang] || translationChats.ar;
@@ -139,87 +159,166 @@ const Chats: React.FC = () => {
     handleMomentumScrollBegin,
     prevUserIdRef,
     isScreenFocusedRef,
-  } = useChatList(user);
+  } = useChatListNoRealtime(user);
 
   const insets = useSafeAreaInsets();
-
   const {
     height: screenHeight,
     isSmallScreen,
     isLargeScreen,
   } = useResponsive();
-  const TABSBUTONSAREAE = useMemo(() => {
-    if (isSmallScreen) return 100;
-    if (isLargeScreen) return 80;
-    return Math.min(Math.max(screenHeight * 0.22, 100), 60); // متوازن
-  }, [screenHeight, isSmallScreen, isLargeScreen]);
 
-  // تحسين 5: تحسين debounced search
+  const { height } = useTabBarHeight();
+
+  // ✅ تحسين debounced search
   const debouncedSearch = useMemo(
     () =>
       debounce((query: string) => {
         setSearchQuery(query);
-      }, 300),
+      }, 200), // تقليل التأخير لـ 200ms
     [setSearchQuery]
   );
 
-  // ✅ هذه تبقى فوق أي شرط
+  // ✅ معالجة البيانات
   const sanitizedChats = useMemo(() => sanitizeChatData(chats), [chats]);
   const sanitizedFiltered = useMemo(
     () => sanitizeChatData(filteredChats),
     [filteredChats]
   );
+
+  // ✅ تحسين displayedChats - يعرض الرسائل الجديدة حتى مع البحث
   const displayedChats = useMemo(() => {
-    return searchQuery.trim() ? sanitizedFiltered : sanitizedChats;
+    const baseChats = searchQuery.trim() ? sanitizedFiltered : sanitizedChats;
+
+    // ترتيب حسب آخر رسالة
+    return baseChats.sort((a, b) => {
+      const timeA = new Date(a.last_message_time || 0).getTime();
+      const timeB = new Date(b.last_message_time || 0).getTime();
+      return timeB - timeA; // الأحدث أولاً
+    });
   }, [searchQuery, sanitizedFiltered, sanitizedChats]);
 
-  // تحسين 6: handleRefresh محسن
+  // ✅ دالة التحديث التلقائي المحسنة
+  const startAutoUpdate = useCallback(() => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+    }
+
+    const updateFunction = async () => {
+      if (
+        !isScreenFocusedRef.current ||
+        !isConnected ||
+        isAutoUpdatingRef.current
+      ) {
+        return;
+      }
+
+      try {
+        isAutoUpdatingRef.current = true;
+        console.log(
+          "🔄 Auto-updating chats...",
+          new Date().toLocaleTimeString()
+        );
+
+        await fetchServerChats(false);
+        lastUpdateRef.current = new Date();
+
+        console.log(
+          "✅ Auto-update completed",
+          lastUpdateRef.current.toLocaleTimeString()
+        );
+      } catch (error) {
+        console.error("❌ Auto-update failed:", error);
+      } finally {
+        isAutoUpdatingRef.current = false;
+      }
+    };
+
+    // تحديث فوري عند البداية
+    updateFunction();
+
+    // تحديد الفترة بناءً على حالة الشاشة
+    const interval = isScreenFocusedRef.current
+      ? REFRESH_INTERVAL
+      : BACKGROUND_REFRESH_INTERVAL;
+
+    intervalRef.current = setInterval(updateFunction, interval);
+  }, [fetchServerChats, isConnected]);
+
+  // ✅ إيقاف التحديث التلقائي
+  const stopAutoUpdate = useCallback(() => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    isAutoUpdatingRef.current = false;
+  }, []);
+
+  // ✅ تحسين handleRefresh
   const handleRefresh = useCallback(async () => {
     try {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {
-      // تجاهل الخطأ إذا كان الجهاز لا يدعم Haptics
+      // تجاهل خطأ Haptics
     }
-    await fetchServerChats(false);
-  }, [fetchServerChats]);
 
-  // تحسين 7: useFocusEffect محسن
+    stopAutoUpdate(); // إيقاف التحديث التلقائي مؤقتاً
+    await fetchServerChats(false);
+    lastUpdateRef.current = new Date();
+    startAutoUpdate(); // إعادة تشغيل التحديث التلقائي
+  }, [fetchServerChats, startAutoUpdate, stopAutoUpdate]);
+
+  // ✅ useFocusEffect محسن
   useFocusEffect(
     useCallback(() => {
+      console.log("📱 Screen focused - starting auto update");
       isScreenFocusedRef.current = true;
 
-      // جلب البيانات الأولي
-      fetchServerChats(false);
-
-      // إعداد التحديث الدوري
-      const interval = setInterval(() => {
-        if (isScreenFocusedRef.current && isConnected) {
-          fetchServerChats(false);
-        }
-      }, REFRESH_INTERVAL);
+      // بدء التحديث التلقائي
+      startAutoUpdate();
 
       return () => {
+        console.log("📱 Screen unfocused - stopping auto update");
         isScreenFocusedRef.current = false;
-        clearInterval(interval);
+        stopAutoUpdate();
       };
-    }, [fetchServerChats, isConnected])
+    }, [startAutoUpdate, stopAutoUpdate])
   );
 
+  // تنظيف عند unmount
   useEffect(() => {
     return () => {
-      debouncedSearch.cancel(); // تنظيف عند unmount
+      debouncedSearch.cancel();
+      stopAutoUpdate();
     };
-  }, [debouncedSearch]);
+  }, [debouncedSearch, stopAutoUpdate]);
 
-  // تحسين 8: useEffect محسن لتغيير المستخدم
+  // تحسين useEffect لتغيير المستخدم
   useEffect(() => {
     if (!user || user.id === prevUserIdRef.current) return;
 
     prevUserIdRef.current = user.id;
+    stopAutoUpdate();
     initChats();
-  }, [user?.id, initChats]); // تعديل dependency array
 
-  // تحسين 9: دوال FlatList محسنة
+    // إعادة بدء التحديث بعد تهيئة المحادثات
+    setTimeout(() => {
+      if (isScreenFocusedRef.current) {
+        startAutoUpdate();
+      }
+    }, 1000);
+  }, [user?.id, initChats, startAutoUpdate, stopAutoUpdate]);
+
+  // ✅ تتبع تغييرات الاتصال
+  useEffect(() => {
+    if (isConnected && isScreenFocusedRef.current) {
+      startAutoUpdate();
+    } else {
+      stopAutoUpdate();
+    }
+  }, [isConnected, startAutoUpdate, stopAutoUpdate]);
+
+  // دوال FlatList
   const keyExtractor = useCallback((item: ChatItem) => item.chat_id, []);
 
   const getItemLayout = useCallback(
@@ -251,7 +350,6 @@ const Chats: React.FC = () => {
     ]
   );
 
-  // تحسين 10: مكون البيانات الهيكلية للتحميل
   const renderSkeletonItem = useCallback(() => <MemoizedChatSkeleton />, []);
   const skeletonData = useMemo(() => Array(8).fill(null), []);
   const skeletonKeyExtractor = useCallback(
@@ -259,7 +357,7 @@ const Chats: React.FC = () => {
     []
   );
 
-  // تحسين 12: حفظ props للمكونات الثابتة
+  // حفظ props للمكونات
   const offlineProps = useMemo(
     () => ({
       isVisible: !isConnected,
@@ -291,11 +389,12 @@ const Chats: React.FC = () => {
     () => ({
       loading,
       hasMore,
-      filteredChatsLength: filteredChats.length,
+      chatsLength: displayedChats.length,
       searchQuery,
       lang,
+      lastUpdate: lastUpdateRef.current,
     }),
-    [loading, hasMore, filteredChats.length, searchQuery, lang]
+    [loading, hasMore, displayedChats.length, searchQuery, lang]
   );
 
   const retryProps = useMemo(
@@ -305,6 +404,16 @@ const Chats: React.FC = () => {
     }),
     [retryCount, lang]
   );
+
+  // ✅ إضافة تتبع للتحديثات
+  useEffect(() => {
+    console.log(
+      "📊 Chats updated:",
+      chats.length,
+      "items at",
+      new Date().toLocaleTimeString()
+    );
+  }, [chats]);
 
   // معالجة حالة التحميل الأولي
   if (initialLoading) {
@@ -316,11 +425,10 @@ const Chats: React.FC = () => {
           keyExtractor={skeletonKeyExtractor}
           renderItem={renderSkeletonItem}
           showsVerticalScrollIndicator={false}
-          // تحسين خصائص FlatList للتحميل
           initialNumToRender={8}
           maxToRenderPerBatch={8}
           windowSize={10}
-          removeClippedSubviews={false} // تعطيل للهياكل الوهمية
+          removeClippedSubviews={false}
         />
       </SafeAreaView>
     );
@@ -333,7 +441,7 @@ const Chats: React.FC = () => {
         style={{
           flex: 1,
           backgroundColor: "#ffffff",
-          paddingBottom: TABSBUTONSAREAE,
+          paddingBottom: height,
         }}
       >
         <MemoizedOfflineIndicator {...offlineProps} />
@@ -350,7 +458,7 @@ const Chats: React.FC = () => {
           flex: 1,
           backgroundColor: "#ffffff",
           paddingTop: insets.top,
-          paddingBottom: TABSBUTONSAREAE,
+          paddingBottom: height,
         }}
       >
         <MemoizedOfflineIndicator {...offlineProps} />
@@ -368,7 +476,7 @@ const Chats: React.FC = () => {
           flex: 1,
           backgroundColor: "#ffffff",
           paddingTop: insets.top,
-          paddingBottom: TABSBUTONSAREAE,
+          paddingBottom: height,
         }}
       >
         <MemoizedOfflineIndicator {...offlineProps} />
@@ -380,22 +488,17 @@ const Chats: React.FC = () => {
           keyExtractor={keyExtractor}
           renderItem={renderItem}
           getItemLayout={getItemLayout}
-          // تحسين خصائص FlatList للأداء
           initialNumToRender={10}
           maxToRenderPerBatch={5}
           windowSize={10}
           removeClippedSubviews={Platform.OS === "android" ? false : true}
-          // خصائص التحديث
-          refreshing={false} // يخفي المؤشر
-          onRefresh={handleRefresh} // يحتفظ بالوظيفة
-          // خصائص التمرير اللانهائي
+          refreshing={false}
+          onRefresh={handleRefresh}
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.2}
           onMomentumScrollBegin={handleMomentumScrollBegin}
-          // خصائص أخرى
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          // تحسين: استخدام مكون Footer محسن
           ListFooterComponent={<LoadingFooter {...footerProps} />}
         />
       </View>

@@ -8,9 +8,11 @@ import React, {
   useState,
 } from "react";
 import {
+  Dimensions,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
+  StatusBar,
   TextInput,
   View,
 } from "react-native";
@@ -18,7 +20,6 @@ import {
 // المكونات
 import { RecentSearches } from "@/components/Search/RecentSearches";
 import { SearchInput } from "@/components/Search/SearchInput";
-import { SearchSuggestions } from "@/components/Search/SearchSuggestions";
 
 // الأدوات والخطافات
 import CardHome from "@/components/Home/CardHome/CardHomeRoot";
@@ -37,42 +38,104 @@ import { searchProductsByTerm } from "@/lib/supabaseAPIS/Products";
 import { initialSearchState, SearchState } from "@/types/search";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// الثوابت
-const MIN_SEARCH_LENGTH = 2;
-const INITIAL_PAGE_SIZE = 10;
-const LOAD_MORE_SIZE = 20;
-const SUGGESTIONS_DEBOUNCE_DELAY = 300;
+// الثوابت المحسنة للهواتف المحمولة
+const MIN_SEARCH_LENGTH = 1; // تقليل الحد الأدنى لتحسين الاستجابة
+const INITIAL_PAGE_SIZE = 8; // تحسين للشاشات الصغيرة
+const LOAD_MORE_SIZE = 12; // تحميل تدريجي محسن
+const SUGGESTIONS_DEBOUNCE_DELAY = 200; // استجابة أسرع
+const TYPO_TOLERANCE_THRESHOLD = 0.8; // درجة التسامح مع الأخطاء
+const MAX_SUGGESTIONS = 4; // عدد أقل للشاشات الصغيرة
+const MAX_RECENT_SEARCHES = 3; // عدد أقل للتصميم النظيف
 
-// دالة تحديد اللغة بناءً على الأحرف
+// الحصول على أبعاد الشاشة
+const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
+
+// دالة تحديد اللغة بناءً على الأحرف مع تحسينات
 const detectLanguage = (text: string, defaultLang: string): string => {
-  const arabicRegex = /[\u0600-\u06FF]/;
+  const arabicRegex = /[\u0600-\u06FF\u0750-\u077F]/;
   const englishRegex = /[a-zA-Z]/;
+  const numberRegex = /[0-9]/;
 
-  if (arabicRegex.test(text)) return "ar";
-  if (englishRegex.test(text)) return "en";
+  const arabicCount = (text.match(arabicRegex) || []).length;
+  const englishCount = (text.match(englishRegex) || []).length;
+  const numberCount = (text.match(numberRegex) || []).length;
+
+  // إذا كان النص يحتوي على أرقام فقط، استخدم اللغة الافتراضية
+  if (numberCount === text.length) return defaultLang;
+
+  // إذا كان العربي أكثر من الإنجليزي
+  if (arabicCount > englishCount) return "ar";
+  if (englishCount > arabicCount) return "en";
+
   return defaultLang;
 };
 
+// دالة التسامح مع الأخطاء الإملائية
+const calculateSimilarity = (str1: string, str2: string): number => {
+  const longer = str1.length > str2.length ? str1 : str2;
+  const shorter = str1.length > str2.length ? str2 : str1;
+
+  if (longer.length === 0) return 1.0;
+
+  const distance = levenshteinDistance(longer, shorter);
+  return (longer.length - distance) / longer.length;
+};
+
+// دالة حساب المسافة بين النصوص (Levenshtein Distance)
+const levenshteinDistance = (str1: string, str2: string): number => {
+  const matrix = [];
+
+  for (let i = 0; i <= str2.length; i++) {
+    matrix[i] = [i];
+  }
+
+  for (let j = 0; j <= str1.length; j++) {
+    matrix[0][j] = j;
+  }
+
+  for (let i = 1; i <= str2.length; i++) {
+    for (let j = 1; j <= str1.length; j++) {
+      if (str2.charAt(i - 1) === str1.charAt(j - 1)) {
+        matrix[i][j] = matrix[i - 1][j - 1];
+      } else {
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j - 1] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j] + 1
+        );
+      }
+    }
+  }
+
+  return matrix[str2.length][str1.length];
+};
+
 const Search = () => {
-  // الحالات
+  // الحالات المحسنة
   const [searchState, setSearchState] =
     useState<SearchState>(initialSearchState);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [trendingSearches, setTrendingSearches] = useState<string[]>([]);
   const [showRecentSearches, setShowRecentSearches] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [showTrending, setShowTrending] = useState(false);
   const [phone, setPhone] = useState("");
   const [isModalVisible, setModalVisible] = useState(false);
+  const [networkConnectivity, setNetworkConnectivity] = useState<
+    "good" | "poor" | "offline"
+  >("good");
 
   const insets = useSafeAreaInsets();
 
   // المراجع
-  const searchRequestIdRef = useRef<number>(0); // بديل للـ AbortController
+  const searchRequestIdRef = useRef<number>(0);
   const lastSearchRef = useRef<string>("");
   const searchInputRef = useRef<TextInput>(null);
   const suggestionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
+  const searchStartTimeRef = useRef<number>(0);
 
   // الخطافات
   const { lang, user } = useAuth();
@@ -84,27 +147,26 @@ const Search = () => {
   const t = useCallback(
     (key: keyof typeof translationsSearch, param?: string | number): string => {
       const section = translationsSearch[key];
-      if (!section) return key.toString(); // إرجاع المفتاح إذا لم يوجد
+      if (!section) return key.toString();
 
-      // التحقق من صحة اللغة
       const validLangs = ["ar", "en", "fr"];
       const currentLang = validLangs.includes(lang) ? lang : "en";
 
       const value = section[currentLang] ?? section["en"] ?? key.toString();
-
-      // التحقق من نوع القيمة
       return typeof value === "function" ? value(param) : value;
     },
     [lang]
   );
 
-  // جلب البحث الأخيرة
+  // جلب البحث الأخيرة المحسن
   const loadRecentSearches = useCallback(async () => {
     try {
       const stored = await AsyncStorage.getItem("recent_searches");
       if (stored) {
         const parsed = JSON.parse(stored);
-        setRecentSearches(Array.isArray(parsed) ? parsed.slice(0, 4) : []);
+        setRecentSearches(
+          Array.isArray(parsed) ? parsed.slice(0, MAX_RECENT_SEARCHES) : []
+        );
       }
     } catch (error) {
       console.error("Failed to load recent searches:", error);
@@ -112,16 +174,31 @@ const Search = () => {
     }
   }, []);
 
-  // حفظ البحث الأخيرة
+  // جلب البحث الرائجة
+  const loadTrendingSearches = useCallback(async () => {
+    try {
+      // محاكاة API للبحث الرائجة
+      const mockTrending = ["آيفون 15", "سيارة مستعملة", "شقة للإيجار"];
+      setTrendingSearches(mockTrending);
+    } catch (error) {
+      console.error("Failed to load trending searches:", error);
+      setTrendingSearches([]);
+    }
+  }, []);
+
+  // حفظ البحث الأخيرة مع تحسينات
   const saveRecentSearch = useCallback(
     async (term: string) => {
-      if (!term.trim()) return;
+      if (!term.trim() || term.length < MIN_SEARCH_LENGTH) return;
 
       try {
         const updated = [
           term,
-          ...recentSearches.filter((t) => t !== term),
-        ].slice(0, 4);
+          ...recentSearches.filter(
+            (t) => t.toLowerCase() !== term.toLowerCase()
+          ),
+        ].slice(0, MAX_RECENT_SEARCHES);
+
         setRecentSearches(updated);
         await AsyncStorage.setItem("recent_searches", JSON.stringify(updated));
       } catch (error) {
@@ -131,7 +208,7 @@ const Search = () => {
     [recentSearches]
   );
 
-  // جلب الاقتراحات
+  // جلب الاقتراحات مع التسامح مع الأخطاء
   const fetchSuggestions = useCallback(async (term: string) => {
     if (term.length < MIN_SEARCH_LENGTH) {
       setSuggestions([]);
@@ -139,15 +216,51 @@ const Search = () => {
     }
 
     try {
-      // محاكاة API للاقتراحات
-      const mockSuggestions = [
+      // محاكاة API للاقتراحات مع التسامح مع الأخطاء
+      const baseSuggestions = [
+        "آيفون للبيع",
+        "آيفون جديد",
+        "آيفون مستعمل",
+        "آيباد",
+        "أندرويد",
+        "سامسونغ",
+        "شاومي",
+        "هواوي",
+        "سيارة",
+        "شقة",
+        "فيلا",
+        "محل",
+        "مكتب",
+      ];
+
+      // فلترة بناءً على التشابه والتسامح مع الأخطاء
+      const filteredSuggestions = baseSuggestions.filter((suggestion) => {
+        const similarity = calculateSimilarity(
+          term.toLowerCase(),
+          suggestion.toLowerCase()
+        );
+        return (
+          similarity >= TYPO_TOLERANCE_THRESHOLD ||
+          suggestion.toLowerCase().includes(term.toLowerCase()) ||
+          term.toLowerCase().includes(suggestion.toLowerCase())
+        );
+      });
+
+      // إضافة اقتراحات ديناميكية
+      const dynamicSuggestions = [
         `${term} للبيع`,
         `${term} جديد`,
         `${term} مستعمل`,
-      ].filter((s) => s.toLowerCase().includes(term.toLowerCase()));
+        `${term} رخيص`,
+      ].filter((s) => !filteredSuggestions.includes(s));
 
-      setSuggestions(mockSuggestions.slice(0, 5));
-      setShowSuggestions(mockSuggestions.length > 0);
+      const allSuggestions = [
+        ...filteredSuggestions,
+        ...dynamicSuggestions,
+      ].slice(0, MAX_SUGGESTIONS);
+
+      setSuggestions(allSuggestions);
+      setShowSuggestions(allSuggestions.length > 0);
     } catch (error) {
       console.error("Failed to fetch suggestions:", error);
       setSuggestions([]);
@@ -161,7 +274,7 @@ const Search = () => {
     [fetchSuggestions]
   );
 
-  // البحث الرئيسي
+  // البحث الرئيسي مع تحسينات الأداء
   const executeSearch = useCallback(
     async (term: string, isLoadMore = false) => {
       if (!term || term.length < MIN_SEARCH_LENGTH) return;
@@ -171,15 +284,21 @@ const Search = () => {
       // منع البحث المتكرر
       if (!isLoadMore && lastSearchRef.current === trimmedTerm) return;
 
+      // تسجيل وقت بداية البحث لقياس الأداء
+      if (!isLoadMore) {
+        searchStartTimeRef.current = Date.now();
+      }
+
       // إنشاء معرف فريد للطلب
       const currentRequestId = ++searchRequestIdRef.current;
 
       // إخفاء الاقتراحات
       setShowSuggestions(false);
       setShowRecentSearches(false);
+      setShowTrending(false);
 
       try {
-        // تحديث الحالة
+        // تحديث الحالة مع مؤشر التقدم
         setSearchState((prev) => ({
           ...prev,
           loading: !isLoadMore,
@@ -201,7 +320,20 @@ const Search = () => {
 
         // التحقق من أن هذا هو آخر طلب
         if (currentRequestId !== searchRequestIdRef.current) {
-          return; // تجاهل النتائج إذا كان هناك طلب أحدث
+          return;
+        }
+
+        // حساب زمن البحث
+        if (!isLoadMore) {
+          const searchTime = Date.now() - searchStartTimeRef.current;
+          console.log(`Search completed in ${searchTime}ms`);
+
+          // تحديد جودة الاتصال بناءً على زمن البحث
+          if (searchTime > 3000) {
+            setNetworkConnectivity("poor");
+          } else if (searchTime > 1000) {
+            setNetworkConnectivity("good");
+          }
         }
 
         // تحديث النتائج
@@ -228,6 +360,8 @@ const Search = () => {
         }
 
         console.error("Search error:", error);
+        setNetworkConnectivity("poor");
+
         setSearchState((prev) => ({
           ...prev,
           loading: false,
@@ -239,34 +373,55 @@ const Search = () => {
     [searchState.nextOffset, saveRecentSearch, t, lang]
   );
 
-  // معالجة تغيير النص
+  // معالجة تغيير النص مع تحسينات الاستجابة
   const handleTextChange = useCallback(
     (text: string) => {
       const trimmedText = text.trim();
+
       setSearchState((prev) => ({
         ...prev,
         searchTerm: text,
         error: null,
-        ...(trimmedText.length === 0 && { results: [], hasSearched: false }),
+        ...(trimmedText.length === 0 && {
+          results: [],
+          hasSearched: false,
+        }),
       }));
 
+      // إدارة عرض الاقتراحات والبحثات السابقة
       if (trimmedText.length >= MIN_SEARCH_LENGTH) {
         debouncedSuggestions(trimmedText);
         setShowRecentSearches(false);
+        setShowTrending(false);
+      } else if (trimmedText.length === 0) {
+        setShowSuggestions(false);
+        setShowRecentSearches(recentSearches.length > 0);
+        setShowTrending(
+          trendingSearches.length > 0 && recentSearches.length === 0
+        );
       } else {
         setShowSuggestions(false);
-        setShowRecentSearches(trimmedText.length === 0);
+        setShowRecentSearches(false);
+        setShowTrending(false);
       }
     },
-    [debouncedSuggestions]
+    [debouncedSuggestions, recentSearches.length, trendingSearches.length]
   );
 
-  // معالجة التركيز
+  // معالجة التركيز المحسنة
   const handleInputFocus = useCallback(() => {
-    if (!searchState.searchTerm.trim()) {
-      setShowRecentSearches(true);
+    const trimmedTerm = searchState.searchTerm.trim();
+
+    if (!trimmedTerm) {
+      if (recentSearches.length > 0) {
+        setShowRecentSearches(true);
+        setShowTrending(false);
+      } else if (trendingSearches.length > 0) {
+        setShowTrending(true);
+        setShowRecentSearches(false);
+      }
     }
-  }, [searchState.searchTerm]);
+  }, [searchState.searchTerm, recentSearches.length, trendingSearches.length]);
 
   // معالجة فقدان التركيز
   const handleInputBlur = useCallback(() => {
@@ -278,54 +433,72 @@ const Search = () => {
     suggestionTimeoutRef.current = setTimeout(() => {
       setShowSuggestions(false);
       setShowRecentSearches(false);
+      setShowTrending(false);
       suggestionTimeoutRef.current = null;
-    }, 300);
+    }, 150); // تقليل الزمن للاستجابة السريعة
   }, []);
 
-  // اختيار اقتراح
+  // اختيار اقتراح محسن
   const handleSuggestionSelect = useCallback(
     (suggestion: string) => {
-      // منع الاستدعاء المتكرر
       if (lastSearchRef.current === suggestion) return;
 
       setSearchState((prev) => ({ ...prev, searchTerm: suggestion }));
       setShowSuggestions(false);
       Keyboard.dismiss();
 
-      // تأخير قصير للسماح بتحديث الواجهة
-      setTimeout(() => executeSearch(suggestion), 100);
+      setTimeout(() => executeSearch(suggestion), 50);
     },
     [executeSearch]
   );
 
-  // اختيار بحث سابق
+  // اختيار بحث سابق محسن
   const handleRecentSearchSelect = useCallback(
     (term: string) => {
       setSearchState((prev) => ({ ...prev, searchTerm: term }));
       setShowRecentSearches(false);
+      setShowTrending(false);
       Keyboard.dismiss();
-      setTimeout(() => executeSearch(term), 100);
+      setTimeout(() => executeSearch(term), 50);
     },
     [executeSearch]
   );
 
-  // مسح البحث
+  // اختيار بحث رائج
+  const handleTrendingSearchSelect = useCallback(
+    (term: string) => {
+      setSearchState((prev) => ({ ...prev, searchTerm: term }));
+      setShowTrending(false);
+      setShowRecentSearches(false);
+      Keyboard.dismiss();
+      setTimeout(() => executeSearch(term), 50);
+    },
+    [executeSearch]
+  );
+
+  // مسح البحث محسن
   const clearSearch = useCallback(() => {
-    // إلغاء أي طلبات جارية
     searchRequestIdRef.current++;
 
     setSearchState(initialSearchState);
     setShowSuggestions(false);
-    setShowRecentSearches(true);
+    setShowTrending(trendingSearches.length > 0);
+    setShowRecentSearches(recentSearches.length > 0);
     lastSearchRef.current = "";
-  }, []);
 
-  // تحميل المزيد
+    // التركيز على حقل البحث
+    setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 100);
+  }, [recentSearches.length, trendingSearches.length]);
+
+  // تحميل المزيد محسن
   const handleLoadMore = useCallback(() => {
     if (
       !searchState.loadingMore &&
       searchState.hasMore &&
-      searchState.searchTerm.trim()
+      searchState.searchTerm.trim() &&
+      networkConnectivity !== "offline"
     ) {
       executeSearch(searchState.searchTerm.trim(), true);
     }
@@ -334,28 +507,35 @@ const Search = () => {
     searchState.loadingMore,
     searchState.hasMore,
     searchState.searchTerm,
+    networkConnectivity,
   ]);
 
-  // حذف بحث سابق
+  // حذف بحث سابق محسن
   const handleDeleteRecentSearch = useCallback(
     async (term: string) => {
       try {
         const updated = recentSearches.filter((t) => t !== term);
         setRecentSearches(updated);
         await AsyncStorage.setItem("recent_searches", JSON.stringify(updated));
+
+        // إذا لم تعد هناك بحثات سابقة، أظهر الرائجة
+        if (updated.length === 0 && trendingSearches.length > 0) {
+          setShowRecentSearches(false);
+          setShowTrending(true);
+        }
       } catch (error) {
         console.error("Failed to delete recent search:", error);
       }
     },
-    [recentSearches]
+    [recentSearches, trendingSearches.length]
   );
 
-  // تحميل البحث الأخيرة عند التحميل
+  // تحميل البيانات عند التحميل
   useEffect(() => {
     loadRecentSearches();
+    loadTrendingSearches();
 
     return () => {
-      // تنظيف الموارد
       searchRequestIdRef.current++;
       debouncedSuggestions.cancel();
 
@@ -364,7 +544,7 @@ const Search = () => {
         suggestionTimeoutRef.current = null;
       }
     };
-  }, [loadRecentSearches, debouncedSuggestions]);
+  }, [loadRecentSearches, loadTrendingSearches, debouncedSuggestions]);
 
   // Modal handlers
   const openPhoneModal = useCallback(() => setModalVisible(true), []);
@@ -372,6 +552,8 @@ const Search = () => {
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: "#fff" }}>
+      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
@@ -407,14 +589,18 @@ const Search = () => {
               t={t}
             />
 
-            {showSuggestions && suggestions.length > 0 && (
+            {/* الاقتراحات مع النتائج الفورية */}
+            {/* {showSuggestions && suggestions.length > 0 && (
               <SearchSuggestions
                 suggestions={suggestions}
                 onSelect={handleSuggestionSelect}
+                searchTerm={searchState.searchTerm}
+                instantResults={searchState.results.slice(0, 2)} // عرض نتائج فورية
                 t={t}
               />
-            )}
+            )} */}
 
+            {/* البحثات السابقة المحسنة */}
             {showRecentSearches && recentSearches.length > 0 && (
               <RecentSearches
                 searches={recentSearches}
@@ -423,8 +609,18 @@ const Search = () => {
                 t={t}
               />
             )}
+
+            {/* البحثات الرائجة */}
+            {/* {showTrending && trendingSearches.length > 0 && (
+              <TrendingSearches
+                searches={trendingSearches}
+                onSelect={handleTrendingSearchSelect}
+                t={t}
+              />
+            )} */}
           </View>
 
+          {/* النتائج مع التحميل الهيكلي */}
           {searchState.loading && searchState.results.length === 0 ? (
             <>
               <CardHomeSkeleton />
@@ -432,9 +628,9 @@ const Search = () => {
               <CardHomeSkeleton />
             </>
           ) : (
-            searchState.results.map((item) => (
+            searchState.results.map((item, index) => (
               <CardHome
-                key={item.id}
+                key={`${item.id}-${index}`}
                 item={item}
                 currentUserId={user?.id}
                 isGuest={isGuest}
@@ -444,6 +640,8 @@ const Search = () => {
               />
             ))
           )}
+
+          {/* رسالة فارغة محسنة */}
           {searchState.results.length === 0 &&
             searchState.hasSearched &&
             !searchState.loading && (
@@ -451,13 +649,22 @@ const Search = () => {
                 searchTerm={searchState.searchTerm.trim()}
                 error={searchState.error}
                 onRetry={() => executeSearch(searchState.searchTerm.trim())}
+                // onSuggestionSelect={handleSuggestionSelect}
                 t={t}
               />
             )}
 
+          {/* صفحة البداية */}
           {!searchState.searchTerm.trim() &&
             !searchState.hasSearched &&
-            !searchState.loading && <SearchPlaceholder t={t} />}
+            !searchState.loading && (
+              <SearchPlaceholder
+                recentSearches={recentSearches}
+                trendingSearches={trendingSearches}
+                onSearchSelect={handleRecentSearchSelect}
+                t={t}
+              />
+            )}
 
           <PhoneNumberModal
             phoneNumber={phone}

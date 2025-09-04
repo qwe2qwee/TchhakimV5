@@ -16,6 +16,7 @@ import Animated, {
 
 import { useBottomTabOverflow } from "@/components/ui/TabBarBackground";
 import { THEME } from "@/constants";
+import { useTabBarHeight } from "@/hooks/TabBarHeightContext";
 import { useColorScheme } from "@/hooks/useColorScheme";
 import { useResponsive } from "@/hooks/useResponsive";
 import React, { useCallback, useMemo, useRef } from "react";
@@ -46,16 +47,14 @@ export default function ParallaxScrollView({
     isSmallScreen,
     isLargeScreen,
   } = useResponsive();
-  const TABSBUTONSAREAE = useMemo(() => {
-    if (isSmallScreen) return 100;
-    if (isLargeScreen) return 80;
-    return Math.min(Math.max(screenHeight * 0.22, 100), 60); // متوازن
-  }, [screenHeight, isSmallScreen, isLargeScreen]);
+
   const HEADER_HEIGHT = useMemo(() => {
     if (isSmallScreen) return 100;
     if (isLargeScreen) return 174;
     return Math.min(Math.max(screenHeight * 0.22, 100), 160); // متوازن
   }, [screenHeight, isSmallScreen, isLargeScreen]);
+
+  const { height } = useTabBarHeight();
 
   const colorScheme = useColorScheme() ?? "light";
   const scrollRef = useAnimatedRef<Animated.FlatList<any>>();
@@ -207,7 +206,7 @@ export default function ParallaxScrollView({
         scrollEventThrottle={16}
         onScroll={scrollHandler}
         scrollIndicatorInsets={{ bottom }}
-        contentContainerStyle={{ paddingBottom: TABSBUTONSAREAE, flexGrow: 1 }}
+        contentContainerStyle={{ paddingBottom: height, flexGrow: 1 }}
         // أداء
         removeClippedSubviews={true}
         initialNumToRender={10}
@@ -227,7 +226,13 @@ export default function ParallaxScrollView({
       />
 
       {/* زر الرجوع للأعلى */}
-      <Animated.View style={[styles.scrollTopButton, scrollTopButtonStyle]}>
+      <Animated.View
+        style={[
+          styles.scrollTopButton,
+          scrollTopButtonStyle,
+          { bottom: height + 28 },
+        ]}
+      >
         <TouchableOpacity
           onPress={scrollToTop}
           style={styles.scrollTopButtonTouch}
@@ -277,7 +282,6 @@ const styles = StyleSheet.create({
   // زر الرجوع للأعلى
   scrollTopButton: {
     position: "absolute",
-    bottom: 95, // فوق الـ tab bar
     right: 16,
     zIndex: 100,
   },

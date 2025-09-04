@@ -10,12 +10,10 @@ config.resolver.assetExts.push("wasm");
 config.resolver.alias = {
   ...config.resolver.alias,
   crypto: "react-native-get-random-values",
-  stream: "readable-stream",
   buffer: "@craftzdog/react-native-buffer",
   process: "process",
   util: "util",
   url: "react-native-url-polyfill",
-  querystring: "querystring-es3",
 };
 
 // دعم أفضل للـ Node.js modules

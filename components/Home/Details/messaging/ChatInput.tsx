@@ -26,6 +26,10 @@ export default function ChatInput({ language }: ChatInputProps) {
   const [inputHeight, setInputHeight] = useState(40);
   const [screenData, setScreenData] = useState(Dimensions.get("window"));
 
+  // حالة الكيبورد
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+
   const disabled = !newMessage.trim();
   const isRTL = language === "ar";
 
@@ -34,7 +38,7 @@ export default function ChatInput({ language }: ChatInputProps) {
   const isMediumDevice = screenData.width >= 350 && screenData.width < 400;
 
   // Dynamic dimensions
-  const containerPadding = isSmallDevice ? 8 : 12;
+  const containerPadding = isSmallDevice ? 14 : 15;
   const inputPadding = isSmallDevice ? 8 : 12;
   const buttonSize = isSmallDevice ? 36 : 44;
   const iconSize = isSmallDevice ? 16 : 20;
@@ -47,6 +51,30 @@ export default function ChatInput({ language }: ChatInputProps) {
     });
 
     return () => subscription?.remove();
+  }, []);
+
+  // إضافة مستمعين للكيبورد
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      (event) => {
+        setKeyboardHeight(event.endCoordinates.height);
+        setIsKeyboardVisible(true);
+      }
+    );
+
+    const hideSubscription = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      () => {
+        setKeyboardHeight(0);
+        setIsKeyboardVisible(false);
+      }
+    );
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
   }, []);
 
   const handleSend = async () => {
@@ -94,16 +122,19 @@ export default function ChatInput({ language }: ChatInputProps) {
         alignItems: "flex-end",
         paddingHorizontal: containerPadding,
         paddingTop: containerPadding,
-        paddingBottom: insets.bottom + containerPadding,
-
+        paddingBottom: isKeyboardVisible
+          ? Platform.OS === "ios"
+            ? containerPadding
+            : insets.bottom + containerPadding
+          : insets.bottom + containerPadding,
         borderTopWidth: 1,
         borderTopColor: "#E5E7EB",
-        backgroundColor: "#fff",
         position: "absolute",
-        bottom: 0,
+        bottom: isKeyboardVisible ? insets.bottom + 8 : 0,
         left: 0,
         right: 0,
         zIndex: 9999,
+        backgroundColor: "white", // إضافة خلفية بيضاء
       }}
     >
       <View
@@ -121,6 +152,7 @@ export default function ChatInput({ language }: ChatInputProps) {
             borderRadius: Math.min(20, inputHeight / 2),
             paddingHorizontal: inputPadding,
             paddingVertical: Platform.OS === "ios" ? 8 : 6,
+
             fontSize: isSmallDevice ? 14 : 16,
             lineHeight: isSmallDevice ? 18 : 20,
             maxHeight: maxInputHeight,

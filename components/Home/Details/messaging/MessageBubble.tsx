@@ -46,7 +46,7 @@ const MessageBubble = ({
   const [senderData, setSenderData] = useState<UserImageInfo | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const { width } = useWindowDimensions();
-  const maxBubbleWidth = width * 0.5;
+  const maxBubbleWidth = width * 0.8;
 
   // Memoize formatted time to prevent recalculating on every render
   const formattedTime = useMemo(
@@ -74,9 +74,9 @@ const MessageBubble = ({
     [onDelete]
   );
 
-  // Fetch user data only when necessary
+  // Fetch user data - Now always fetch, even for own messages
   useEffect(() => {
-    if (isMyMessage || !message.sender_id) return;
+    if (!message.sender_id) return;
 
     let isMounted = true;
 
@@ -88,7 +88,17 @@ const MessageBubble = ({
         console.error("Error loading user data:", error);
         if (isMounted) {
           setSenderData({
-            fullName: "Unknown User",
+            fullName: isMyMessage
+              ? language === "ar"
+                ? "أنت"
+                : language === "fr"
+                ? "Toi"
+                : "You"
+              : language === "ar"
+              ? "مستخدم غير معروف"
+              : language === "fr"
+              ? "Utilisateur inconnu"
+              : "Unknown User",
             imageFilename: "",
             phone: "",
           });
@@ -101,13 +111,25 @@ const MessageBubble = ({
     return () => {
       isMounted = false;
     };
-  }, [message.sender_id, isMyMessage]);
+  }, [message.sender_id, isMyMessage, language]);
 
   // Memoize display name to prevent recalculating
-  const displayName = useMemo(
-    () => senderData?.fullName || message.sender_id || "Unknown",
-    [senderData, message.sender_id]
-  );
+  const displayName = useMemo(() => {
+    const lang = (language || "en").toLowerCase().trim();
+
+    if (isMyMessage) {
+      return lang === "ar" ? "أنت" : lang === "fr" ? "Toi" : "You";
+    }
+
+    if (senderData?.fullName) return senderData.fullName;
+    if (message.sender_id) return message.sender_id;
+
+    return lang === "ar"
+      ? "مستخدم غير معروف"
+      : lang === "fr"
+      ? "Utilisateur inconnu"
+      : "Unknown User";
+  }, [senderData, message.sender_id, isMyMessage, language]);
 
   // Memoize long press handler
   const handleLongPress = useCallback(() => {
@@ -116,20 +138,29 @@ const MessageBubble = ({
     }
   }, [isMyMessage]);
 
-  // Memoize bubble styles
-  const bubbleStyles = useMemo(
-    () => ({
-      container: `p-3 rounded-2xl min-w-[120px] ${
-        isMyMessage ? "bg-[#FF6E4E] rounded-br-md" : "bg-gray-100 rounded-bl-md"
-      }`,
-      messageText: `text-base leading-5 ${
-        isMyMessage ? "text-white" : "text-gray-800"
-      }`,
-      timeText: `text-xs mt-2 ${
-        isMyMessage ? "text-white/70" : "text-gray-500"
-      }`,
-    }),
-    [isMyMessage]
+  // Three dots menu component
+  const ThreeDotsMenu = () => (
+    <View
+      className={`flex-col items-center justify-start mt-1  ${
+        isMyMessage ? "" : ""
+      }`}
+    >
+      <View
+        className={`w-1 h-1 rounded-full bg-gray-400 my-0.5 ${
+          isMyMessage ? "" : "bg-gray-50 w-0 h-0"
+        } `}
+      />
+      <View
+        className={`w-1 h-1 rounded-full bg-gray-400 my-0.5 ${
+          isMyMessage ? "" : "bg-gray-50 w-0 h-0"
+        }`}
+      />
+      <View
+        className={`w-1 h-1 rounded-full bg-gray-400 my-0.5 ${
+          isMyMessage ? "" : "bg-gray-50 w-0 h-0"
+        }`}
+      />
+    </View>
   );
 
   return (
@@ -148,43 +179,55 @@ const MessageBubble = ({
         }}
       />
 
-      <View
-        className={`flex-row items-end ${
-          isMyMessage ? "justify-end" : "justify-start"
-        }`}
-      >
-        {!isMyMessage && (
-          <View className="mr-2 mb-1">
+      {/* Card Container */}
+      <View className="bg-gray-50 rounded-xl p-4 mx-1">
+        {/* Header */}
+        <View
+          className={`flex-row justify-between mb-3 ${
+            isRTL ? "flex-row" : "flex-row-reverse"
+          }`}
+        >
+          {/* Three dots menu */}
+          {isMyMessage ? (
+            <TouchableOpacity
+              className="p-2 rounded-full"
+              onPress={() => setIsModalVisible(true)}
+              activeOpacity={0.7}
+            >
+              <ThreeDotsMenu />
+            </TouchableOpacity>
+          ) : (
+            <ThreeDotsMenu />
+          )}
+
+          {/* Avatar + name + timestamp */}
+          <View
+            className={`flex-row items-start ${
+              isRTL ? "flex-row-reverse" : "flex-row"
+            }`}
+          >
             <Avatar
               imageUrl={senderData?.profileImageUrl}
               name={displayName}
               size={32}
             />
-          </View>
-        )}
 
-        <TouchableOpacity
-          onLongPress={handleLongPress}
-          activeOpacity={0.8}
-          style={{ maxWidth: maxBubbleWidth }}
-          delayLongPress={300}
-        >
-          <View
-            className={bubbleStyles.container}
-            style={{
-              alignSelf: isMyMessage ? "flex-end" : "flex-start",
-            }}
-          >
-            {!isMyMessage && (
-              <View className="flex-row items-center mb-1 gap-x-1">
+            <View
+              className={`${isRTL ? "mr-2" : "ml-2"} ${
+                isRTL ? "items-end" : "items-start"
+              }`}
+            >
+              <View className="flex-row items-center gap-x-2">
                 <Text
-                  className="text-xs text-gray-600 font-medium"
-                  numberOfLines={1}
+                  className="text-sm font-semibold text-gray-800"
+                  style={{
+                    textAlign: isRTL ? "right" : "left",
+                  }}
                 >
                   {displayName}
                 </Text>
 
-                {/* ✅ Badge "صاحب المنتج" */}
+                {/* Owner Badge */}
                 {message.sender_id === productOwnerId && (
                   <Text className="text-[10px] text-orange-500 font-bold bg-orange-100 px-2 py-0.5 rounded-full">
                     {language === "ar"
@@ -195,30 +238,45 @@ const MessageBubble = ({
                   </Text>
                 )}
               </View>
-            )}
 
-            <Text
-              className={bubbleStyles.messageText}
-              style={{
-                textAlign: isRTL ? "right" : "left",
-                writingDirection: isRTL ? "rtl" : "ltr",
-              }}
-            >
-              {message.message}
-            </Text>
-
-            <Text
-              className={bubbleStyles.timeText}
-              style={{
-                textAlign: isRTL ? "left" : "right",
-              }}
-            >
-              {formattedTime}
-            </Text>
+              <Text
+                className="text-xs text-red-500 mt-0.5"
+                style={{
+                  textAlign: isRTL ? "right" : "left",
+                }}
+              >
+                {formattedTime}
+              </Text>
+            </View>
           </View>
-        </TouchableOpacity>
+        </View>
 
-        {isMyMessage && <View style={{ width: 34 }} className="ml-2" />}
+        {/* Message bubble */}
+        <View className={`w-full ${isRTL ? "items-end" : "items-start"}`}>
+          <TouchableOpacity
+            onLongPress={handleLongPress}
+            activeOpacity={0.8}
+            style={{ maxWidth: maxBubbleWidth }}
+            delayLongPress={300}
+          >
+            <View
+              className={`p-3 rounded-xl `}
+              style={{
+                alignSelf: isMyMessage ? "flex-end" : "flex-start",
+              }}
+            >
+              <Text
+                className={`text-base leading-5 ${"text-gray-800"}`}
+                style={{
+                  textAlign: isRTL ? "right" : "left",
+                  writingDirection: isRTL ? "rtl" : "ltr",
+                }}
+              >
+                {message.message}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );

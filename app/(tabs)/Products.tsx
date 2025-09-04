@@ -7,6 +7,7 @@ import NotfoundPage from "@/components/ui/NotfoundPage";
 import { ToastComponent } from "@/components/ui/ToastComponent";
 import { SkeletonList } from "@/hooks/Products/SkeletonList";
 import { useProductsLogic } from "@/hooks/Products/useProductsLogic";
+import { useTabBarHeight } from "@/hooks/TabBarHeightContext";
 
 // ثوابت الأداء
 const BATCH_SIZE = 10;
@@ -19,7 +20,6 @@ const Products = () => {
     toast,
     lang,
     t,
-    TABSBUTONSAREAE,
     insets,
     keyExtractor,
     renderProduct,
@@ -29,6 +29,8 @@ const Products = () => {
     getItemLayout,
     hideToast,
   } = useProductsLogic();
+
+  const { height } = useTabBarHeight();
 
   if (isGuest) {
     return (
@@ -83,7 +85,7 @@ const Products = () => {
         }
         contentContainerStyle={[
           products.length === 0 ? { flex: 1 } : undefined,
-          { paddingBottom: TABSBUTONSAREAE },
+          { paddingBottom: height },
         ]}
         // تحسينات الأداء المناسبة لـ Expo
         showsVerticalScrollIndicator={false}

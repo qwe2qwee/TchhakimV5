@@ -1,6 +1,7 @@
 // app/_layout.tsx
 import LoadingScreen from "@/components/Auth/LoadingScreen";
 import { ToastProvider } from "@/components/ui/toast/ToastContext";
+import { TabBarHeightProvider } from "@/hooks/TabBarHeightContext";
 import { useAuthActions, useAuthComputed, useAuthData } from "@/hooks/useAuth";
 import {
   cleanupLastSeenTracking,
@@ -160,11 +161,13 @@ export default function RootLayout() {
     return <LoadingScreen />;
 
   return (
-    <SafeAreaProvider>
-      <ToastProvider>
-        <InnerLayout />
-      </ToastProvider>
-    </SafeAreaProvider>
+    <TabBarHeightProvider>
+      <SafeAreaProvider>
+        <ToastProvider>
+          <InnerLayout />
+        </ToastProvider>
+      </SafeAreaProvider>
+    </TabBarHeightProvider>
   );
 }
 

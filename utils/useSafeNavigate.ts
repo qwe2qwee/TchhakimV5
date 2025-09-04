@@ -1,55 +1,85 @@
 // utils/useSafeNavigate.ts
 import { useNavLockStore } from "@/stores/useNavLockStore";
 import { LinkProps, useRouter } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
-type Href = LinkProps["href"]; // ✅ النوع الرسمي من expo-router
+type Href = LinkProps["href"];
 
-export function useSafeNavigate(debounceDelay = 300, resetDelay = 500) {
+type NavOptions = { force?: boolean };
+
+export function useSafeNavigate() {
   const router = useRouter();
-  const { isLocked, lock, unlock } = useNavLockStore();
+  const { isLocked, lock, unlock, forceUnlock } = useNavLockStore();
+
+  // تنظيف عند إلغاء التحميل
+  useEffect(() => {
+    return () => {
+      if (isLocked) {
+        console.log("[useSafeNavigate] Cleanup on unmount, force unlocking");
+        forceUnlock();
+      }
+    };
+  }, [isLocked, forceUnlock]);
 
   const safeAction = useCallback(
-    (action: () => void) => {
-      if (isLocked) return;
+    (action: () => void, options?: NavOptions) => {
+      const bypassLock = options?.force === true;
 
-      lock();
-      action();
-
-      setTimeout(() => {
-        unlock();
-      }, resetDelay);
-    },
-    [isLocked, lock, unlock, resetDelay]
-  );
-
-  const safePush = useCallback(
-    (href: Href) => {
-      safeAction(() => router.push(href));
-    },
-    [router, safeAction]
-  );
-
-  const safeReplace = useCallback(
-    (href: Href) => {
-      safeAction(() => router.replace(href));
-    },
-    [router, safeAction]
-  );
-
-  const safeBack = useCallback(() => {
-    safeAction(() => {
-      if (router.canGoBack?.()) {
-        router.back();
-      } else {
-        router.replace("/(tabs)"); // أو أي صفحة رئيسية
+      if (!bypassLock && isLocked) {
+        console.debug("[useSafeNavigate] navigation blocked: isLocked = true");
+        return;
       }
-    });
-  }, [router, safeAction]);
+
+      if (!bypassLock) {
+        lock(); // الـ zustand store سيتولى إدارة الـ timeout
+      }
+
+      try {
+        action();
+      } catch (err) {
+        console.error("[useSafeNavigate] action threw:", err);
+        if (!bypassLock) {
+          console.log("[useSafeNavigate] Force unlocking due to error");
+          forceUnlock();
+        }
+        throw err;
+      }
+    },
+    [isLocked, lock, forceUnlock]
+  );
+
+  const push = useCallback(
+    (href: Href, options?: NavOptions) =>
+      safeAction(() => router.push(href), options),
+    [router, safeAction]
+  );
+
+  const replace = useCallback(
+    (href: Href, options?: NavOptions) =>
+      safeAction(() => router.replace(href), options),
+    [router, safeAction]
+  );
+
+  const back = useCallback(
+    () =>
+      safeAction(
+        () => {
+          if (router.canGoBack?.()) {
+            router.back();
+          } else {
+            router.replace("/");
+          }
+        },
+        { force: true } // 🔒 always forced
+      ),
+    [router, safeAction]
+  );
 
   return {
-    push: safePush,
-    replace: safeReplace,
-    back: safeBack,
+    push,
+    replace,
+    back,
+    forceUnlock,
+    isNavigationLocked: isLocked,
   };
 }

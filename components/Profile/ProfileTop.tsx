@@ -140,6 +140,7 @@ const ProfileTop = () => {
             style={{
               marginLeft: sizes.imageMargin,
               fontSize: sizes.nameTextSize,
+              fontFamily: "IBMPlexSansArabicSemiBold",
             }}
             numberOfLines={1}
             ellipsizeMode="tail"

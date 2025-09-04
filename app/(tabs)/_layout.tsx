@@ -9,8 +9,10 @@ import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { IconSymbol } from "@/components/ui/IconSymbol";
+import { useTabBarHeight } from "@/hooks/TabBarHeightContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useResponsive } from "@/hooks/useResponsive";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // تحديث props للـ MiddleTabButton
 interface MiddleTabButtonProps
@@ -164,6 +166,9 @@ export default function TabLayout() {
   const { isSmallScreen, isMediumScreen, isLargeScreen, width, height } =
     useResponsive();
 
+  const insets = useSafeAreaInsets();
+  const { setHeight } = useTabBarHeight(); // 🆕 ناخذ setter من الكونتكست
+
   return (
     <Tabs>
       <TabSlot />
@@ -172,10 +177,15 @@ export default function TabLayout() {
       <View
         style={[
           styles.customTabBar,
+          { paddingBottom: insets.bottom },
           isSmallScreen && styles.customTabBarSmall,
           isMediumScreen && styles.customTabBarMedium,
           isLargeScreen && styles.customTabBarLarge,
         ]}
+        onLayout={(event) => {
+          const { height } = event.nativeEvent.layout;
+          setHeight(height + insets.bottom); // 🆕 نخزن الارتفاع في الكونتكست
+        }}
       >
         {/* Home Tab */}
         <TabTrigger name="index" href="/" asChild>
@@ -220,7 +230,12 @@ export default function TabLayout() {
       </View>
 
       {/* Hidden Tab List للتعريف فقط */}
-      <TabList style={{ display: "none" }}>
+      <TabList
+        style={{
+          display: "none",
+          backgroundColor: "red",
+        }}
+      >
         <TabTrigger name="index" href="/" />
         <TabTrigger name="Chats" href="/Chats" />
         <TabTrigger name="Create" href="/Create" />

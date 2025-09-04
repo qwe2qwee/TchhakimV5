@@ -1,4 +1,3 @@
-import { translationsLikesCard } from "@/constants/langs/LikesLang";
 import { useAuth } from "@/hooks/useAuth";
 import { toggleLike } from "@/lib/supabaseAPIS/Products";
 import { useProductDetailsNStore } from "@/stores/usePradcutN";
@@ -6,131 +5,96 @@ import { CardPPProps } from "@/types/Likes";
 import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { THEME } from "../../constants";
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
 
-// Responsive dimensions based on screen size
-const getResponsiveDimensions = () => {
-  const isSmallScreen = screenWidth < 350;
-  const isMediumScreen = screenWidth >= 350 && screenWidth < 400;
-  const isLargeScreen = screenWidth >= 400;
+// Get dynamic sizes based on screen dimensions
+const getDynamicSizes = () => {
+  const isSmallScreen = screenHeight < 650 || screenWidth < 360;
+  const isMediumScreen = !isSmallScreen && screenWidth < 800;
 
   return {
-    // Card dimensions
-    cardMargin: isSmallScreen ? 12 : isMediumScreen ? 16 : 20,
-    cardWidth: screenWidth - (isSmallScreen ? 24 : isMediumScreen ? 32 : 40),
+    containerPadding: isSmallScreen ? 12 : 16,
+    containerMarginHorizontal: isSmallScreen ? 8 : 12,
+    containerMarginVertical: isSmallScreen ? 6 : 8,
+    borderRadius: isSmallScreen ? 12 : 16,
 
-    // Image dimensions
-    imageHeight: isSmallScreen ? 160 : isMediumScreen ? 200 : 240,
+    // تحسين نسب الصورة والمحتوى
+    imageWidth: isSmallScreen ? 110 : 130,
+    imageHeight: isSmallScreen ? 110 : 130,
+    imageRadius: isSmallScreen ? 12 : 16,
 
-    // Typography
-    titleSize: isSmallScreen ? 16 : isMediumScreen ? 18 : 20,
-    descriptionSize: isSmallScreen ? 12 : 14,
-    priceSize: isSmallScreen ? 18 : isMediumScreen ? 20 : 22,
+    // تحسين المسافات
+    contentSpacing: isSmallScreen ? 12 : 16,
+    infoVerticalSpacing: isSmallScreen ? 8 : 12,
 
-    // Spacing
-    padding: isSmallScreen ? 12 : isMediumScreen ? 16 : 20,
-    smallPadding: isSmallScreen ? 8 : 12,
+    // تحسين الخطوط
+    productNameFontSize: isSmallScreen ? 16 : 18,
+    productNameLineHeight: isSmallScreen ? 22 : 24,
 
-    // Icon sizes
-    heartIconSize: isSmallScreen ? 20 : 24,
-    chevronIconSize: isSmallScreen ? 14 : 16,
+    descriptionFontSize: isSmallScreen ? 13 : 14,
+    descriptionLineHeight: isSmallScreen ? 18 : 20,
+
+    priceFontSize: isSmallScreen ? 16 : 18,
+    currencyFontSize: isSmallScreen ? 12 : 14,
+
+    profileImageSize: isSmallScreen ? 28 : 32,
     profileIconSize: isSmallScreen ? 14 : 16,
+    heartIconSize: isSmallScreen ? 20 : 22,
 
-    // Profile image
-    profileImageSize: isSmallScreen ? 32 : isMediumScreen ? 36 : 40,
+    ownerNameFontSize: isSmallScreen ? 13 : 14,
+    ownerLocationFontSize: isSmallScreen ? 11 : 12,
+    likedDateFontSize: isSmallScreen ? 10 : 11,
   };
 };
 
-// Default blurhash for placeholder
-const defaultBlurhash =
-  "|rF?hV%2WCj[ayj[a|j[az_NaeWBj@ayfRayfQfQM{M|azj[azf6fQfQfQIpWXofj[ayj[j[fQayWCoeoeaya}j[ayfQa{oLj?j[WVj[ayayj[fQoff7azayj[ayj[j[ayofayayayj[fQj[ayayj[ayfjj[j[ayjuayj[";
-
-const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+const SimpleLikeCard: React.FC<CardPPProps> = ({
+  item,
+  onProductUnliked,
+  City,
+}) => {
   const [isUnliking, setIsUnliking] = useState(false);
-  const [imageLoadError, setImageLoadError] = useState<{
-    [key: number]: boolean;
-  }>({});
+  const sizes = getDynamicSizes();
 
   const { setProductId } = useProductDetailsNStore();
-  const { lang: language, user } = useAuth();
-  const dimensions = getResponsiveDimensions();
+  const { user, lang } = useAuth();
   const { push } = useSafeNavigate();
+  const isRTL = lang === "ar";
 
-  const t = translationsLikesCard[language] || translationsLikesCard.en;
-
+  // Format price
   const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("fr-FR", {
-      style: "currency",
-      currency: "XAF",
-      minimumFractionDigits: 0,
-    }).format(price);
+    return price.toLocaleString();
   };
 
-  const getConditionText = (condition: string) => {
-    switch (condition.toLowerCase()) {
-      case "new":
-        return t.new;
-      case "used":
-        return t.used;
-      case "like_new":
-      case "likenew":
-        return t.likeNew;
-      case "fair":
-        return t.fair;
-      default:
-        return condition;
-    }
-  };
-
-  const getConditionColor = (condition: string) => {
-    switch (condition.toLowerCase()) {
-      case "new":
-        return "#10B981"; // Emerald-500
-      case "like_new":
-      case "likenew":
-        return "#FF6E4E"; // Primary color
-      case "used":
-        return "#F59E0B"; // Amber-500
-      case "fair":
-        return "#EF4444"; // Red-500
-      default:
-        return "#707070"; // Text light
-    }
-  };
-
-  const handleImageScroll = (event: any) => {
-    const contentOffset = event.nativeEvent.contentOffset;
-    const imageIndex = Math.round(contentOffset.x / dimensions.cardWidth);
-    setCurrentImageIndex(imageIndex);
-  };
-
-  const handleProductPress = () => {
-    setProductId(item.product_id);
-    push(`/screens/ProductDetailsPageN`);
-  };
-
+  // Format liked date
   const formatLikedDate = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString(language === "ar" ? "ar-SA" : "en-US", {
-      year: "numeric",
+    return date.toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", {
       month: "short",
       day: "numeric",
     });
   };
 
-  const handleOwnerPress = () => {
+  // Navigate to product details
+  const handleProductPress = useCallback(() => {
+    if (!item.product_id) return;
+    setProductId(item.product_id);
+    push("/screens/ProductDetailsPageN");
+  }, [item.product_id, setProductId, push]);
+
+  // Navigate to user profile
+  const handleOwnerPress = useCallback(() => {
     push({
       pathname: `/screens/Profile/UserProfileScreen`,
       params: {
@@ -141,451 +105,345 @@ const LikeCard: React.FC<CardPPProps> = ({ item, onProductUnliked, City }) => {
         following_count: item.owner.following_count,
       },
     });
-  };
+  }, [push, item.owner]);
 
-  const handleUnlike = async () => {
+  // Handle unlike
+  const handleUnlike = useCallback(async () => {
     Alert.alert(
-      t.confirmUnlike,
-      t.confirmUnlikeMessage,
+      "Remove from Likes",
+      "Are you sure you want to remove this item from your likes?",
       [
+        { text: "Cancel", style: "cancel" },
         {
-          text: t.cancel,
-          style: "cancel",
-        },
-        {
-          text: t.unlike,
+          text: "Remove",
           style: "destructive",
           onPress: async () => {
-            if (!user?.id) {
-              Alert.alert(t.errorUnliking, "User not found");
-              return;
-            }
+            if (!user?.id) return;
+
             setIsUnliking(true);
             try {
               const result = await toggleLike(user.id, item.product_id);
               if (result.error) {
-                Alert.alert(t.errorUnliking, result.error.message);
+                Alert.alert("Error", result.error.message);
               } else {
                 onProductUnliked(item.product_id);
               }
             } catch (error) {
-              Alert.alert(t.errorUnliking, "Something went wrong");
+              Alert.alert("Error", "Something went wrong");
             } finally {
               setIsUnliking(false);
             }
           },
         },
-      ],
-      { cancelable: true }
+      ]
     );
-  };
+  }, [user?.id, item.product_id, onProductUnliked]);
 
-  const handleImageError = (index: number) => {
-    setImageLoadError((prev) => ({ ...prev, [index]: true }));
-  };
+  const dynamicStyles = StyleSheet.create({
+    container: {
+      flexDirection: isRTL ? "row-reverse" : "row",
+      backgroundColor: "#fff",
+      borderRadius: sizes.borderRadius,
+      padding: sizes.containerPadding,
+      marginHorizontal: sizes.containerMarginHorizontal,
+      marginVertical: sizes.containerMarginVertical,
+      borderWidth: 1,
+      borderColor: "#e5e7eb",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.08,
+      shadowRadius: 6,
+      elevation: 3,
+      minHeight: 140, // ارتفاع ثابت للكارد
+    },
+
+    // قسم المحتوى - يأخذ المساحة المتبقية
+    contentSection: {
+      flex: 1,
+      paddingRight: isRTL ? 0 : sizes.contentSpacing,
+      paddingLeft: isRTL ? sizes.contentSpacing : 0,
+      justifyContent: "space-between", // توزيع المحتوى بالتساوي
+    },
+
+    // الجزء العلوي - اسم المنتج والوصف
+    topContent: {
+      flex: 1,
+      justifyContent: "flex-start",
+    },
+
+    productName: {
+      fontSize: sizes.productNameFontSize,
+      fontWeight: "700",
+      color: THEME.COLORS.primary,
+      lineHeight: sizes.productNameLineHeight,
+      textAlign: isRTL ? "right" : "left",
+      marginBottom: sizes.infoVerticalSpacing,
+    },
+
+    description: {
+      fontSize: sizes.descriptionFontSize,
+      color: "#6b7280",
+      lineHeight: sizes.descriptionLineHeight,
+      textAlign: isRTL ? "right" : "left",
+      marginBottom: sizes.infoVerticalSpacing,
+      flex: 1,
+    },
+
+    // الجزء الأوسط - السعر وتاريخ الإعجاب
+    middleContent: {
+      paddingVertical: 4,
+    },
+
+    priceRow: {
+      flexDirection: isRTL ? "row-reverse" : "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: sizes.infoVerticalSpacing,
+    },
+
+    priceContainer: {
+      flexDirection: isRTL ? "row-reverse" : "row",
+      alignItems: "baseline",
+    },
+
+    priceText: {
+      fontSize: sizes.priceFontSize,
+      fontWeight: "700",
+      color: THEME.COLORS.primary,
+    },
+
+    currencyText: {
+      fontSize: sizes.currencyFontSize,
+      fontWeight: "600",
+      color: THEME.COLORS.primary,
+      opacity: 0.8,
+      marginLeft: isRTL ? 0 : 4,
+      marginRight: isRTL ? 4 : 0,
+    },
+
+    likedDate: {
+      fontSize: sizes.likedDateFontSize,
+      color: "#9ca3af",
+      fontWeight: "500",
+    },
+
+    // الجزء السفلي - معلومات المالك
+    bottomContent: {
+      justifyContent: "flex-end",
+    },
+
+    ownerContainer: {
+      flexDirection: isRTL ? "row-reverse" : "row",
+      alignItems: "center",
+    },
+
+    profileImage: {
+      width: sizes.profileImageSize,
+      height: sizes.profileImageSize,
+      borderRadius: sizes.profileImageSize / 2,
+      backgroundColor: "#f3f4f6",
+      marginRight: isRTL ? 0 : 10,
+      marginLeft: isRTL ? 10 : 0,
+    },
+
+    profilePlaceholder: {
+      width: sizes.profileImageSize,
+      height: sizes.profileImageSize,
+      borderRadius: sizes.profileImageSize / 2,
+      backgroundColor: "#e5e7eb",
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: isRTL ? 0 : 10,
+      marginLeft: isRTL ? 10 : 0,
+    },
+
+    ownerInfo: {
+      flex: 1,
+      justifyContent: "center",
+    },
+
+    ownerName: {
+      fontSize: sizes.ownerNameFontSize,
+      fontWeight: "600",
+      color: "#374151",
+      textAlign: isRTL ? "right" : "left",
+      marginBottom: 2,
+    },
+
+    ownerLocation: {
+      fontSize: sizes.ownerLocationFontSize,
+      color: "#9ca3af",
+      textAlign: isRTL ? "right" : "left",
+    },
+
+    // قسم الصورة - عرض ثابت
+    imageSection: {
+      width: sizes.imageWidth,
+      alignItems: "center",
+      justifyContent: "center",
+      position: "relative",
+    },
+
+    imageContainer: {
+      position: "relative",
+      borderRadius: sizes.imageRadius,
+      overflow: "hidden",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+      elevation: 2,
+    },
+
+    productImage: {
+      width: sizes.imageWidth,
+      height: sizes.imageHeight,
+      borderRadius: sizes.imageRadius,
+    },
+
+    imagePlaceholder: {
+      width: sizes.imageWidth,
+      height: sizes.imageHeight,
+      backgroundColor: "#f9fafb",
+      justifyContent: "center",
+      alignItems: "center",
+      borderRadius: sizes.imageRadius,
+      borderWidth: 1,
+      borderColor: "#e5e7eb",
+    },
+
+    likeButton: {
+      position: "absolute",
+      top: 8,
+      right: 8,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: "rgba(255, 255, 255, 0.95)",
+      justifyContent: "center",
+      alignItems: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.15,
+      shadowRadius: 4,
+      elevation: 4,
+      borderWidth: 1,
+      borderColor: "rgba(229, 231, 235, 0.8)",
+    },
+  });
 
   return (
-    <View
-      style={{
-        width: dimensions.cardWidth,
-        marginHorizontal: dimensions.cardMargin / 2,
-        marginVertical: 8,
-      }}
+    <TouchableOpacity
+      onPress={handleProductPress}
+      activeOpacity={0.7}
+      style={dynamicStyles.container}
     >
-      <TouchableOpacity
-        onPress={handleProductPress}
-        activeOpacity={0.95}
-        style={{
-          backgroundColor: "#FFFFFF",
-          borderRadius: 16,
-          borderWidth: 1,
-          borderColor: "#E5E7EB",
-          overflow: "hidden",
-        }}
-      >
-        {/* Image Section */}
-        <View style={{ position: "relative" }}>
-          {item.images && item.images.length > 0 ? (
-            <>
-              <ScrollView
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={handleImageScroll}
-                style={{ height: dimensions.imageHeight }}
-                decelerationRate="fast"
-                snapToInterval={dimensions.cardWidth}
-                snapToAlignment="center"
-              >
-                {item.images.map((imageUrl, index) => (
-                  <View
-                    key={index}
-                    style={{
-                      width: dimensions.cardWidth,
-                      height: dimensions.imageHeight,
-                    }}
-                  >
-                    {!imageLoadError[index] ? (
-                      <Image
-                        source={{ uri: imageUrl }}
-                        style={{
-                          width: dimensions.cardWidth,
-                          height: dimensions.imageHeight,
-                          backgroundColor: "#F3F4F6",
-                        }}
-                        contentFit="cover"
-                        placeholder={{ blurhash: defaultBlurhash }}
-                        transition={500}
-                        cachePolicy="memory-disk"
-                        onError={() => handleImageError(index)}
-                        blurRadius={0}
-                        priority="high"
-                      />
-                    ) : (
-                      <View
-                        style={{
-                          width: dimensions.cardWidth,
-                          height: dimensions.imageHeight,
-                          backgroundColor: "#F3F4F6",
-                          justifyContent: "center",
-                          alignItems: "center",
-                        }}
-                      >
-                        <Ionicons
-                          name="image-outline"
-                          size={48}
-                          color="#9CA3AF"
-                        />
-                        <Text
-                          style={{
-                            color: "#6B7280",
-                            fontSize: 12,
-                            marginTop: 8,
-                          }}
-                        >
-                          {t.noImages}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                ))}
-              </ScrollView>
-
-              {/* Enhanced Image Indicators */}
-              {item.images.length > 1 && (
-                <View
-                  style={{
-                    position: "absolute",
-                    bottom: 12,
-                    left: 0,
-                    right: 0,
-                    flexDirection: "row",
-                    justifyContent: "center",
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      backgroundColor: "rgba(0, 0, 0, 0.6)",
-                      borderRadius: 20,
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      backdropFilter: "blur(10px)",
-                    }}
-                  >
-                    {item.images.map((_, index) => (
-                      <View
-                        key={index}
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: 3,
-                          marginHorizontal: 3,
-                          backgroundColor:
-                            index === currentImageIndex
-                              ? "#FFFFFF"
-                              : "rgba(255, 255, 255, 0.5)",
-                          transform: [
-                            { scale: index === currentImageIndex ? 1.2 : 1 },
-                          ],
-                        }}
-                      />
-                    ))}
-                  </View>
-                </View>
-              )}
-            </>
-          ) : (
-            <View
-              style={{
-                height: dimensions.imageHeight,
-                backgroundColor: "#F3F4F6",
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              <Ionicons name="image-outline" size={48} color="#9CA3AF" />
-              <Text
-                style={{
-                  color: "#6B7280",
-                  fontSize: dimensions.descriptionSize,
-                  marginTop: 8,
-                }}
-              >
-                {t.noImages}
-              </Text>
-            </View>
-          )}
-
-          {/* Enhanced Status Badges */}
-          <View
-            style={{
-              position: "absolute",
-              top: 12,
-              left: 12,
-              flexDirection: "row",
-              flexWrap: "wrap",
-              maxWidth: dimensions.cardWidth - 100,
-            }}
-          >
-            {item.is_negotiable && (
-              <View
-                style={{
-                  backgroundColor: "#10B981",
-                  paddingHorizontal: 8,
-                  paddingVertical: 4,
-                  borderRadius: 12,
-                  marginRight: 6,
-                  marginBottom: 4,
-                }}
-              >
-                <Text
-                  style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "600" }}
-                >
-                  {t.negotiable}
-                </Text>
-              </View>
-            )}
-            <View
-              style={{
-                backgroundColor: getConditionColor(item.condition),
-                paddingHorizontal: 8,
-                paddingVertical: 4,
-                borderRadius: 12,
-              }}
-            >
-              <Text
-                style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "600" }}
-              >
-                {getConditionText(item.condition)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Enhanced Like Button */}
-          <View style={{ position: "absolute", top: 12, right: 12 }}>
-            <TouchableOpacity
-              onPress={handleUnlike}
-              disabled={isUnliking}
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
-                backgroundColor: "rgba(255, 255, 255, 0.95)",
-                justifyContent: "center",
-                alignItems: "center",
-                borderWidth: 1,
-                borderColor: "rgba(255, 110, 78, 0.3)",
-                opacity: isUnliking ? 0.6 : 1,
-              }}
-            >
-              {isUnliking ? (
-                <ActivityIndicator size="small" color="#FF6E4E" />
-              ) : (
-                <Ionicons
-                  name="heart"
-                  size={dimensions.heartIconSize}
-                  color="#FF6E4E"
-                />
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Enhanced Content Section */}
-        <View style={{ padding: dimensions.padding }}>
-          {/* Title */}
+      {/* قسم المحتوى */}
+      <View style={dynamicStyles.contentSection}>
+        {/* الجزء العلوي */}
+        <View style={dynamicStyles.topContent}>
           <Text
-            style={{
-              fontSize: dimensions.titleSize,
-              fontWeight: "700",
-              color: "#010035",
-              marginBottom: 8,
-              lineHeight: dimensions.titleSize * 1.3,
-            }}
+            style={dynamicStyles.productName}
             numberOfLines={2}
+            ellipsizeMode="tail"
           >
             {item.title}
           </Text>
 
-          {/* Description */}
           <Text
-            style={{
-              fontSize: dimensions.descriptionSize,
-              color: "#707070",
-              marginBottom: 12,
-              lineHeight: dimensions.descriptionSize * 1.4,
-            }}
-            numberOfLines={3}
+            style={dynamicStyles.description}
+            numberOfLines={2}
+            ellipsizeMode="tail"
           >
             {item.description}
           </Text>
+        </View>
 
-          {/* Liked Date */}
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              marginBottom: 12,
-            }}
-          >
-            <Ionicons name="heart" size={12} color="#FF6E4E" />
-            <Text
-              style={{
-                fontSize: 11,
-                color: "#707070",
-                marginLeft: 4,
-                fontWeight: "500",
-              }}
-            >
-              {t.likedOn} {formatLikedDate(item.likedAt)}
-            </Text>
+        {/* الجزء الأوسط */}
+        <View style={dynamicStyles.middleContent}>
+          <View style={dynamicStyles.priceRow}>
+            <View style={dynamicStyles.priceContainer}>
+              <Text style={dynamicStyles.priceText}>
+                {formatPrice(item.price)}
+              </Text>
+              <Text style={dynamicStyles.currencyText}>XAF</Text>
+            </View>
           </View>
+        </View>
 
-          {/* Enhanced Price */}
-          <View style={{ marginBottom: 16 }}>
-            <Text
-              style={{
-                fontSize: dimensions.priceSize,
-                fontWeight: "800",
-                color: "#FF6E4E",
-                letterSpacing: -0.5,
-              }}
-            >
-              {formatPrice(item.price)}
-            </Text>
-          </View>
-
-          {/* Enhanced Owner Section */}
+        {/* الجزء السفلي */}
+        <View style={dynamicStyles.bottomContent}>
           <TouchableOpacity
             onPress={handleOwnerPress}
             activeOpacity={0.7}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              paddingTop: 16,
-              borderTopWidth: 1,
-              borderTopColor: "#F3F4F6",
-            }}
+            style={dynamicStyles.ownerContainer}
           >
-            <View
-              style={{ flexDirection: "row", alignItems: "center", flex: 1 }}
-            >
-              {item.owner.profileImage ? (
-                <Image
-                  source={{ uri: item.owner.profileImage }}
-                  style={{
-                    width: dimensions.profileImageSize,
-                    height: dimensions.profileImageSize,
-                    borderRadius: dimensions.profileImageSize / 2,
-                    backgroundColor: "#F3F4F6",
-                    marginRight: 12,
-                  }}
-                  contentFit="cover"
-                  placeholder={{ blurhash: defaultBlurhash }}
-                  transition={300}
-                  cachePolicy="memory-disk"
+            {item.owner.profileImage ? (
+              <Image
+                source={{ uri: item.owner.profileImage }}
+                style={dynamicStyles.profileImage}
+                contentFit="cover"
+              />
+            ) : (
+              <View style={dynamicStyles.profilePlaceholder}>
+                <Ionicons
+                  name="person"
+                  size={sizes.profileIconSize}
+                  color="#9ca3af"
                 />
-              ) : (
-                <View
-                  style={{
-                    width: dimensions.profileImageSize,
-                    height: dimensions.profileImageSize,
-                    borderRadius: dimensions.profileImageSize / 2,
-                    backgroundColor: "#E5E7EB",
-                    marginRight: 12,
-                    justifyContent: "center",
-                    alignItems: "center",
-                  }}
-                >
-                  <Ionicons
-                    name="person"
-                    size={dimensions.profileIconSize}
-                    color="#707070"
-                  />
-                </View>
-              )}
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontSize: 14,
-                    fontWeight: "600",
-                    color: "#010035",
-                    marginBottom: 2,
-                  }}
-                  numberOfLines={1}
-                >
-                  {item.owner.fullName}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: "#707070",
-                    fontWeight: "500",
-                  }}
-                  numberOfLines={1}
-                >
-                  {City}
-                </Text>
               </View>
+            )}
+            <View style={dynamicStyles.ownerInfo}>
+              <Text style={dynamicStyles.ownerName} numberOfLines={1}>
+                {item.owner.fullName}
+              </Text>
+              <Text style={dynamicStyles.ownerLocation} numberOfLines={1}>
+                {City}
+              </Text>
             </View>
-
-            <Ionicons
-              name="chevron-forward"
-              size={dimensions.chevronIconSize}
-              color="#707070"
-            />
           </TouchableOpacity>
         </View>
+      </View>
 
-        {/* Enhanced Bottom Action Button */}
-        <TouchableOpacity
-          onPress={handleProductPress}
-          activeOpacity={0.8}
-          style={{
-            backgroundColor: "#FF6E4E",
-            marginHorizontal: dimensions.padding,
-            marginBottom: dimensions.padding,
-            paddingVertical: 14,
-            borderRadius: 12,
-          }}
-        >
-          <Text
-            style={{
-              color: "#FFFFFF",
-              textAlign: "center",
-              fontWeight: "700",
-              fontSize: 16,
-              letterSpacing: 0.5,
-            }}
+      {/* قسم الصورة */}
+      <View style={dynamicStyles.imageSection}>
+        <View style={dynamicStyles.imageContainer}>
+          {item.images?.[0] ? (
+            <Image
+              source={{ uri: item.images[0] }}
+              style={dynamicStyles.productImage}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={dynamicStyles.imagePlaceholder}>
+              <Ionicons name="image-outline" size={36} color="#d1d5db" />
+            </View>
+          )}
+
+          {/* زر الإعجاب */}
+          <TouchableOpacity
+            onPress={handleUnlike}
+            disabled={isUnliking}
+            style={[
+              dynamicStyles.likeButton,
+              { opacity: isUnliking ? 0.6 : 1 },
+            ]}
+            activeOpacity={0.7}
           >
-            {t.viewDetails}
-          </Text>
-        </TouchableOpacity>
-      </TouchableOpacity>
-    </View>
+            {isUnliking ? (
+              <ActivityIndicator size="small" color={THEME.COLORS.primary} />
+            ) : (
+              <Ionicons
+                name="heart"
+                size={sizes.heartIconSize}
+                color={THEME.COLORS.primary}
+              />
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+    </TouchableOpacity>
   );
 };
 
-export default LikeCard;
+export default SimpleLikeCard;

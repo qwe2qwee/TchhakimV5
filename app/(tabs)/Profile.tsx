@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import NavTop from "@/components/Products/NavTop";
@@ -8,6 +8,7 @@ import ProfileTop from "@/components/Profile/ProfileTop";
 import CustomButton from "@/components/ui/CustomButton";
 
 import { translationsProfile } from "@/constants/langs/ProfileLang";
+import { useTabBarHeight } from "@/hooks/TabBarHeightContext";
 import {
   useAuth,
   useAuthActions,
@@ -15,7 +16,6 @@ import {
   useIsGuest,
 } from "@/hooks/useAuth";
 import { useFollowersCount } from "@/hooks/useFollowersCount";
-import { useResponsive } from "@/hooks/useResponsive";
 import { searchCache } from "@/lib/searchCache";
 import { useSafeNavigate } from "@/utils/useSafeNavigate";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,16 +30,7 @@ const Profile = () => {
 
   const insets = useSafeAreaInsets();
 
-  const {
-    height: screenHeight,
-    isSmallScreen,
-    isLargeScreen,
-  } = useResponsive();
-  const TABSBUTONSAREAE = useMemo(() => {
-    if (isSmallScreen) return 100;
-    if (isLargeScreen) return 80;
-    return Math.min(Math.max(screenHeight * 0.22, 100), 50); // متوازن
-  }, [screenHeight, isSmallScreen, isLargeScreen]);
+  const { height } = useTabBarHeight();
 
   const t = translationsProfile[lang] || translationsProfile.en;
 
@@ -63,7 +54,7 @@ const Profile = () => {
     <View
       style={[
         styles.safeArea,
-        { paddingBottom: TABSBUTONSAREAE, paddingTop: insets.top },
+        { paddingBottom: height, paddingTop: insets.top },
       ]}
     >
       <ScrollView
