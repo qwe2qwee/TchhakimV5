@@ -5,8 +5,10 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": ["tchhakimv5", "com.supabase"],
-
+    "scheme": [
+      "tchhakimv5",
+      "com.supabase"
+    ],
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -121,12 +123,17 @@
       "expo-background-fetch",
       "expo-task-manager",
       "expo-web-browser",
-      "react-native-edge-to-edge"
+      "react-native-edge-to-edge",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true
     },
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "extra": {
       "router": {},
       "eas": {
